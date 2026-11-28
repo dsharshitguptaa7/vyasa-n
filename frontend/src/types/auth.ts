@@ -23,6 +23,7 @@ export interface AuthenticatedUser {
   department?: string | null;
   subject_name?: string | null;
   enrollment_number?: string | null;
+  university_roll_number?: string | null;
   scholar_record_number?: string | null;
 }
 
@@ -79,8 +80,9 @@ export interface ApplicantRegisterPayload {
   full_name: string;
   email: string;
   password: string;
-  phone?: string;
-  phd_registration_number?: string;
+  phone: string;
+  phd_registration_number: string;
+  university_roll_number: string;
   department?: string;
   subject_id: string;
 }
@@ -94,6 +96,8 @@ export interface ApplicantRegisterResponse {
   subject_id: string;
   subject_name: string;
   phd_registration_number?: string | null;
+  university_roll_number?: string | null;
+  phone?: string | null;
 }
 
 // Backward compatibility alias

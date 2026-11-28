@@ -121,6 +121,9 @@ def build_authenticated_user_response(user: User, db: Session) -> AuthenticatedU
     )
     enrollment_number = smr.enrollment_number_snapshot if smr else None
     scholar_record_number = smr.record_number if smr else None
+    university_roll_number = (
+        applicant_prof.university_roll_number if (applicant_prof and applicant_prof.university_roll_number) else None
+    ) or enrollment_number
     if not phd_registration_number and smr:
         phd_registration_number = smr.registration_number_snapshot
 
@@ -143,6 +146,7 @@ def build_authenticated_user_response(user: User, db: Session) -> AuthenticatedU
         department=department,
         subject_name=subject_name,
         enrollment_number=enrollment_number,
+        university_roll_number=university_roll_number,
         scholar_record_number=scholar_record_number,
         created_at=user.created_at,
     )
@@ -1236,17 +1240,20 @@ def register_applicant(
             detail="An account with this email address already exists",
         )
 
-    # 2. Check PhD registration number uniqueness if provided
-    normalized_phd_reg = payload.phd_registration_number.strip() if payload.phd_registration_number else None
-    if normalized_phd_reg:
-        existing_phd_stmt = select(ApplicantProfile).where(
-            func.lower(ApplicantProfile.phd_registration_number) == normalized_phd_reg.lower()
+    # 2. Check PhD registration number uniqueness
+    normalized_phd_reg = payload.phd_registration_number.strip()
+    existing_phd_stmt = select(ApplicantProfile).where(
+        func.lower(ApplicantProfile.phd_registration_number) == normalized_phd_reg.lower()
+    )
+    if db.execute(existing_phd_stmt).scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this PhD registration number already exists",
         )
-        if db.execute(existing_phd_stmt).scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with this PhD registration number already exists",
-            )
+
+    # Normalize roll number and mobile
+    normalized_roll_no = payload.university_roll_number.strip()
+    normalized_phone = payload.phone.strip()
 
     # 3. Validate subject taxonomy availability and subject ID against active database taxonomy
     active_subjects_count = db.scalar(
@@ -1302,7 +1309,7 @@ def register_applicant(
             password_hash=hash_password(payload.password),
             first_name=first_name,
             last_name=last_name,
-            phone=payload.phone.strip() if payload.phone else None,
+            phone=normalized_phone,
             is_active=True,
             is_verified=False,
         )
@@ -1313,6 +1320,7 @@ def register_applicant(
         new_profile = ApplicantProfile(
             user_id=new_user.id,
             phd_registration_number=normalized_phd_reg,
+            university_roll_number=normalized_roll_no,
             department=payload.department.strip() if payload.department else None,
             subject_id=payload.subject_id,
             subject_name=resolved_subject_name,
@@ -1334,4 +1342,6 @@ def register_applicant(
         subject_id=new_profile.subject_id,
         subject_name=new_profile.subject_name,
         phd_registration_number=new_profile.phd_registration_number,
+        university_roll_number=new_profile.university_roll_number,
+        phone=new_user.phone,
     )

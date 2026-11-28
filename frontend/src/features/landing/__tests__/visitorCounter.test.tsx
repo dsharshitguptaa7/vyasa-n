@@ -21,7 +21,7 @@ describe('InstitutionalReachSection Suite', () => {
     render(<InstitutionalReachSection />);
 
     expect(screen.getByRole('region', { name: /VYASA Institutional Reach/i })).toBeInTheDocument();
-    expect(screen.getByText(/VYASAⁿ — Institutional Reach/i)).toBeInTheDocument();
+    expect(screen.getByText(/VYASA[ⁿᴺ] — Institutional Reach/i)).toBeInTheDocument();
     expect(screen.getByText(/Total Visitors/i)).toBeInTheDocument();
     expect(screen.getByText(/Today's Visitors/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Loading total visitors/i)).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('InstitutionalReachSection Suite', () => {
     });
 
     // Heading and labels remain visible and clean
-    expect(screen.getByText(/VYASAⁿ — Institutional Reach/i)).toBeInTheDocument();
+    expect(screen.getByText(/VYASA[ⁿᴺ] — Institutional Reach/i)).toBeInTheDocument();
     expect(screen.getByText(/Total Visitors/i)).toBeInTheDocument();
     expect(screen.getByText(/Today's Visitors/i)).toBeInTheDocument();
   });

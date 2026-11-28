@@ -88,6 +88,7 @@ from app.modules.atharva_veda.nivaran.schemas.dean_dashboard import (
     ExecutiveLedgerResponse,
 )
 
+from app.models.applicant_profile import ApplicantProfile
 from app.modules.atharva_veda.nivaran.schemas.grievance import (
     AIReviewRequest,
     DocumentItem,
@@ -98,6 +99,7 @@ from app.modules.atharva_veda.nivaran.schemas.grievance import (
     GrievanceSummaryItem,
     ManagerReviewRequest,
     RoutingPreviewResponse,
+    StudentApplicantInfo,
     TaxonomyCategoryItem,
     TaxonomySubjectItem,
 )
@@ -226,6 +228,64 @@ def serialize_grievance_detail(g: Grievance, db: Session) -> GrievanceDetailResp
     reg_number = g.student_record.registration_number_snapshot if g.student_record else None
     subj_cluster_name = g.subject.cluster.name if (g.subject and hasattr(g.subject, "cluster") and g.subject.cluster) else None
 
+    # Applicant & Scholar Profile Integration
+    applicant_user = g.applicant or db.get(User, g.applicant_vyasa_user_id)
+    profile = db.scalar(
+        select(ApplicantProfile).where(ApplicantProfile.user_id == g.applicant_vyasa_user_id)
+    )
+    smr = g.student_record or (
+        db.get(StudentMasterRecord, g.student_record_id) if g.student_record_id else None
+    )
+
+    full_name = (
+        applicant_user.full_name
+        if (applicant_user and applicant_user.full_name)
+        else (smr.full_name_snapshot if smr else "Applicant")
+    )
+    applicant_email = (
+        applicant_user.email
+        if applicant_user
+        else (smr.email_snapshot if smr else "")
+    )
+    mobile_num = (
+        applicant_user.phone
+        if (applicant_user and applicant_user.phone)
+        else (smr.mobile_snapshot if (smr and smr.mobile_snapshot) else None)
+    )
+    phd_reg = (
+        profile.phd_registration_number
+        if (profile and profile.phd_registration_number)
+        else (smr.registration_number_snapshot if (smr and smr.registration_number_snapshot) else reg_number)
+    )
+    roll_num = (
+        profile.university_roll_number
+        if (profile and profile.university_roll_number)
+        else (smr.enrollment_number_snapshot if (smr and smr.enrollment_number_snapshot) else None)
+    )
+    dept_val = (
+        profile.department
+        if (profile and profile.department)
+        else (subj_cluster_name or None)
+    )
+    prog_val = (
+        profile.subject_name
+        if (profile and profile.subject_name)
+        else (g.subject.name if g.subject else None)
+    )
+
+    student_applicant_info = StudentApplicantInfo(
+        full_name=full_name,
+        email=applicant_email,
+        mobile_number=mobile_num,
+        phd_registration_number=phd_reg,
+        university_roll_number=roll_num,
+        department=dept_val,
+        programme=prog_val,
+        subject_name=g.subject.name if g.subject else (profile.subject_name if profile else None),
+        subject_cluster_name=subj_cluster_name,
+        is_verified=applicant_user.is_verified if applicant_user else None,
+    )
+
     return GrievanceDetailResponse(
         id=g.id,
         grievance_id=g.grievance_id,
@@ -250,9 +310,16 @@ def serialize_grievance_detail(g: Grievance, db: Session) -> GrievanceDetailResp
         assigned_authority_name=g.assigned_authority.name_snapshot if g.assigned_authority else None,
         assigned_authority_role=g.assigned_authority.role.value if g.assigned_authority else None,
         applicant_id=g.applicant.id if g.applicant else g.applicant_vyasa_user_id,
-        applicant_name=g.applicant.full_name if g.applicant else "Applicant",
-        applicant_email=g.applicant.email if g.applicant else "",
-        student_registration_number=reg_number,
+        applicant_name=full_name,
+        applicant_email=applicant_email,
+        student_registration_number=phd_reg or roll_num or reg_number,
+        applicant_mobile=mobile_num,
+        applicant_phone=mobile_num,
+        applicant_phd_registration_number=phd_reg,
+        applicant_university_roll_number=roll_num,
+        applicant_department=dept_val,
+        applicant_programme=prog_val,
+        student_info=student_applicant_info,
         created_at=g.created_at,
         updated_at=g.updated_at,
         resolution_summary=g.resolution_summary,
@@ -2785,6 +2852,25 @@ def get_public_feedback_summary_api(
         message="Public satisfaction summary retrieved successfully.",
         data=summary,
     )
+
+
+@router.get("/public/stats", response_model=ApiResponse)
+def get_public_grievance_stats_api(
+    db: Session = Depends(get_db),
+):
+    """
+    Public live aggregated grievance transparency statistics with zero PII.
+    Returns:
+      - registered_applicants: Total unique applicants registered through the Grievance module.
+      - grievances_resolved: Total grievances successfully resolved.
+    """
+    stats = GrievanceService.get_public_transparency_stats(db)
+    return ApiResponse(
+        success=True,
+        message="Public grievance transparency statistics retrieved successfully.",
+        data=stats,
+    )
+
 
 
 # ---------------------------------------------------------------------------

@@ -12,6 +12,7 @@ from app.modules.atharva_veda.nivaran.schemas.grievance import (
     GrievanceDetailResponse,
     ManagerReviewRequest,
     RoutingPreviewResponse,
+    PublicGrievanceStatsResponse,
 )
 
 from app.modules.atharva_veda.nivaran.schemas.phase6d import (
@@ -44,6 +45,7 @@ __all__ = [
     "GrievanceDetailResponse",
     "ManagerReviewRequest",
     "RoutingPreviewResponse",
+    "PublicGrievanceStatsResponse",
     "GrievanceFeedbackCreate",
     "GrievanceFeedbackResponse",
     "PublicFeedbackSummaryResponse",

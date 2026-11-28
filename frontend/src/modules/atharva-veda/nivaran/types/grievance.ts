@@ -96,6 +96,19 @@ export interface DocumentItem {
   created_at: string;
 }
 
+export interface StudentApplicantInfo {
+  full_name: string;
+  email: string;
+  mobile_number?: string | null;
+  phd_registration_number?: string | null;
+  university_roll_number?: string | null;
+  department?: string | null;
+  programme?: string | null;
+  subject_name?: string | null;
+  subject_cluster_name?: string | null;
+  is_verified?: boolean;
+}
+
 export interface GrievanceDetailResponse {
   id: string;
   grievance_id: string;
@@ -123,6 +136,13 @@ export interface GrievanceDetailResponse {
   applicant_name: string;
   applicant_email: string;
   student_registration_number?: string;
+  applicant_mobile?: string | null;
+  applicant_phone?: string | null;
+  applicant_phd_registration_number?: string | null;
+  applicant_university_roll_number?: string | null;
+  applicant_department?: string | null;
+  applicant_programme?: string | null;
+  student_info?: StudentApplicantInfo | null;
   created_at: string;
   updated_at: string;
   history: GrievanceStatusHistoryItem[];
@@ -382,6 +402,12 @@ export interface AssociateDeanGrievanceDetailResponse extends GrievanceDetailRes
   resolution_summary?: string | null;
   resolved_at?: string | null;
 }
+
+export interface PublicGrievanceStats {
+  registered_applicants: number;
+  grievances_resolved: number;
+}
+
 
 
 

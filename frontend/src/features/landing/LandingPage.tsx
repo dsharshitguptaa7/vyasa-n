@@ -7,6 +7,7 @@ import { FourDomainsSection } from './components/FourDomainsSection';
 import { AnudaanShowcaseSection } from './components/AnudaanShowcaseSection';
 import { SamikshaHighlightSection } from './components/SamikshaHighlightSection';
 import { NivaranOperationalSection } from './components/NivaranOperationalSection';
+import { GrievanceGlanceSection } from './components/GrievanceGlanceSection';
 import { IntegratedEcosystemSection } from './components/IntegratedEcosystemSection';
 import { BuiltAtCsjmuSection } from './components/BuiltAtCsjmuSection';
 import { ResearchInnovationSection } from './components/ResearchInnovationSection';
@@ -53,6 +54,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterEcosystem }) =>
 
       {/* 6. NIVARAN (Detailed Branding & Grievance Flow) */}
       <NivaranOperationalSection />
+
+      {/* GRIEVANCE REDRESSAL AT A GLANCE (Live Grievance Transparency Statistics) */}
+      <GrievanceGlanceSection />
 
       {/* 7. From Fragmented Processes to an Integrated Ecosystem */}
       <IntegratedEcosystemSection />

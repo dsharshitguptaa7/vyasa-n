@@ -37,6 +37,7 @@ def get_applicant_profile(
         is_active=current_user.is_active,
         is_verified=current_user.is_verified,
         phd_registration_number=profile.phd_registration_number if profile else None,
+        university_roll_number=profile.university_roll_number if profile else None,
         department=profile.department if profile else None,
         subject_id=profile.subject_id if profile else None,
         subject_name=profile.subject_name if profile else None,

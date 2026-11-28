@@ -32,6 +32,11 @@ class ApplicantProfile(Base):
         index=True,
         nullable=True,
     )
+    university_roll_number: Mapped[Optional[str]] = mapped_column(
+        String(100),
+        index=True,
+        nullable=True,
+    )
     department: Mapped[Optional[str]] = mapped_column(
         String(150),
         nullable=True,

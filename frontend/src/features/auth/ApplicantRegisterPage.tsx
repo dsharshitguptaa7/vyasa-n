@@ -17,6 +17,7 @@ export const ApplicantRegisterPage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [phdRegistrationNumber, setPhdRegistrationNumber] = useState('');
+  const [universityRollNumber, setUniversityRollNumber] = useState('');
   const [department, setDepartment] = useState('');
   const [subjectId, setSubjectId] = useState('');
 
@@ -31,6 +32,9 @@ export const ApplicantRegisterPage: React.FC = () => {
   const [passwordError, setPasswordError] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [subjectError, setSubjectError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [phdRegistrationError, setPhdRegistrationError] = useState('');
+  const [universityRollError, setUniversityRollError] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -70,6 +74,9 @@ export const ApplicantRegisterPage: React.FC = () => {
     setPasswordError('');
     setConfirmPasswordError('');
     setSubjectError('');
+    setPhoneError('');
+    setPhdRegistrationError('');
+    setUniversityRollError('');
 
     const trimmedName = fullName.trim();
     if (!trimmedName || trimmedName.length < 2) {
@@ -116,6 +123,39 @@ export const ApplicantRegisterPage: React.FC = () => {
       isValid = false;
     }
 
+    // Mobile Number validation (Indian 10-digit format)
+    const trimmedPhone = phone.trim();
+    let digitsOnly = trimmedPhone.replace(/[\s\-\(\)]/g, '');
+    if (digitsOnly.startsWith('+91')) {
+      digitsOnly = digitsOnly.slice(3);
+    } else if (digitsOnly.startsWith('91') && digitsOnly.length === 12) {
+      digitsOnly = digitsOnly.slice(2);
+    } else if (digitsOnly.startsWith('0') && digitsOnly.length === 11) {
+      digitsOnly = digitsOnly.slice(1);
+    }
+
+    if (!trimmedPhone) {
+      setPhoneError('Mobile number is required.');
+      isValid = false;
+    } else if (!/^[6-9]\d{9}$/.test(digitsOnly)) {
+      setPhoneError('Please enter a valid 10-digit Indian mobile number (e.g. 9876543210).');
+      isValid = false;
+    }
+
+    // PhD Registration Number validation
+    const trimmedPhdReg = phdRegistrationNumber.trim();
+    if (!trimmedPhdReg) {
+      setPhdRegistrationError('PhD registration number is required.');
+      isValid = false;
+    }
+
+    // University Roll Number validation
+    const trimmedRoll = universityRollNumber.trim();
+    if (!trimmedRoll) {
+      setUniversityRollError('University roll number is required.');
+      isValid = false;
+    }
+
     return isValid;
   };
 
@@ -127,14 +167,25 @@ export const ApplicantRegisterPage: React.FC = () => {
       return;
     }
 
+    // Clean mobile number for submission
+    let cleanMobile = phone.trim().replace(/[\s\-\(\)]/g, '');
+    if (cleanMobile.startsWith('+91')) {
+      cleanMobile = cleanMobile.slice(3);
+    } else if (cleanMobile.startsWith('91') && cleanMobile.length === 12) {
+      cleanMobile = cleanMobile.slice(2);
+    } else if (cleanMobile.startsWith('0') && cleanMobile.length === 11) {
+      cleanMobile = cleanMobile.slice(1);
+    }
+
     setSubmitting(true);
     try {
       await authService.register({
         full_name: fullName.trim(),
         email: email.trim().toLowerCase(),
         password,
-        phone: phone.trim() || undefined,
-        phd_registration_number: phdRegistrationNumber.trim() || undefined,
+        phone: cleanMobile,
+        phd_registration_number: phdRegistrationNumber.trim(),
+        university_roll_number: universityRollNumber.trim(),
         department: department.trim() || undefined,
         subject_id: subjectId,
       });
@@ -306,26 +357,70 @@ export const ApplicantRegisterPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 5. PhD Registration Number & Academic Department (2 Columns Side by Side on Desktop) */}
+          {/* 5. PhD Registration Number & University Roll Number (Compulsory, 2 Columns Side by Side on Desktop) */}
           <div className="vyasa-form-grid-2">
             <div>
               <Input
                 id="applicant-phd-reg"
-                label="PhD Registration / Roll Number"
-                placeholder="e.g. CSJMU/PHD/2024/042 (Optional)"
+                label="PhD Registration Number"
+                placeholder="e.g. CSJMU/PHD/2024/042"
                 value={phdRegistrationNumber}
                 onChange={(e) => {
                   setPhdRegistrationNumber(e.target.value);
+                  if (phdRegistrationError) setPhdRegistrationError('');
                   if (submitError) setSubmitError(null);
                 }}
+                error={phdRegistrationError}
                 disabled={submitting}
+                required
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <Input
+                id="applicant-university-roll"
+                label="University Roll Number"
+                placeholder="e.g. 240150023"
+                value={universityRollNumber}
+                onChange={(e) => {
+                  setUniversityRollNumber(e.target.value);
+                  if (universityRollError) setUniversityRollError('');
+                  if (submitError) setSubmitError(null);
+                }}
+                error={universityRollError}
+                disabled={submitting}
+                required
+                autoComplete="off"
+              />
+            </div>
+          </div>
+
+          {/* 6. Mobile Number (Compulsory) & Academic Department (Optional) */}
+          <div className="vyasa-form-grid-2" style={{ marginBottom: '28px' }}>
+            <div>
+              <Input
+                id="applicant-phone"
+                label="Mobile Number"
+                placeholder="e.g. 9876543210"
+                type="tel"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (phoneError) setPhoneError('');
+                  if (submitError) setSubmitError(null);
+                }}
+                error={phoneError}
+                disabled={submitting}
+                required
+                autoComplete="tel"
+                hint="10-digit Indian mobile number"
               />
             </div>
             <div>
               <Input
                 id="applicant-department"
-                label="Academic Department"
-                placeholder="e.g. Department of Physics (Optional)"
+                label="Academic Department (Optional)"
+                placeholder="e.g. Department of Physics"
                 value={department}
                 onChange={(e) => {
                   setDepartment(e.target.value);
@@ -334,23 +429,6 @@ export const ApplicantRegisterPage: React.FC = () => {
                 disabled={submitting}
               />
             </div>
-          </div>
-
-          {/* 6. Contact Phone (Optional, Full-width) */}
-          <div className="vyasa-form-row" style={{ marginBottom: '28px' }}>
-            <Input
-              id="applicant-phone"
-              label="Contact Phone"
-              placeholder="e.g. +91 9876543210 (Optional)"
-              type="tel"
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                if (submitError) setSubmitError(null);
-              }}
-              disabled={submitting}
-              autoComplete="tel"
-            />
           </div>
 
           {/* Form Actions */}

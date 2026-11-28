@@ -106,6 +106,21 @@ class GrievanceSummaryItem(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class StudentApplicantInfo(BaseModel):
+    full_name: str
+    email: str
+    mobile_number: Optional[str] = None
+    phd_registration_number: Optional[str] = None
+    university_roll_number: Optional[str] = None
+    department: Optional[str] = None
+    programme: Optional[str] = None
+    subject_name: Optional[str] = None
+    subject_cluster_name: Optional[str] = None
+    is_verified: Optional[bool] = None
+
+    model_config = {"from_attributes": True}
+
+
 class GrievanceDetailResponse(BaseModel):
     id: uuid.UUID
     grievance_id: str
@@ -133,6 +148,13 @@ class GrievanceDetailResponse(BaseModel):
     applicant_name: str
     applicant_email: str
     student_registration_number: Optional[str] = None
+    applicant_mobile: Optional[str] = None
+    applicant_phone: Optional[str] = None
+    applicant_phd_registration_number: Optional[str] = None
+    applicant_university_roll_number: Optional[str] = None
+    applicant_department: Optional[str] = None
+    applicant_programme: Optional[str] = None
+    student_info: Optional[StudentApplicantInfo] = None
     created_at: datetime
     updated_at: datetime
     resolution_summary: Optional[str] = None
@@ -183,3 +205,13 @@ class ManagerGrievanceQueueResponse(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+# ==========================================
+# Public Transparency Statistics
+# ==========================================
+
+class PublicGrievanceStatsResponse(BaseModel):
+    registered_applicants: int = Field(..., description="Total unique applicants registered through the Grievance module")
+    grievances_resolved: int = Field(..., description="Total grievances successfully resolved")
+

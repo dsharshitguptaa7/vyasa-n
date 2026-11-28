@@ -15,6 +15,7 @@ import { RequestDocumentModal } from '../components/RequestDocumentModal';
 import { RequestCommitteeModal } from '../components/RequestCommitteeModal';
 import { ClosedCaseEFileCard } from '../components/ClosedCaseEFileCard';
 import { GrievanceLifecycleTracker } from '../components/GrievanceLifecycleTracker';
+import { StudentApplicantInfoCard } from '../components/StudentApplicantInfoCard';
 import './CaseReview.css';
 
 export const AssistantDeanGrievanceDetailPage: React.FC = () => {
@@ -336,6 +337,9 @@ export const AssistantDeanGrievanceDetailPage: React.FC = () => {
       <div className="nivaran-dossier-grid" style={{ marginBottom: '24px' }}>
         {/* Left Column: Dossier Details */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', minWidth: 0 }}>
+          {/* Dedicated Student / Applicant Information Section */}
+          <StudentApplicantInfoCard dossier={dossier} />
+
           {/* Grievance Summary Card */}
           <div className="nivaran-card nivaran-card--gold">
             <div className="nivaran-card__header">

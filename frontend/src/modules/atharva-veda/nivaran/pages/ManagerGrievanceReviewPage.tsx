@@ -8,6 +8,7 @@ import {
   RoutingPreviewResponse,
   TaxonomyCategoryItem,
 } from '../types/grievance';
+import { StudentApplicantInfoCard } from '../components/StudentApplicantInfoCard';
 
 export const ManagerGrievanceReviewPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -259,6 +260,9 @@ export const ManagerGrievanceReviewPage: React.FC = () => {
           <span className="sr-only">successfully triaged, categorized, and assigned</span>
         </div>
       )}
+
+      {/* Dedicated Student / Applicant Information Section */}
+      <StudentApplicantInfoCard dossier={dossier} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', marginBottom: '24px' }}>
         {/* Case Dossier Summary */}

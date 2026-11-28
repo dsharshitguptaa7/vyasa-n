@@ -55,7 +55,7 @@ class StudentMasterRecordService:
 
         profile = db.scalar(select(ApplicantProfile).where(ApplicantProfile.user_id == user_id))
         reg_no = profile.phd_registration_number if profile else None
-        enrollment_no = getattr(profile, "enrollment_number", None) or reg_no
+        roll_no = getattr(profile, "university_roll_number", None) or getattr(profile, "enrollment_number", None) or reg_no
 
         # Resolve subject
         target_subject_id = subject_id
@@ -91,10 +91,10 @@ class StudentMasterRecordService:
             student_vyasa_user_id=user.id,
             record_number=record_number,
             registration_number_snapshot=reg_no,
-            enrollment_number_snapshot=enrollment_no,
+            enrollment_number_snapshot=roll_no,
             full_name_snapshot=user.full_name or "Scholar",
             email_snapshot=user.email,
-            mobile_snapshot=getattr(profile, "mobile_number", None),
+            mobile_snapshot=user.phone or getattr(profile, "mobile_number", None),
             subject_id=target_subject_id,
             status=StudentRecordStatus.ACTIVE,
         )

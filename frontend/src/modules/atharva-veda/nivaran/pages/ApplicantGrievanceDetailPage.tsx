@@ -10,6 +10,7 @@ import { useAuth } from '../../../../context/AuthContext';
 import { ApplicantFeedbackCard } from '../components/ApplicantFeedbackCard';
 import { ClosedCaseEFileCard } from '../components/ClosedCaseEFileCard';
 import { GrievanceLifecycleTracker } from '../components/GrievanceLifecycleTracker';
+import { StudentApplicantInfoCard } from '../components/StudentApplicantInfoCard';
 import './CaseReview.css';
 
 const formatFileSize = (bytes?: number | null): string => {
@@ -228,6 +229,9 @@ export const ApplicantGrievanceDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Dedicated Student / Applicant Information Section */}
+      <StudentApplicantInfoCard dossier={dossier} />
 
       {/* 3. Top Information Cards Grid (Grievance Details & Review Assignment) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', marginBottom: '24px' }}>

@@ -19,6 +19,7 @@ class ApplicantProfileResponse(BaseModel):
     is_active: bool
     is_verified: bool
     phd_registration_number: Optional[str] = None
+    university_roll_number: Optional[str] = None
     department: Optional[str] = None
     subject_id: Optional[uuid.UUID] = None
     subject_name: Optional[str] = None

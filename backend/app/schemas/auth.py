@@ -1,8 +1,8 @@
 from datetime import datetime
 import re
 import uuid
-from typing import List, Optional
-from pydantic import BaseModel, Field, field_validator
+from typing import Any, List, Optional
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class LoginRequest(BaseModel):
@@ -31,6 +31,7 @@ class AuthenticatedUserResponse(BaseModel):
     department: Optional[str] = None
     subject_name: Optional[str] = None
     enrollment_number: Optional[str] = None
+    university_roll_number: Optional[str] = None
     scholar_record_number: Optional[str] = None
     created_at: Optional[datetime] = None
 
@@ -96,10 +97,27 @@ class ApplicantRegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=200, description="Applicant full legal name")
     email: str = Field(..., min_length=5, max_length=255, description="Applicant email address")
     password: str = Field(..., min_length=8, max_length=128, description="Account password")
-    phone: Optional[str] = Field(None, max_length=20, description="Contact phone number")
-    phd_registration_number: Optional[str] = Field(None, max_length=100, description="Doctoral PhD registration/roll number")
+    phone: str = Field(..., max_length=25, description="Contact 10-digit mobile number")
+    phd_registration_number: str = Field(..., min_length=1, max_length=100, description="Doctoral PhD registration/roll number")
+    university_roll_number: str = Field(..., min_length=1, max_length=100, description="University roll number")
     department: Optional[str] = Field(None, max_length=150, description="Academic department")
     subject_id: uuid.UUID = Field(..., description="Canonical subject UUID from institutional catalog")
+
+    @model_validator(mode="before")
+    @classmethod
+    def pre_normalize_aliases(cls, values: Any) -> Any:
+        if isinstance(values, dict):
+            if not values.get("phone"):
+                if values.get("mobile_number"):
+                    values["phone"] = values["mobile_number"]
+                elif values.get("mobile"):
+                    values["phone"] = values["mobile"]
+            if not values.get("university_roll_number"):
+                if values.get("roll_number"):
+                    values["university_roll_number"] = values["roll_number"]
+                elif values.get("enrollment_number"):
+                    values["university_roll_number"] = values["enrollment_number"]
+        return values
 
     @field_validator("email")
     @classmethod
@@ -130,13 +148,44 @@ class ApplicantRegisterRequest(BaseModel):
             raise ValueError("Full name cannot be blank")
         return clean
 
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: Any) -> str:
+        if v is None:
+            raise ValueError("Mobile number is required")
+        clean = str(v).strip()
+        if not clean:
+            raise ValueError("Mobile number is required")
+        digits = re.sub(r"[\s\-\(\)]", "", clean)
+        if digits.startswith("+91"):
+            digits = digits[3:]
+        elif digits.startswith("91") and len(digits) == 12:
+            digits = digits[2:]
+        elif digits.startswith("0") and len(digits) == 11:
+            digits = digits[1:]
+        if not re.match(r"^[6-9]\d{9}$", digits):
+            raise ValueError("Mobile number must be a valid 10-digit Indian mobile number")
+        return digits
+
     @field_validator("phd_registration_number")
     @classmethod
-    def validate_phd_reg(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None:
-            clean = v.strip()
-            return clean if clean else None
-        return None
+    def validate_phd_reg(cls, v: Any) -> str:
+        if v is None:
+            raise ValueError("PhD registration number is required")
+        clean = str(v).strip()
+        if not clean:
+            raise ValueError("PhD registration number is required")
+        return clean
+
+    @field_validator("university_roll_number")
+    @classmethod
+    def validate_university_roll(cls, v: Any) -> str:
+        if v is None:
+            raise ValueError("University roll number is required")
+        clean = str(v).strip()
+        if not clean:
+            raise ValueError("University roll number is required")
+        return clean
 
 
 class ApplicantRegistrationResponse(BaseModel):
@@ -149,3 +198,5 @@ class ApplicantRegistrationResponse(BaseModel):
     subject_id: uuid.UUID
     subject_name: str
     phd_registration_number: Optional[str] = None
+    university_roll_number: Optional[str] = None
+    phone: Optional[str] = None

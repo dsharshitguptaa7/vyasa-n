@@ -47,11 +47,12 @@ describe('Applicant Registration Component & Workflow', () => {
     expect(screen.getByLabelText(/Academic Subject/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Password/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Mobile Number/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/PhD Registration Number/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/University Roll Number/i)).toBeInTheDocument();
 
     // Optional inputs
-    expect(screen.getByLabelText(/PhD Registration/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Academic Department/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Contact Phone/i)).toBeInTheDocument();
 
     // Buttons
     expect(screen.getByRole('button', { name: /Complete Scholar Registration/i })).toBeInTheDocument();
@@ -94,11 +95,14 @@ describe('Applicant Registration Component & Workflow', () => {
     expect(screen.getByText(/Email address is required/i)).toBeInTheDocument();
     expect(screen.getByText(/Password is required/i)).toBeInTheDocument();
     expect(screen.getByText(/Please select your academic subject discipline/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mobile number is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/PhD registration number is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/University roll number is required/i)).toBeInTheDocument();
 
     expect(registerSpy).not.toHaveBeenCalled();
   });
 
-  it('Criterion 4: Enforces email format validation', async () => {
+  it('Criterion 4: Enforces mobile number, PhD reg, and roll number mandatory validations', async () => {
     const registerSpy = vi.spyOn(authService, 'register');
 
     render(
@@ -112,13 +116,35 @@ describe('Applicant Registration Component & Workflow', () => {
     await waitFor(() => expect(screen.getByText('Chemistry')).toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Rohan Sharma' } });
-    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'not-an-email' } });
+    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'rohan@csjmu.ac.in' } });
+    fireEvent.change(screen.getByLabelText(/Academic Subject/i), { target: { value: mockSubjects[1].id } });
     fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'Password123' } });
     fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Password123' } });
 
+    // 1. Missing mobile number
     fireEvent.click(screen.getByRole('button', { name: /Complete Scholar Registration/i }));
+    expect(await screen.findByText(/Mobile number is required/i)).toBeInTheDocument();
 
-    expect(await screen.findByText(/Please enter a valid email address/i)).toBeInTheDocument();
+    // 2. Invalid mobile number format (less than 10 digits or invalid starting digit)
+    fireEvent.change(screen.getByLabelText(/Mobile Number/i), { target: { value: '12345' } });
+    fireEvent.click(screen.getByRole('button', { name: /Complete Scholar Registration/i }));
+    expect(await screen.findByText(/Please enter a valid 10-digit Indian mobile number/i)).toBeInTheDocument();
+
+    // 3. Valid mobile, but missing PhD reg
+    fireEvent.change(screen.getByLabelText(/Mobile Number/i), { target: { value: '9876543210' } });
+    fireEvent.click(screen.getByRole('button', { name: /Complete Scholar Registration/i }));
+    expect(await screen.findByText(/PhD registration number is required/i)).toBeInTheDocument();
+
+    // 4. Whitespace only PhD reg
+    fireEvent.change(screen.getByLabelText(/PhD Registration Number/i), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Complete Scholar Registration/i }));
+    expect(await screen.findByText(/PhD registration number is required/i)).toBeInTheDocument();
+
+    // 5. Valid PhD reg, but missing University roll number
+    fireEvent.change(screen.getByLabelText(/PhD Registration Number/i), { target: { value: 'CSJMU/PHD/2026/001' } });
+    fireEvent.click(screen.getByRole('button', { name: /Complete Scholar Registration/i }));
+    expect(await screen.findByText(/University roll number is required/i)).toBeInTheDocument();
+
     expect(registerSpy).not.toHaveBeenCalled();
   });
 
@@ -185,9 +211,10 @@ describe('Applicant Registration Component & Workflow', () => {
     fireEvent.change(screen.getByLabelText(/Academic Subject/i), { target: { value: mockSubjects[1].id } });
     fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'Password123' } });
     fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Password123' } });
-    fireEvent.change(screen.getByLabelText(/PhD Registration/i), { target: { value: 'PHD/2026/001' } });
+    fireEvent.change(screen.getByLabelText(/PhD Registration Number/i), { target: { value: 'PHD/2026/001' } });
+    fireEvent.change(screen.getByLabelText(/University Roll Number/i), { target: { value: '240150023' } });
     fireEvent.change(screen.getByLabelText(/Academic Department/i), { target: { value: 'Chemical Sciences' } });
-    fireEvent.change(screen.getByLabelText(/Contact Phone/i), { target: { value: '+919876543210' } });
+    fireEvent.change(screen.getByLabelText(/Mobile Number/i), { target: { value: '+91 9876543210' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Complete Scholar Registration/i }));
 
@@ -196,8 +223,9 @@ describe('Applicant Registration Component & Workflow', () => {
         full_name: 'Rohan Sharma',
         email: 'rohan.sharma@csjmu.ac.in',
         password: 'Password123',
-        phone: '+919876543210',
+        phone: '9876543210',
         phd_registration_number: 'PHD/2026/001',
+        university_roll_number: '240150023',
         department: 'Chemical Sciences',
         subject_id: mockSubjects[1].id,
       });
@@ -232,6 +260,9 @@ describe('Applicant Registration Component & Workflow', () => {
     fireEvent.change(screen.getByLabelText(/Academic Subject/i), { target: { value: mockSubjects[0].id } });
     fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'Password123' } });
     fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Password123' } });
+    fireEvent.change(screen.getByLabelText(/PhD Registration Number/i), { target: { value: 'PHD/2026/999' } });
+    fireEvent.change(screen.getByLabelText(/University Roll Number/i), { target: { value: '990150023' } });
+    fireEvent.change(screen.getByLabelText(/Mobile Number/i), { target: { value: '9876543210' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Complete Scholar Registration/i }));
 

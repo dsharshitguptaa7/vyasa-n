@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models.audit import AuditLog
 from app.models.notification import Notification
 from app.models.user import User
+from app.models.role import Role
 from app.models.applicant_profile import ApplicantProfile
 from app.modules.atharva_veda.nivaran.models.authority import NivaranAuthority
 from app.modules.atharva_veda.nivaran.models.document import Document
@@ -89,26 +90,40 @@ class GrievanceService:
                 StudentMasterRecord.student_vyasa_user_id == applicant.id
             )
         )
-        if record:
-            return record
-
         # Read applicant profile if available
         profile = db.scalar(
             select(ApplicantProfile).where(ApplicantProfile.user_id == applicant.id)
         )
 
+        if record:
+            # Sync any newly mandatory fields if missing in legacy snapshot
+            updated = False
+            if not record.mobile_snapshot and applicant.phone:
+                record.mobile_snapshot = applicant.phone
+                updated = True
+            if profile and profile.phd_registration_number and not record.registration_number_snapshot:
+                record.registration_number_snapshot = profile.phd_registration_number
+                updated = True
+            if profile and profile.university_roll_number and not record.enrollment_number_snapshot:
+                record.enrollment_number_snapshot = profile.university_roll_number
+                updated = True
+            if updated:
+                db.flush()
+            return record
+
         year = datetime.now(timezone.utc).year
         record_number = f"SMR-{year}-{str(applicant.id)[:8].upper()}"
 
         reg_no = profile.phd_registration_number if profile else None
+        roll_no = (profile.university_roll_number if profile and profile.university_roll_number else None) or reg_no
         record = StudentMasterRecord(
             student_vyasa_user_id=applicant.id,
             record_number=record_number,
             registration_number_snapshot=reg_no,
-            enrollment_number_snapshot=reg_no,
+            enrollment_number_snapshot=roll_no,
             full_name_snapshot=applicant.full_name,
             email_snapshot=applicant.email,
-            mobile_snapshot=None,
+            mobile_snapshot=applicant.phone,
             subject_id=subject.id,
             status=StudentRecordStatus.ACTIVE,
         )
@@ -754,4 +769,29 @@ class GrievanceService:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have authorization to view this grievance record.",
         )
+
+    @classmethod
+    def get_public_transparency_stats(cls, db: Session) -> dict:
+        """
+        Calculates live aggregated transparency statistics for public reporting.
+        Zero PII exposed.
+        - registered_applicants: unique applicants registered through the Grievance module
+        - grievances_resolved: count of grievances with status RESOLVED
+        """
+        registered_applicants = db.scalar(
+            select(func.count(func.distinct(User.id)))
+            .join(User.roles)
+            .where(Role.name == "applicant")
+        ) or 0
+
+        grievances_resolved = db.scalar(
+            select(func.count(Grievance.id))
+            .where(Grievance.status == GrievanceStatus.RESOLVED)
+        ) or 0
+
+        return {
+            "registered_applicants": registered_applicants,
+            "grievances_resolved": grievances_resolved,
+        }
+
 

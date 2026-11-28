@@ -1,0 +1,264 @@
+/**
+ * VYASA Landing Page — Grievance Redressal at a Glance Styling
+ * Follows university branding: Cream/off-white base, deep navy typography,
+ * subtle gold & emerald accents, and elegant statistic cards.
+ */
+
+.vyasa-grievance-glance {
+  width: 100%;
+  max-width: 1100px;
+  margin: 36px auto;
+  padding: 36px 32px;
+  background: linear-gradient(180deg, #fdfcf9 0%, #f7f5ed 100%);
+  border: 1px solid rgba(178, 129, 26, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 4px 20px -2px rgba(13, 27, 42, 0.05), 0 1px 3px rgba(13, 27, 42, 0.02);
+  position: relative;
+  box-sizing: border-box;
+}
+
+.vyasa-grievance-glance__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+/* Section Header */
+.vyasa-grievance-glance__header {
+  text-align: center;
+  margin-bottom: 32px;
+  max-width: 760px;
+}
+
+.vyasa-glance-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(178, 129, 26, 0.09);
+  border: 1px solid rgba(178, 129, 26, 0.28);
+  border-radius: 9999px;
+  padding: 5px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8c6412;
+  margin-bottom: 12px;
+}
+
+.vyasa-glance-eyebrow__pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #0f766e;
+  box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.7);
+  animation: vyasaGlancePulse 2s infinite;
+}
+
+@keyframes vyasaGlancePulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 6px rgba(15, 118, 110, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0);
+  }
+}
+
+.vyasa-glance-title {
+  font-family: var(--vyasa-font-scholarly, 'Cinzel', 'Merriweather', Georgia, serif);
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 700;
+  color: #0b2545;
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.vyasa-glance-subtitle {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #475569;
+  margin: 0;
+}
+
+/* Two-Card Grid */
+.vyasa-glance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+  width: 100%;
+  margin-bottom: 28px;
+}
+
+/* Statistic Cards */
+.vyasa-glance-card {
+  background: #ffffff;
+  border: 1px solid rgba(13, 27, 42, 0.08);
+  border-radius: 12px;
+  padding: 26px 24px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 2px 10px rgba(13, 27, 42, 0.03);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.vyasa-glance-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -4px rgba(13, 27, 42, 0.08);
+}
+
+.vyasa-glance-card--applicants {
+  border-top: 3.5px solid #b2811a;
+}
+
+.vyasa-glance-card--resolved {
+  border-top: 3.5px solid #0f766e;
+}
+
+.vyasa-glance-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.vyasa-glance-card__icon-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vyasa-glance-card__icon-badge--gold {
+  background: rgba(178, 129, 26, 0.12);
+  color: #b2811a;
+}
+
+.vyasa-glance-card__icon-badge--emerald {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
+.vyasa-glance-card__badge {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.vyasa-glance-card__badge--gold {
+  background: rgba(178, 129, 26, 0.1);
+  color: #8c6412;
+  border: 1px solid rgba(178, 129, 26, 0.25);
+}
+
+.vyasa-glance-card__badge--emerald {
+  background: rgba(15, 118, 110, 0.1);
+  color: #0f766e;
+  border: 1px solid rgba(15, 118, 110, 0.25);
+}
+
+.vyasa-glance-card__stat-wrapper {
+  margin-bottom: 12px;
+}
+
+.vyasa-glance-card__value {
+  font-family: var(--vyasa-font-scholarly, 'Cinzel', 'Merriweather', Georgia, serif);
+  font-size: clamp(2.2rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #0b2545;
+  letter-spacing: -0.02em;
+  display: block;
+  min-height: 1.1em;
+}
+
+.vyasa-glance-card__value--fallback {
+  color: #94a3b8;
+}
+
+.vyasa-glance-card__label {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 6px 0 0;
+  letter-spacing: 0.01em;
+}
+
+.vyasa-glance-card__desc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #64748b;
+  margin: 0;
+}
+
+/* Footer / Meta info */
+.vyasa-glance-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px dashed rgba(178, 129, 26, 0.22);
+  width: 100%;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.vyasa-glance-footer__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vyasa-glance-footer__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0f766e;
+}
+
+.vyasa-glance-footer__sep {
+  color: #cbd5e1;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .vyasa-grievance-glance {
+    padding: 28px 18px;
+    margin: 24px auto;
+  }
+
+  .vyasa-glance-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .vyasa-glance-card {
+    padding: 22px 18px;
+  }
+
+  .vyasa-glance-footer {
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .vyasa-glance-footer__sep {
+    display: none;
+  }
+}

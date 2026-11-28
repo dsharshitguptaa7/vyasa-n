@@ -27,6 +27,7 @@ import {
   RoutingPreviewResponse,
   TaxonomyCategoryItem,
   TaxonomySubjectItem,
+  PublicGrievanceStats,
 } from '../types/grievance';
 import {
   DeanDashboardDataResponse,
@@ -595,6 +596,15 @@ export const grievanceService = {
       `${BASE_PREFIX}/committees${qs}`
     );
     return res.data || [];
+  },
+
+  /**
+   * Retrieves live public aggregated grievance transparency statistics.
+   * Zero PII aggregate data.
+   */
+  async getPublicStats(): Promise<PublicGrievanceStats> {
+    const res = await apiClient.get<PublicGrievanceStats>(`${BASE_PREFIX}/public/stats`);
+    return res.data!;
   },
 };
 

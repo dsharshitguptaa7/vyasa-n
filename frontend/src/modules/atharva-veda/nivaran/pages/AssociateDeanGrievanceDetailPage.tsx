@@ -8,6 +8,7 @@ import { RequestCommitteeModal } from '../components/RequestCommitteeModal';
 import { FormCommitteeModal } from '../components/FormCommitteeModal';
 import { ClosedCaseEFileCard } from '../components/ClosedCaseEFileCard';
 import { GrievanceLifecycleTracker } from '../components/GrievanceLifecycleTracker';
+import { StudentApplicantInfoCard } from '../components/StudentApplicantInfoCard';
 import { grievanceService } from '../services/grievanceService';
 import {
   AssociateDeanForwardRequest,
@@ -432,40 +433,8 @@ export const AssociateDeanGrievanceDetailPage: React.FC = () => {
             </div>
           </Card>
 
-          {/* Applicant Info Card */}
-          <Card style={{ padding: '24px' }}>
-            <h2 style={{ fontSize: '17px', fontWeight: 600, color: '#1e293b', marginBottom: '16px' }}>
-              Applicant Profile
-            </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '14px' }}>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' }}>
-                  Full Name
-                </span>
-                <strong style={{ color: '#1e293b' }}>{dossier.applicant_name || 'Scholar Applicant'}</strong>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' }}>
-                  Roll / Registration No.
-                </span>
-                <span style={{ fontFamily: 'monospace', color: '#334155' }}>
-                  {(dossier as any).applicant_roll_number || dossier.student_registration_number || 'N/A'}
-                </span>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' }}>
-                  Official Email
-                </span>
-                <span style={{ color: '#334155' }}>{dossier.applicant_email || 'student@csjmu.ac.in'}</span>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' }}>
-                  Department / Program
-                </span>
-                <span style={{ color: '#334155' }}>{(dossier as any).applicant_department || dossier.subject_cluster_name || dossier.subject_name || 'University Scholar'}</span>
-              </div>
-            </div>
-          </Card>
+          {/* Dedicated Student / Applicant Information Section */}
+          <StudentApplicantInfoCard dossier={dossier} />
 
           {/* Supporting Evidence Card */}
           <Card style={{ padding: '24px' }}>
