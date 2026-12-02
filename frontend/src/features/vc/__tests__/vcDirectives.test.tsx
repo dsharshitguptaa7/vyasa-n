@@ -387,4 +387,166 @@ describe('Phase 2B — VC Directives & Communications UI', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('Target Institutional Authority dropdown deduplicates by user_id, preserves identical names for different users, sorts alphabetically, and displays names only', async () => {
+    mockUseAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+      isViceChancellor: true,
+      user: {
+        id: 'vc-1',
+        email: 'vc@csjmu.ac.in',
+        first_name: 'Vinay',
+        last_name: 'Pathak',
+        roles: ['vice_chancellor'],
+      },
+    });
+
+    const duplicateAndMixedAuthorities: EligibleAuthorityItem[] = [
+      {
+        user_id: 'user-pooja-1',
+        authority_id: 'niv-pooja-1',
+        name: 'Dr. Pooja Singh',
+        email: 'pooja.1@csjmu.ac.in',
+        role: 'ASSISTANT_DEAN',
+        role_label: 'Assistant Dean',
+        designation: 'Assistant Dean (Subject Specialist)',
+        department: 'R&D',
+        pillar: 'Atharva Veda — NIVARAN',
+        is_active: true,
+      },
+      {
+        user_id: 'user-adarsh',
+        authority_id: 'niv-adarsh',
+        name: 'Dr. Adarsh Kumar Srivastav',
+        email: 'assistantdean5@csjmu.ac.in',
+        role: 'ASSISTANT_DEAN',
+        role_label: 'Assistant Dean',
+        designation: 'Assistant Dean',
+        department: 'R&D',
+        pillar: 'Atharva Veda — NIVARAN',
+        is_active: true,
+      },
+      {
+        user_id: 'user-adarsh',
+        authority_id: null,
+        name: 'Dr. Adarsh Kumar Srivastav',
+        email: 'assistantdean5@csjmu.ac.in',
+        role: 'AUTHORITY',
+        role_label: 'Institutional Authority',
+        designation: 'Institutional Authority',
+        department: null,
+        pillar: 'Institutional Governance',
+        is_active: true,
+      },
+      {
+        user_id: 'user-harshit',
+        authority_id: null,
+        name: 'Dr. Harshit Gupta',
+        email: 'harshit@csjmu.ac.in',
+        role: 'SAMA_CONTENT_ADMIN',
+        role_label: 'Sama Veda Content Admin',
+        designation: 'Sama Veda Content Admin',
+        department: null,
+        pillar: 'Sama Veda — SAMIKSHA',
+        is_active: true,
+      },
+      {
+        user_id: 'user-dipesh',
+        authority_id: 'niv-dipesh',
+        name: 'Dr. Dipesh Kumar Verma',
+        email: 'assistantdean4@csjmu.ac.in',
+        role: 'ASSISTANT_DEAN',
+        role_label: 'Assistant Dean',
+        designation: 'Assistant Dean',
+        department: 'R&D',
+        pillar: 'Atharva Veda — NIVARAN',
+        is_active: true,
+      },
+      {
+        user_id: 'user-pooja-2',
+        authority_id: null,
+        name: 'Dr. Pooja Singh',
+        email: 'pooja.2@csjmu.ac.in',
+        role: 'ANUDAAN_ADMIN',
+        role_label: 'ANUDAAN Administrator',
+        designation: 'ANUDAAN Administrator',
+        department: null,
+        pillar: 'Yajur Veda — ANUDAAN',
+        is_active: true,
+      },
+    ];
+
+    vi.mocked(vcDirectiveService.listEligibleAuthorities).mockResolvedValue({
+      count: duplicateAndMixedAuthorities.length,
+      authorities: duplicateAndMixedAuthorities,
+    });
+    vi.mocked(vcDirectiveService.listVcConversations).mockResolvedValue({
+      count: 0,
+      conversations: [],
+    });
+    vi.mocked(vcDirectiveService.createConversation).mockResolvedValue({
+      ...sampleActiveDetail,
+      id: 'conv-new',
+      participant_user_id: 'user-adarsh',
+      participant_name_snapshot: 'Dr. Adarsh Kumar Srivastav',
+    });
+
+    render(
+      <MemoryRouter>
+        <VcDirectivesPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(vcDirectiveService.listEligibleAuthorities).toHaveBeenCalled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /\+ Issue New Directive/i }));
+
+    const select = screen.getByLabelText('Target Institutional Authority') as HTMLSelectElement;
+    const options = Array.from(select.options);
+
+    // First option is placeholder, followed by 5 unique user_ids sorted alphabetically by name
+    expect(options.map((o) => o.textContent)).toEqual([
+      '-- Select Authority --',
+      'Dr. Adarsh Kumar Srivastav',
+      'Dr. Dipesh Kumar Verma',
+      'Dr. Harshit Gupta',
+      'Dr. Pooja Singh',
+      'Dr. Pooja Singh',
+    ]);
+    expect(options.map((o) => o.value)).toEqual([
+      '',
+      'user-adarsh',
+      'user-dipesh',
+      'user-harshit',
+      'user-pooja-1',
+      'user-pooja-2',
+    ]);
+
+    // Ensure no role/pillar/designation/governance labels appear in dropdown options
+    for (const opt of options.slice(1)) {
+      expect(opt.textContent).not.toMatch(/Assistant Dean|Institutional Authority|Institutional Governance|NIVARAN|SAMIKSHA|ANUDAAN|—|\(/i);
+    }
+
+    // Select Dr. Adarsh Kumar Srivastav and submit formal directive
+    fireEvent.change(select, { target: { value: 'user-adarsh' } });
+    fireEvent.change(screen.getByLabelText('Directive Subject'), {
+      target: { value: 'Departmental Progress Review' },
+    });
+    fireEvent.change(screen.getByLabelText('Formal Directive Message'), {
+      target: { value: 'Please submit departmental compliance report.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Send Formal Directive/i }));
+
+    await waitFor(() => {
+      expect(vcDirectiveService.createConversation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          participant_user_id: 'user-adarsh',
+          subject: 'Departmental Progress Review',
+        })
+      );
+    });
+  });
 });

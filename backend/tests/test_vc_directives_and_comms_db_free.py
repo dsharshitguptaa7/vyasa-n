@@ -967,3 +967,84 @@ def test_sidebar_unread_count_role_scoping_multi_conversation_read_and_ws_push(e
         assert push_dec2["unread_count"] == 0
 
     assert client.get("/api/directives/unread-count", headers=_auth_header(vc)).json()["data"]["unread_count"] == 0
+
+
+def test_eligible_authorities_deduplicates_by_user_id_preserves_same_name_users_and_sorts_by_name(env_setup):
+    client = env_setup["client"]
+    fake_db = env_setup["db"]
+    vc = env_setup["vc"]
+
+    # 1. Single user with multiple authority assignments (NIVARAN Assistant Dean + platform roles + duplicate rows)
+    multi_role_user = _make_user(
+        email="adarsh@csjmu.ac.in",
+        roles=["authority", "assistant_dean", "sama_content_admin"],
+        first_name="Dr. Adarsh Kumar",
+        last_name="Srivastav",
+    )
+    multi_role_nivaran_1 = _make_nivaran_authority(
+        multi_role_user,
+        role="ASSISTANT_DEAN",
+        designation="Assistant Dean (Subject Specialist)",
+    )
+    multi_role_nivaran_2 = _make_nivaran_authority(
+        multi_role_user,
+        role="DEAN",
+        designation="Institutional Authority",
+    )
+    # Simulate duplicate user row reference in query result + multiple NivaranAuthority rows
+    fake_db.users.append(multi_role_user)
+    fake_db.users.append(multi_role_user)
+    fake_db.authorities.extend([multi_role_nivaran_1, multi_role_nivaran_2])
+
+    # 2. Two distinct users with identical names must NOT be merged
+    pooja_one = _make_user(
+        email="pooja.one@csjmu.ac.in",
+        roles=["authority"],
+        first_name="Dr. Pooja",
+        last_name="Singh",
+    )
+    pooja_two = _make_user(
+        email="pooja.two@csjmu.ac.in",
+        roles=["sama_content_editor"],
+        first_name="Dr. Pooja",
+        last_name="Singh",
+    )
+    fake_db.users.extend([pooja_one, pooja_two])
+
+    resp = client.get("/api/vc/directives/authorities", headers=_auth_header(vc))
+    assert resp.status_code == 200, resp.text
+    items = resp.json()["data"]["authorities"]
+
+    # Deduplicated by canonical user_id: multi_role_user appears strictly once
+    adarsh_items = [i for i in items if i["user_id"] == str(multi_role_user.id)]
+    assert len(adarsh_items) == 1
+
+    # Different people with identical names remain separate
+    pooja_items = [i for i in items if i["name"] == "Dr. Pooja Singh"]
+    assert len(pooja_items) == 2
+    assert {i["user_id"] for i in pooja_items} == {str(pooja_one.id), str(pooja_two.id)}
+
+    # Sorted alphabetically by name
+    names = [i["name"].lower() for i in items]
+    assert names == sorted(names)
+
+    # Messaging integrity: VC initiates directive to multi_role_user and user can reply
+    create_resp = client.post(
+        "/api/vc/directives/conversations",
+        headers=_auth_header(vc),
+        json={
+            "participant_user_id": str(multi_role_user.id),
+            "subject": "Multi-Role Authority Directive",
+            "directive_category": "GENERAL_DIRECTIVE",
+            "priority": "HIGH",
+            "initial_message": "Please confirm receipt across your authority portfolio.",
+        },
+    )
+    assert create_resp.status_code == 201, create_resp.text
+    conv_id = create_resp.json()["data"]["id"]
+    assert create_resp.json()["data"]["participant_user_id"] == str(multi_role_user.id)
+
+    inbox_resp = client.get("/api/directives/conversations", headers=_auth_header(multi_role_user))
+    assert inbox_resp.status_code == 200
+    assert any(c["id"] == conv_id for c in inbox_resp.json()["data"]["conversations"])
+

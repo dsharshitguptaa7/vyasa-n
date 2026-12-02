@@ -319,8 +319,21 @@ export const VcDirectivesPage: React.FC = () => {
     }
   };
 
+  const recipientOptions = useMemo(() => {
+    const byUserId = new Map<string, EligibleAuthorityItem>();
+    for (const item of authorities) {
+      if (!item.user_id) continue;
+      if (!byUserId.has(item.user_id)) {
+        byUserId.set(item.user_id, item);
+      }
+    }
+    return Array.from(byUserId.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    );
+  }, [authorities]);
+
   const openNewDirectiveForAuthority = (authorityId?: string) => {
-    setNewParticipantId(authorityId || authorities[0]?.user_id || '');
+    setNewParticipantId(authorityId || recipientOptions[0]?.user_id || '');
     setNewSubject('');
     setNewCategory('GENERAL_DIRECTIVE');
     setNewPriority('HIGH');
@@ -786,9 +799,9 @@ export const VcDirectivesPage: React.FC = () => {
               required
             >
               <option value="">-- Select Authority --</option>
-              {authorities.map((authItem) => (
+              {recipientOptions.map((authItem) => (
                 <option key={authItem.user_id} value={authItem.user_id}>
-                  {authItem.name} — {authItem.designation || authItem.role_label} ({authItem.pillar})
+                  {authItem.name}
                 </option>
               ))}
             </select>

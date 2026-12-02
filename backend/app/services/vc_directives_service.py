@@ -546,10 +546,16 @@ class VcDirectivesService:
         active_auths = db.scalars(
             select(NivaranAuthority).where(NivaranAuthority.is_active.is_(True))
         ).all()
-        auth_by_uid = {a.vyasa_user_id: a for a in active_auths}
+        auth_by_uid: Dict[uuid.UUID, NivaranAuthority] = {}
+        for auth in active_auths:
+            if auth.vyasa_user_id not in auth_by_uid:
+                auth_by_uid[auth.vyasa_user_id] = auth
 
         items: List[EligibleAuthorityItem] = []
+        seen_user_ids: Set[uuid.UUID] = set()
         for u in users:
+            if u.id in seen_user_ids:
+                continue
             item = _resolve_authority_metadata(u, auth_by_uid.get(u.id))
             if not item:
                 continue
@@ -572,9 +578,10 @@ class VcDirectivesService:
                 ]).lower()
                 if q not in haystack:
                     continue
+            seen_user_ids.add(u.id)
             items.append(item)
 
-        items.sort(key=lambda x: (x.pillar, x.role_label, x.name.lower()))
+        items.sort(key=lambda x: (x.name.lower(), str(x.user_id)))
         return EligibleAuthorityListResponse(count=len(items), authorities=items)
 
     @staticmethod
