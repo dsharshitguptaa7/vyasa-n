@@ -656,7 +656,7 @@ export const AppRoutes: React.FC = () => {
         path="/atharva-veda/applicants"
         element={
           <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN']}
+            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
             roleTitle="Applicant Directory"
           >
             <WorkspaceShell currentTab="governance">
@@ -669,7 +669,7 @@ export const AppRoutes: React.FC = () => {
         path="/atharva-veda/applicants/:userId"
         element={
           <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN']}
+            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
             roleTitle="Applicant Profile"
           >
             <WorkspaceShell currentTab="governance">
@@ -690,7 +690,7 @@ export const AppRoutes: React.FC = () => {
         path="/atharva-veda/committees"
         element={
           <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN']}
+            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
             roleTitle="Committees Governance Directory"
           >
             <WorkspaceShell currentTab="governance">
@@ -703,7 +703,7 @@ export const AppRoutes: React.FC = () => {
         path="/atharva-veda/committees/:id"
         element={
           <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN']}
+            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
             roleTitle="Committee Dedicated Workspace"
           >
             <WorkspaceShell currentTab="governance">
