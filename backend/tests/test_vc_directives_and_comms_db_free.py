@@ -1003,6 +1003,11 @@ def test_eligible_authorities_deduplicates_by_user_id_preserves_same_name_users_
         first_name="Dr. Pooja",
         last_name="Singh",
     )
+    pooja_one_auth = _make_nivaran_authority(
+        pooja_one,
+        role="ASSISTANT_DEAN",
+        designation="Assistant Dean (Subject Specialist)",
+    )
     pooja_two = _make_user(
         email="pooja.two@csjmu.ac.in",
         roles=["sama_content_editor"],
@@ -1010,10 +1015,44 @@ def test_eligible_authorities_deduplicates_by_user_id_preserves_same_name_users_
         last_name="Singh",
     )
     fake_db.users.extend([pooja_one, pooja_two])
+    fake_db.authorities.append(pooja_one_auth)
+
+    # 3. Deactivated NivaranAuthority + bare generic 'authority' + administrator must be excluded
+    deactivated_nivaran_user = _make_user(
+        email="deactivated.nivaran@csjmu.ac.in",
+        roles=["authority", "dean"],
+        first_name="Deactivated",
+        last_name="Authority",
+    )
+    deactivated_nivaran_auth = _make_nivaran_authority(
+        deactivated_nivaran_user,
+        role="DEAN",
+        designation="Dean",
+        is_active=False,
+    )
+    unlinked_generic_user = _make_user(
+        email="unlinked.generic@csjmu.ac.in",
+        roles=["authority"],
+        first_name="Unlinked",
+        last_name="Generic",
+    )
+    admin_with_authority_role = _make_user(
+        email="sysadmin@csjmu.ac.in",
+        roles=["administrator", "authority"],
+        first_name="System",
+        last_name="Administrator",
+    )
+    fake_db.users.extend([deactivated_nivaran_user, unlinked_generic_user, admin_with_authority_role])
+    fake_db.authorities.append(deactivated_nivaran_auth)
 
     resp = client.get("/api/vc/directives/authorities", headers=_auth_header(vc))
     assert resp.status_code == 200, resp.text
     items = resp.json()["data"]["authorities"]
+
+    returned_emails = {i["email"] for i in items}
+    assert "deactivated.nivaran@csjmu.ac.in" not in returned_emails
+    assert "unlinked.generic@csjmu.ac.in" not in returned_emails
+    assert "sysadmin@csjmu.ac.in" not in returned_emails
 
     # Deduplicated by canonical user_id: multi_role_user appears strictly once
     adarsh_items = [i for i in items if i["user_id"] == str(multi_role_user.id)]

@@ -73,19 +73,22 @@ ALLOWED_DIRECTIVE_EXTENSIONS: Set[str] = {
 }
 ALLOWED_DIRECTIVE_MIME_TYPES: Set[str] = set(DEFAULT_ALLOWED_MIME_TYPES)
 
-ELIGIBLE_PLATFORM_AUTHORITY_ROLES: Set[str] = {
-    "authority",
-    "dean",
+ELIGIBLE_CROSS_PILLAR_ROLES: Set[str] = {
     "dean_rd",
-    "associate_dean",
-    "assistant_dean",
-    "manager",
     "registrar",
     "sama_content_admin",
     "sama_content_editor",
     "anudaan_admin",
     "anudaan_finance_officer",
     "anudaan_gallery_editor",
+}
+
+ELIGIBLE_PLATFORM_AUTHORITY_ROLES: Set[str] = {
+    *ELIGIBLE_CROSS_PILLAR_ROLES,
+    "dean",
+    "associate_dean",
+    "assistant_dean",
+    "manager",
 }
 
 ROLE_PILLAR_MAP: Dict[str, Tuple[str, str]] = {
@@ -131,13 +134,16 @@ def _resolve_authority_metadata(
 ) -> Optional[EligibleAuthorityItem]:
     """
     Resolves whether a user is an eligible active institutional authority.
-    Strictly excludes applicants, Super Admins, Vice Chancellors, and inactive/deleted users.
+    Reuses the canonical NivaranAuthority source (matching Super Admin Authority Management)
+    for NIVARAN authorities, plus explicit cross-pillar domain roles (SAMA, ANUDAAN, Registrar).
+    Strictly excludes applicants, Super Admins, Administrators, Vice Chancellors, deactivated
+    authorities, bare generic 'authority' accounts without an active appointment, and inactive/deleted users.
     """
     if not user or not user.is_active or getattr(user, "is_deleted", False):
         return None
 
     role_names = {r.name.lower() for r in (getattr(user, "roles", None) or [])}
-    if "super_admin" in role_names or "vice_chancellor" in role_names:
+    if {"super_admin", "vice_chancellor", "administrator"} & role_names:
         return None
 
     if nivaran_auth and nivaran_auth.is_active:
@@ -155,11 +161,18 @@ def _resolve_authority_metadata(
             is_active=True,
         )
 
-    matching_roles = [r for r in ELIGIBLE_PLATFORM_AUTHORITY_ROLES if r in role_names]
+    # If a NivaranAuthority appointment exists and was deactivated in Super Admin,
+    # do not leak the account back via NIVARAN fallback roles; only allow distinct cross-pillar roles.
+    candidate_roles = (
+        ELIGIBLE_CROSS_PILLAR_ROLES
+        if (nivaran_auth is not None and not nivaran_auth.is_active)
+        else ELIGIBLE_PLATFORM_AUTHORITY_ROLES
+    )
+    matching_roles = [r for r in candidate_roles if r in role_names]
     if not matching_roles:
         return None
 
-    # Prefer specific domain role over generic 'authority'
+    # Prefer specific domain role order
     priority_order = [
         "dean_rd",
         "dean",
@@ -172,9 +185,8 @@ def _resolve_authority_metadata(
         "associate_dean",
         "assistant_dean",
         "manager",
-        "authority",
     ]
-    selected_role = next((r for r in priority_order if r in role_names), matching_roles[0])
+    selected_role = next((r for r in priority_order if r in matching_roles), matching_roles[0])
     pillar_name, role_label = ROLE_PILLAR_MAP.get(
         selected_role, ("Institutional Governance", selected_role.replace("_", " ").title())
     )
@@ -512,11 +524,12 @@ class VcDirectivesService:
                 is_active=True,
             )
 
-        nivaran_auth = db.scalar(
-            select(NivaranAuthority).where(
-                NivaranAuthority.vyasa_user_id == user.id,
-                NivaranAuthority.is_active.is_(True),
-            )
+        nivaran_auths = db.scalars(
+            select(NivaranAuthority).where(NivaranAuthority.vyasa_user_id == user.id)
+        ).all()
+        nivaran_auth = next(
+            (a for a in nivaran_auths if a.is_active),
+            nivaran_auths[0] if nivaran_auths else None,
         )
         eligible = _resolve_authority_metadata(user, nivaran_auth)
         if not eligible:
@@ -543,12 +556,11 @@ class VcDirectivesService:
             .scalars()
             .all()
         )
-        active_auths = db.scalars(
-            select(NivaranAuthority).where(NivaranAuthority.is_active.is_(True))
-        ).all()
+        all_auths = db.scalars(select(NivaranAuthority)).all()
         auth_by_uid: Dict[uuid.UUID, NivaranAuthority] = {}
-        for auth in active_auths:
-            if auth.vyasa_user_id not in auth_by_uid:
+        for auth in all_auths:
+            existing = auth_by_uid.get(auth.vyasa_user_id)
+            if existing is None or (not existing.is_active and auth.is_active):
                 auth_by_uid[auth.vyasa_user_id] = auth
 
         items: List[EligibleAuthorityItem] = []
@@ -624,11 +636,12 @@ class VcDirectivesService:
                 detail="Selected institutional authority account was not found or is inactive.",
             )
 
-        nivaran_auth = db.scalar(
-            select(NivaranAuthority).where(
-                NivaranAuthority.vyasa_user_id == target_user.id,
-                NivaranAuthority.is_active.is_(True),
-            )
+        nivaran_auths = db.scalars(
+            select(NivaranAuthority).where(NivaranAuthority.vyasa_user_id == target_user.id)
+        ).all()
+        nivaran_auth = next(
+            (a for a in nivaran_auths if a.is_active),
+            nivaran_auths[0] if nivaran_auths else None,
         )
         recipient_meta = _resolve_authority_metadata(target_user, nivaran_auth)
         if not recipient_meta:
