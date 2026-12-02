@@ -294,6 +294,128 @@ describe('AuthorityScopedRoute - Institutional Jurisdiction & Designation Guard 
     expect(screen.getByText(/Institutional Jurisdiction Restricted/i)).toBeInTheDocument();
     expect(screen.getByText(/Dean Required/i)).toBeInTheDocument();
   });
+
+  it('12. Applicant Directory route (roleTitle="Applicant Directory" without requiredDesignation) permits MANAGER, ASSISTANT_DEAN, ASSOCIATE_DEAN, DEAN, and VICE_CHANCELLOR, and denies unauthorized roles', () => {
+    const allowedRoles = ['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR'];
+    const permittedPersonas: Array<{
+      label: string;
+      overrides: Partial<AuthContextModule.AuthContextValue>;
+    }> = [
+      {
+        label: 'MANAGER',
+        overrides: {
+          isAuthenticated: true,
+          isAuthority: true,
+          isManager: true,
+          authorityRole: 'MANAGER',
+          authorityDesignation: 'Triage Manager',
+          user: { id: 'mgr-1', email: 'mgr@csjmu.ac.in', roles: ['authority'], authority_role: 'MANAGER' },
+        },
+      },
+      {
+        label: 'ASSISTANT_DEAN',
+        overrides: {
+          isAuthenticated: true,
+          isAuthority: true,
+          isAssistantDean: true,
+          authorityRole: 'ASSISTANT_DEAN',
+          authorityDesignation: 'Assistant Dean (Subject Specialist)',
+          user: { id: 'asst-1', email: 'asst@csjmu.ac.in', roles: ['authority'], authority_role: 'ASSISTANT_DEAN' },
+        },
+      },
+      {
+        label: 'ASSOCIATE_DEAN',
+        overrides: {
+          isAuthenticated: true,
+          isAuthority: true,
+          isAssociateDean: true,
+          authorityRole: 'ASSOCIATE_DEAN',
+          authorityDesignation: 'Associate Dean (Domain Cluster)',
+          user: { id: 'assoc-1', email: 'assoc@csjmu.ac.in', roles: ['authority'], authority_role: 'ASSOCIATE_DEAN' },
+        },
+      },
+      {
+        label: 'DEAN',
+        overrides: {
+          isAuthenticated: true,
+          isAuthority: true,
+          isDean: true,
+          authorityRole: 'DEAN',
+          authorityDesignation: 'Dean of Research & Development',
+          user: { id: 'dean-1', email: 'dean@csjmu.ac.in', roles: ['authority'], authority_role: 'DEAN' },
+        },
+      },
+      {
+        label: 'VICE_CHANCELLOR',
+        overrides: {
+          isAuthenticated: true,
+          isAuthority: false,
+          isViceChancellor: true,
+          authorityRole: null,
+          authorityDesignation: null,
+          user: { id: 'vc-1', email: 'vc@csjmu.ac.in', roles: ['vice_chancellor'] },
+        },
+      },
+    ];
+
+    for (const persona of permittedPersonas) {
+      mockAuth(persona.overrides);
+      const { unmount } = renderScopedRoute(allowedRoles, 'Applicant Directory');
+      expect(screen.getByTestId('dean-dashboard-content')).toBeInTheDocument();
+      expect(screen.queryByText(/Institutional Jurisdiction Restricted/i)).not.toBeInTheDocument();
+      unmount();
+    }
+
+    // Unauthorized role (e.g. Applicant or Guest Member) is denied
+    mockAuth({
+      isAuthenticated: true,
+      isApplicant: true,
+      isAuthority: false,
+      authorityRole: null,
+      user: { id: 'app-1', email: 'scholar@csjmu.ac.in', roles: ['applicant'] },
+    });
+    renderScopedRoute(allowedRoles, 'Applicant Directory');
+    expect(screen.queryByTestId('dean-dashboard-content')).not.toBeInTheDocument();
+    expect(screen.getByText(/Institutional Jurisdiction Restricted/i)).toBeInTheDocument();
+  });
+
+  it('13. Routes with explicit requiredDesignation still reject mismatched authority designations', () => {
+    mockAuth({
+      isAuthenticated: true,
+      isAuthority: true,
+      isAssociateDean: true,
+      authorityRole: 'ASSOCIATE_DEAN',
+      authorityDesignation: 'Assistant Dean (Subject Specialist)',
+      user: {
+        id: 'mismatch-1',
+        email: 'mismatch@csjmu.ac.in',
+        roles: ['authority'],
+        authority_role: 'ASSOCIATE_DEAN',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/atharva-veda/dean/dashboard']}>
+        <Routes>
+          <Route
+            path="/atharva-veda/dean/dashboard"
+            element={
+              <AuthorityScopedRoute
+                allowedRoles={['ASSOCIATE_DEAN']}
+                roleTitle="Associate Dean"
+                requiredDesignation="Associate Dean (Domain Cluster)"
+              >
+                <div data-testid="dean-dashboard-content">Protected Content</div>
+              </AuthorityScopedRoute>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByTestId('dean-dashboard-content')).not.toBeInTheDocument();
+    expect(screen.getByText(/Institutional Jurisdiction Restricted/i)).toBeInTheDocument();
+  });
 });
 
 describe('isDesignationJurisdictionMatch helper unit tests', () => {

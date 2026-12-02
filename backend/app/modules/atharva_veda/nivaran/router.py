@@ -25,6 +25,7 @@ from app.modules.atharva_veda.nivaran.dependencies import (
     require_can_form_committee,
     require_can_review_committee_request,
     require_atharva_authority,
+    require_atharva_authority_or_vc,
 )
 from app.modules.atharva_veda.nivaran.models.authority import NivaranAuthority
 from app.modules.atharva_veda.nivaran.models.committee import (
@@ -1560,11 +1561,12 @@ def form_committee_direct_api(
 def list_committee_requests_api(
     grievance_id: Optional[uuid.UUID] = Query(None),
     status: Optional[str] = Query(None),
-    user: User = Depends(require_atharva_authority),
+    user: User = Depends(require_atharva_authority_or_vc),
     db: Session = Depends(get_db),
 ):
     """
-    Lists committee creation requests filtered by authority persona and jurisdiction.
+    Lists committee creation requests filtered by authority persona and jurisdiction,
+    or institution-wide executive read-only view for Vice Chancellor.
     """
     items = CommitteeService.list_requests(db=db, user=user, grievance_id=grievance_id, request_status=status)
     return ApiResponse(
@@ -1577,7 +1579,7 @@ def list_committee_requests_api(
 @router.get("/committees/requests/{request_id}", response_model=ApiResponse)
 def get_committee_request_detail_api(
     request_id: uuid.UUID,
-    user: User = Depends(require_atharva_authority),
+    user: User = Depends(require_atharva_authority_or_vc),
     db: Session = Depends(get_db),
 ):
     """
@@ -1595,7 +1597,7 @@ def get_committee_request_detail_api(
 def list_committees_api(
     grievance_id: Optional[uuid.UUID] = Query(None),
     status: Optional[str] = Query(None),
-    user: User = Depends(require_atharva_authority),
+    user: User = Depends(require_atharva_authority_or_vc),
     db: Session = Depends(get_db),
 ):
     """
@@ -1611,7 +1613,7 @@ def list_committees_api(
 
 @router.get("/committees/overview-metrics", response_model=ApiResponse)
 def get_committee_overview_metrics_api(
-    user: User = Depends(require_atharva_authority),
+    user: User = Depends(require_atharva_authority_or_vc),
     db: Session = Depends(get_db),
 ):
     """
@@ -3348,7 +3350,22 @@ def get_student_record_efiles_api(
 def _require_applicant_directory_authority(
     current_user: User,
     db: Session,
-) -> NivaranAuthority:
+) -> Optional[NivaranAuthority]:
+    """
+    Authorizes read-only Applicant Directory access for:
+    - Active NIVARAN authorities (MANAGER, ASSISTANT_DEAN, ASSOCIATE_DEAN, DEAN)
+    - Active Vice Chancellor (`vice_chancellor` system role), without requiring a NivaranAuthority record.
+    """
+    if getattr(current_user, "is_deleted", False) or not getattr(current_user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive or deleted.",
+        )
+
+    roles = {r.name.lower() for r in (getattr(current_user, "roles", None) or [])}
+    if "vice_chancellor" in roles:
+        return None
+
     authority = get_current_nivaran_authority(current_user, db)
     if not authority or authority.role not in (
         NivaranRole.MANAGER,

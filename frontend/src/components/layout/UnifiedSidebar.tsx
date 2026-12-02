@@ -210,8 +210,15 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     setIsMobileOpen(false);
   }, [location?.pathname, isInsideNivaran, isInsideSamiksha, isInsideAnudaan]);
 
-  // Notifications live polling
+  // Notifications live polling — strictly gated on authenticated session readiness
   useEffect(() => {
+    if (!auth?.isAuthenticated || auth?.isLoading) {
+      if (!auth?.isAuthenticated) {
+        setUnreadCount(0);
+      }
+      return;
+    }
+
     let isMounted = true;
     notificationService
       .getSummary()
@@ -226,7 +233,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [auth?.isAuthenticated, auth?.isLoading, auth?.user?.id]);
 
   // VC Directives role-specific unread count fetch + navigation/event sync + live WebSocket
   const shouldTrackDirectivesUnread = Boolean(
@@ -341,6 +348,13 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     if (e) e.preventDefault();
     setIsMobileOpen(false);
     const wasApplicant = isApplicant;
+    try {
+      sessionStorage.setItem('vyasa_clear_redirect', '1');
+    } catch {
+      // Safe fallback when storage is unavailable
+    }
+    // Navigate before clearing auth state so route guards do not preserve the prior protected path in location.state.from
+    navigate(wasApplicant ? '/applicant/login' : '/authority/login', { replace: true });
     if (logout) {
       try {
         logout();
@@ -348,7 +362,6 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         // Safe fallback
       }
     }
-    navigate(wasApplicant ? '/applicant/login' : '/authority/login');
   };
 
   const handleProfileClick = (e?: React.MouseEvent) => {
@@ -567,7 +580,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         {renderNavLink(
           'dashboard',
           'Dashboard',
-          isAdministrator ? '/admin' : isVcUser ? '/vc/directives' : '/dashboard',
+          isAdministrator ? '/admin' : '/dashboard',
           'layout-dashboard'
         )}
         {renderNavLink('profile', 'My Profile', '/profile', 'user', handleProfileClick, 'sidebar-nav-profile')}

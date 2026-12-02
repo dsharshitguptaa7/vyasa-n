@@ -390,3 +390,40 @@ def require_atharva_authority(
             detail="Institutional authority profile required.",
         )
     return current_user
+
+
+def require_atharva_authority_or_vc(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    """
+    Executive read-only oversight dependency allowing:
+    - Any active Nivaran authority (`require_atharva_authority`)
+    - Supreme Executive Authority VICE_CHANCELLOR (`vice_chancellor` system role)
+
+    Strictly reserved for read-only committee directory/oversight endpoints.
+    Mutation, formation, approval, voting, and chat actions continue to require
+    `require_atharva_authority`, `require_can_form_committee`, or
+    `require_can_review_committee_request`.
+    """
+    if getattr(current_user, "is_deleted", False) or not getattr(current_user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive or deleted.",
+        )
+
+    roles = {r.name.lower() for r in (getattr(current_user, "roles", None) or [])}
+    if "vice_chancellor" in roles:
+        current_user.active_authority = None
+        current_user.institutional_scope = {
+            "institution": "CSJMU",
+            "scope_type": "ECOSYSTEM_UNIVERSITY",
+            "role": "VICE_CHANCELLOR",
+            "authority_id": None,
+            "department": "Office of the Vice Chancellor",
+            "designation": "Vice Chancellor",
+            "is_active": True,
+        }
+        return current_user
+
+    return require_atharva_authority(current_user=current_user, db=db)

@@ -156,7 +156,7 @@ describe('Phase 2B — VC Directives & Communications UI', () => {
         isViceChancellor: true,
         user: { roles: ['vice_chancellor'] },
       })
-    ).toBe('/vc/directives');
+    ).toBe('/dashboard');
   });
 
   it('VC can view directives, initiate new directive, and terminate thread into read-only mode', async () => {

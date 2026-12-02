@@ -15,19 +15,21 @@ export const NotificationBellMenu: React.FC<NotificationBellMenuProps> = ({
   className = '',
   size = 18,
 }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [summary, setSummary] = useState<NotificationSummary | null>(null);
   const [recentItems, setRecentItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const pollingStoppedRef = useRef(false);
 
   // Poll / refresh unread badge when authenticated
   const loadSummaryAndRecent = async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || authLoading) return;
     try {
       const sum = await notificationService.getSummary();
+      pollingStoppedRef.current = false;
       setSummary(sum);
       if (sum.total_count > 0) {
         const notifs = await notificationService.getNotifications({ limit: 5 });
@@ -35,16 +37,29 @@ export const NotificationBellMenu: React.FC<NotificationBellMenuProps> = ({
       } else {
         setRecentItems([]);
       }
-    } catch {
+    } catch (err: unknown) {
+      if ((err as { statusCode?: number })?.statusCode === 401) {
+        pollingStoppedRef.current = true;
+        void refreshUser?.();
+      }
       // Non-fatal if unauthenticated or network error
     }
   };
 
   useEffect(() => {
-    loadSummaryAndRecent();
-    const interval = setInterval(loadSummaryAndRecent, 30000);
+    if (!isAuthenticated || authLoading) {
+      pollingStoppedRef.current = false;
+      return;
+    }
+    pollingStoppedRef.current = false;
+    void loadSummaryAndRecent();
+    const interval = setInterval(() => {
+      if (!pollingStoppedRef.current) {
+        void loadSummaryAndRecent();
+      }
+    }, 30000);
     return () => clearInterval(interval);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, authLoading]);
 
   // Close when clicking outside or pressing Escape
   useEffect(() => {

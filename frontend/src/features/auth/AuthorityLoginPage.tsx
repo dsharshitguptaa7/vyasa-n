@@ -84,6 +84,19 @@ export const AuthorityLoginPage: React.FC = () => {
   const [showWisdom, setShowWisdom] = useState(false);
   const pendingDestinationRef = useRef<string | null>(null);
   const isSubmittingRef = useRef<boolean>(false);
+  const ignoreFromRedirectRef = useRef<boolean>(false);
+
+  // If the user arrived here via explicit logout, clear any route-guard `from` path so re-login goes to the role dashboard
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('vyasa_clear_redirect') === '1') {
+        sessionStorage.removeItem('vyasa_clear_redirect');
+        ignoreFromRedirectRef.current = true;
+      }
+    } catch {
+      // Safe fallback
+    }
+  }, []);
 
   // Check stored challenge or location state on mount
   useEffect(() => {
@@ -116,7 +129,9 @@ export const AuthorityLoginPage: React.FC = () => {
     }
 
     if (isAuthenticated && !isLoading) {
-      const fromPath = (location.state as LocationState)?.from?.pathname;
+      const fromPath = ignoreFromRedirectRef.current
+        ? undefined
+        : (location.state as LocationState)?.from?.pathname;
       if (
         fromPath &&
         fromPath !== '/authority/login' &&
@@ -185,7 +200,9 @@ export const AuthorityLoginPage: React.FC = () => {
   };
 
   const proceedWithFinalSession = async (tokenRes: TokenResponse) => {
-    const fromPath = (location.state as LocationState)?.from?.pathname;
+    const fromPath = ignoreFromRedirectRef.current
+      ? undefined
+      : (location.state as LocationState)?.from?.pathname;
     const destination =
       fromPath &&
       fromPath !== '/authority/login' &&

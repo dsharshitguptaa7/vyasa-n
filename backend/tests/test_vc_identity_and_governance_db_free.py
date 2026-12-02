@@ -700,3 +700,168 @@ def test_require_vice_chancellor_guard_accepts_only_vc():
     with pytest.raises(HTTPException) as exc:
         require_vice_chancellor(sadmin)
     assert exc.value.status_code == 403
+
+
+def test_vc_executive_committee_read_only_access_and_mutation_restrictions(client):
+    """
+    Issue 2 regression test:
+    - VC receives 200 (read-only executive oversight) on:
+      - GET /committees/requests
+      - GET /committees/requests/{request_id}
+      - GET /committees
+      - GET /committees/overview-metrics
+      without needing or creating any NivaranAuthority record.
+    - VC remains strictly 403 on operational committee mutation, review, formation,
+      dissolution, voting, messaging, ws-ticket, and inquiry room endpoints.
+    - Unappointed/plain users (applicant, super_admin) remain 403 on read-only endpoints too.
+    """
+    from fastapi import HTTPException
+    from app.modules.atharva_veda.nivaran.dependencies import (
+        require_atharva_authority,
+        require_atharva_authority_or_vc,
+    )
+
+    vc_user = _make_user(email="vc@csjmu.ac.in", login_id="VC-01", roles=["vice_chancellor"])
+    inactive_vc = _make_user(email="vc.inactive@csjmu.ac.in", login_id="VC-02", roles=["vice_chancellor"], is_active=False)
+    applicant_user = _make_user(email="applicant@csjmu.ac.in", roles=["applicant"])
+    sadmin_user = _make_user(email="sadmin@csjmu.ac.in", roles=["super_admin"])
+
+    current_actor = [vc_user]
+    fake_db = _FakeDb(users=[vc_user, inactive_vc, applicant_user, sadmin_user])
+    fake_db.execute = lambda stmt: _FakeResult([current_actor[0]])
+    fake_db.scalar = lambda stmt: None  # No NivaranAuthority record exists for VC
+    fake_db.scalars = lambda stmt: _FakeResult([])
+    app.dependency_overrides[get_db] = lambda: fake_db
+    app.dependency_overrides[core_get_db] = lambda: fake_db
+
+    # Service-level check: CommitteeService resolves VC read-only oversight without NivaranAuthority
+    from app.modules.atharva_veda.nivaran.services.committee_service import CommitteeService
+
+    svc_auth, is_vc = CommitteeService._resolve_authority_or_vc_read_only(fake_db, vc_user)
+    assert svc_auth is None
+    assert is_vc is True
+    assert CommitteeService.list_requests(db=fake_db, user=vc_user) == []
+    assert CommitteeService.list_committees(db=fake_db, user=vc_user) == []
+    metrics = CommitteeService.get_overview_metrics(db=fake_db, user=vc_user)
+    assert metrics.pending_polls_for_user == 0
+
+    # Operational mutation & inquiry-room methods still reject VC inside CommitteeService
+    with pytest.raises(HTTPException) as svc_mut_exc:
+        CommitteeService.dissolve_committee(db=fake_db, committee_id=uuid.uuid4(), user=vc_user, reason="Test")
+    assert svc_mut_exc.value.status_code == 403
+
+    # Dependency-level check: require_atharva_authority_or_vc admits VC without NivaranAuthority,
+    # whereas require_atharva_authority continues to reject VC with 403.
+    resolved_vc = require_atharva_authority_or_vc(current_user=vc_user, db=fake_db)
+    assert resolved_vc.id == vc_user.id
+    assert getattr(resolved_vc, "active_authority", None) is None
+
+    with pytest.raises(HTTPException) as auth_only_exc:
+        require_atharva_authority(current_user=vc_user, db=fake_db)
+    assert auth_only_exc.value.status_code == 403
+
+    for denied_user in (inactive_vc, applicant_user, sadmin_user):
+        with pytest.raises(HTTPException) as denied_exc:
+            require_atharva_authority_or_vc(current_user=denied_user, db=fake_db)
+        assert denied_exc.value.status_code == 403
+
+    vc_token = create_access_token({"sub": str(vc_user.id), "roles": ["vice_chancellor"], "tv": 1})
+    vc_headers = {"Authorization": f"Bearer {vc_token}"}
+    sample_id = uuid.uuid4()
+
+    with (
+        patch("app.modules.atharva_veda.nivaran.router.CommitteeService.list_requests", return_value=[]),
+        patch(
+            "app.modules.atharva_veda.nivaran.router.CommitteeService.get_request_detail",
+            return_value=MagicMock(model_dump=lambda: {"id": str(sample_id)}),
+        ),
+        patch("app.modules.atharva_veda.nivaran.router.CommitteeService.list_committees", return_value=[]),
+        patch(
+            "app.modules.atharva_veda.nivaran.router.CommitteeService.get_overview_metrics",
+            return_value=MagicMock(
+                model_dump=lambda: {
+                    "total_committees": 0,
+                    "active_committees": 0,
+                    "dissolved_committees": 0,
+                    "pending_requests": 0,
+                    "pending_polls_for_user": 0,
+                    "upcoming_meetings": 0,
+                }
+            ),
+        ),
+    ):
+        for read_path in (
+            "/api/modules/atharva-veda/nivaran/committees/requests",
+            f"/api/modules/atharva-veda/nivaran/committees/requests/{sample_id}",
+            "/api/modules/atharva-veda/nivaran/committees",
+            "/api/modules/atharva-veda/nivaran/committees/overview-metrics",
+        ):
+            res = client.get(read_path, headers=vc_headers)
+            assert res.status_code == 200, f"Expected 200 for VC on GET {read_path}, got {res.status_code}: {res.text}"
+
+        # Non-authorized roles still get 403 on read-only committee endpoints
+        for denied_u in (applicant_user, sadmin_user):
+            current_actor[0] = denied_u
+            tok = create_access_token({"sub": str(denied_u.id), "roles": [r.name for r in denied_u.roles], "tv": 1})
+            hdr = {"Authorization": f"Bearer {tok}"}
+            assert client.get("/api/modules/atharva-veda/nivaran/committees/requests", headers=hdr).status_code == 403
+            assert client.get("/api/modules/atharva-veda/nivaran/committees", headers=hdr).status_code == 403
+            assert client.get("/api/modules/atharva-veda/nivaran/committees/overview-metrics", headers=hdr).status_code == 403
+
+    current_actor[0] = vc_user
+    # Operational committee mutations & inquiry-room endpoints remain 403 for VC
+    restricted_endpoints = [
+        ("POST", "/api/modules/atharva-veda/nivaran/committees/direct"),
+        ("POST", f"/api/modules/atharva-veda/nivaran/committees/requests/{sample_id}"),
+        ("POST", f"/api/modules/atharva-veda/nivaran/committees/requests/{sample_id}/review"),
+        ("POST", f"/api/modules/atharva-veda/nivaran/committees/{sample_id}/dissolve"),
+        ("POST", f"/api/modules/atharva-veda/nivaran/committees/{sample_id}/messages"),
+        ("POST", f"/api/modules/atharva-veda/nivaran/committees/{sample_id}/ws-ticket"),
+        ("POST", f"/api/modules/atharva-veda/nivaran/committees/{sample_id}/polls"),
+        ("POST", f"/api/modules/atharva-veda/nivaran/committees/{sample_id}/decisions"),
+        ("GET", f"/api/modules/atharva-veda/nivaran/committees/{sample_id}"),
+        ("GET", "/api/modules/atharva-veda/nivaran/authorities/eligible-committee-members"),
+    ]
+    for method, path in restricted_endpoints:
+        res = client.request(method, path, headers=vc_headers, json={})
+        assert res.status_code == 403, f"Expected 403 for VC on {method} {path}, got {res.status_code}"
+
+
+def test_notifications_summary_enforces_strict_jwt_and_token_version(client):
+    """
+    Issue 3 regression test:
+    - Unauthenticated requests to GET /api/notifications/summary return 401.
+    - Expired JWT or stale token_version (`tv`) returns 401.
+    - Active authenticated Vice Chancellor receives 200.
+    """
+    from datetime import timedelta
+
+    vc_user = _make_user(email="vc@csjmu.ac.in", login_id="VC-01", roles=["vice_chancellor"])
+    vc_user.token_version = 2
+    fake_db = _FakeDb(users=[vc_user])
+    fake_db.execute = lambda stmt: _FakeResult([vc_user])
+    app.dependency_overrides[get_db] = lambda: fake_db
+    app.dependency_overrides[core_get_db] = lambda: fake_db
+
+    # Missing token -> 401
+    assert client.get("/api/notifications/summary").status_code == 401
+
+    # Expired token -> 401
+    expired_tok = create_access_token(
+        {"sub": str(vc_user.id), "roles": ["vice_chancellor"], "tv": 2},
+        expires_delta=timedelta(minutes=-5),
+    )
+    assert client.get("/api/notifications/summary", headers={"Authorization": f"Bearer {expired_tok}"}).status_code == 401
+
+    # Stale token_version -> 401
+    stale_tok = create_access_token({"sub": str(vc_user.id), "roles": ["vice_chancellor"], "tv": 1})
+    assert client.get("/api/notifications/summary", headers={"Authorization": f"Bearer {stale_tok}"}).status_code == 401
+
+    # Valid active token -> 200
+    valid_tok = create_access_token({"sub": str(vc_user.id), "roles": ["vice_chancellor"], "tv": 2})
+    with patch(
+        "app.api.routes.notifications.notification_engine.get_user_summary",
+        return_value={"total_count": 1, "unread_count": 1, "action_required_count": 0, "by_pillar": {}, "by_priority": {}},
+    ):
+        res = client.get("/api/notifications/summary", headers={"Authorization": f"Bearer {valid_tok}"})
+        assert res.status_code == 200

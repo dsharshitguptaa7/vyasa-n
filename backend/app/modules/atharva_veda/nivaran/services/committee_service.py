@@ -714,8 +714,9 @@ class CommitteeService:
         - Dean: sees all institution-wide requests.
         - Associate Dean: sees requests targeted to them or submitted by them or in their cluster.
         - Assistant Dean: sees requests submitted by them.
+        - Vice Chancellor: institution-wide executive read-only visibility.
         """
-        authority = cls.get_authority_for_user(db, user)
+        authority, is_vc = cls._resolve_authority_or_vc_read_only(db, user)
 
         query = (
             select(CommitteeCreationRequest)
@@ -739,8 +740,8 @@ class CommitteeService:
             except ValueError:
                 pass
 
-        if authority.role == NivaranRole.DEAN:
-            # Dean sees all
+        if is_vc or (authority is not None and authority.role == NivaranRole.DEAN):
+            # Dean and Vice Chancellor (read-only oversight) see all requests
             pass
         elif authority.role == NivaranRole.ASSOCIATE_DEAN:
             # Associate Dean sees where requested by them OR targeted to them
@@ -784,13 +785,36 @@ class CommitteeService:
         return result
 
     @classmethod
+    def _resolve_authority_or_vc_read_only(
+        cls,
+        db: Session,
+        user: User,
+    ) -> Tuple[Optional[NivaranAuthority], bool]:
+        """
+        Resolves either an active NivaranAuthority profile or an active
+        Vice Chancellor user for read-only committee directory/oversight views.
+        Does NOT grant operational committee permissions or create NivaranAuthority rows.
+        """
+        if getattr(user, "is_deleted", False) or not getattr(user, "is_active", True):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Account is inactive or deleted.",
+            )
+
+        roles = {r.name.lower() for r in (getattr(user, "roles", None) or [])}
+        if "vice_chancellor" in roles:
+            return None, True
+
+        return cls.get_authority_for_user(db, user), False
+
+    @classmethod
     def get_request_detail(
         cls,
         db: Session,
         request_id: uuid.UUID,
         user: User,
     ) -> CommitteeRequestDetailedResponseItem:
-        authority = cls.get_authority_for_user(db, user)
+        authority, is_vc = cls._resolve_authority_or_vc_read_only(db, user)
 
         r = db.scalar(
             select(CommitteeCreationRequest)
@@ -810,7 +834,7 @@ class CommitteeService:
             )
 
         # Check visibility
-        if authority.role != NivaranRole.DEAN:
+        if not is_vc and authority is not None and authority.role != NivaranRole.DEAN:
             if authority.role == NivaranRole.ASSOCIATE_DEAN:
                 if r.requested_by_id != authority.id and r.target_authority_id != authority.id:
                     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
@@ -847,7 +871,7 @@ class CommitteeService:
         grievance_id: Optional[uuid.UUID] = None,
         status_filter: Optional[str] = None,
     ) -> List[CommitteeResponseItem]:
-        authority = cls.get_authority_for_user(db, user)
+        authority, is_vc = cls._resolve_authority_or_vc_read_only(db, user)
 
         query = (
             select(GrievanceCommittee)
@@ -871,8 +895,8 @@ class CommitteeService:
                 pass
 
         # Role-based visibility
-        if authority.role == NivaranRole.DEAN:
-            # Dean sees all
+        if is_vc or (authority is not None and authority.role == NivaranRole.DEAN):
+            # Dean and Vice Chancellor (read-only oversight) see all committees
             pass
         elif authority.role == NivaranRole.ASSOCIATE_DEAN:
             # Associate Dean sees committees where they are chairperson/member OR have grievance jurisdiction
@@ -1055,7 +1079,7 @@ class CommitteeService:
         """
         Calculates authorized summary metrics for the Committees section.
         """
-        authority = cls.get_authority_for_user(db, user)
+        authority, _ = cls._resolve_authority_or_vc_read_only(db, user)
         committees = cls.list_committees(db=db, user=user)
 
         total_committees = len(committees)
@@ -1069,7 +1093,7 @@ class CommitteeService:
         # Pending polls requiring user action
         active_comm_ids = [c.id for c in committees if c.status == CommitteeStatus.ACTIVE.value]
         pending_polls_for_user = 0
-        if active_comm_ids:
+        if active_comm_ids and authority is not None:
             # Polls where user is voter and has_voted is False
             pending_polls_for_user = db.scalar(
                 select(func.count(CommitteePoll.id))

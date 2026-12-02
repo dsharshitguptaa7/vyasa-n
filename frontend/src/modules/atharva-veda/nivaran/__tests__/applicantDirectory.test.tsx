@@ -438,4 +438,140 @@ describe('Applicant Directory & Account Management Suite', () => {
     expect(screen.getByText('applicant.suspended')).toBeInTheDocument();
     expect(screen.getByText('Policy review')).toBeInTheDocument();
   });
+
+  it('RBAC Matrix: Applicant Directory & Profile routes with real roleTitle allow MANAGER, ASSISTANT_DEAN, ASSOCIATE_DEAN, DEAN, and VICE_CHANCELLOR (read-only), and deny unauthorized users', async () => {
+    const allowedRoles = ['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR'];
+
+    vi.mocked(applicantDirectoryService.listApplicants).mockResolvedValue({
+      items: [activeApplicant],
+      total: 1,
+      page: 1,
+      page_size: 15,
+      total_pages: 1,
+      summary: {
+        registered_applicants: 1,
+        active_applicants: 1,
+        suspended_applicants: 0,
+        deleted_applicants: 0,
+        total_applicants: 1,
+      },
+    });
+    vi.mocked(applicantDirectoryService.getApplicantDetail).mockResolvedValue(detailApplicant);
+
+    const roleCases: Array<Partial<AuthContextModule.AuthContextValue>> = [
+      {
+        isAuthority: true,
+        isManager: true,
+        authorityRole: 'MANAGER',
+        authorityDesignation: 'Triage Manager',
+        persona: 'manager',
+        user: { id: 'mgr-1', email: 'mgr@csjmu.ac.in', roles: ['authority'], authority_role: 'MANAGER' },
+      },
+      {
+        isAuthority: true,
+        isAssistantDean: true,
+        authorityRole: 'ASSISTANT_DEAN',
+        authorityDesignation: 'Assistant Dean (Subject Specialist)',
+        persona: 'assistant_dean',
+        user: { id: 'asst-1', email: 'asst@csjmu.ac.in', roles: ['authority'], authority_role: 'ASSISTANT_DEAN' },
+      },
+      {
+        isAuthority: true,
+        isAssociateDean: true,
+        authorityRole: 'ASSOCIATE_DEAN',
+        authorityDesignation: 'Associate Dean (Domain Cluster)',
+        persona: 'associate_dean',
+        user: { id: 'assoc-1', email: 'assoc@csjmu.ac.in', roles: ['authority'], authority_role: 'ASSOCIATE_DEAN' },
+      },
+      {
+        isAuthority: true,
+        isDean: true,
+        authorityRole: 'DEAN',
+        authorityDesignation: 'Dean',
+        persona: 'dean',
+        user: { id: 'dean-1', email: 'dean@csjmu.ac.in', roles: ['authority'], authority_role: 'DEAN' },
+      },
+      {
+        isAuthority: false,
+        isViceChancellor: true,
+        authorityRole: null,
+        authorityDesignation: null,
+        persona: 'vice_chancellor',
+        user: { id: 'vc-1', email: 'vc@csjmu.ac.in', roles: ['vice_chancellor'] },
+      },
+    ];
+
+    for (const roleCase of roleCases) {
+      mockAuth(roleCase);
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/atharva-veda/applicants']}>
+          <Routes>
+            <Route
+              path="/atharva-veda/applicants"
+              element={
+                <AuthorityScopedRoute allowedRoles={allowedRoles} roleTitle="Applicant Directory">
+                  <ApplicantDirectoryPage />
+                </AuthorityScopedRoute>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Rohan Sharma')).toBeInTheDocument();
+      });
+      expect(screen.queryByRole('button', { name: /^Suspend$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Delete$/i })).not.toBeInTheDocument();
+      unmount();
+
+      // Also verify Applicant Profile route with real roleTitle="Applicant Profile"
+      mockAuth(roleCase);
+      const { unmount: unmountDetail } = render(
+        <MemoryRouter initialEntries={['/atharva-veda/applicants/app-1']}>
+          <Routes>
+            <Route
+              path="/atharva-veda/applicants/:userId"
+              element={
+                <AuthorityScopedRoute allowedRoles={allowedRoles} roleTitle="Applicant Profile">
+                  <ApplicantDirectoryDetailPage />
+                </AuthorityScopedRoute>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Rohan Sharma' })).toBeInTheDocument();
+      });
+      expect(screen.getByText('Read-Only View')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Suspend Account/i })).not.toBeInTheDocument();
+      unmountDetail();
+    }
+
+    // Unauthorized user (GUEST_MEMBER / non-permitted) is denied
+    mockAuth({
+      isAuthority: true,
+      authorityRole: 'GUEST_MEMBER',
+      authorityDesignation: 'Committee Guest Member',
+      user: { id: 'guest-1', email: 'guest@csjmu.ac.in', roles: ['authority'] },
+    });
+    render(
+      <MemoryRouter initialEntries={['/atharva-veda/applicants']}>
+        <Routes>
+          <Route
+            path="/atharva-veda/applicants"
+            element={
+              <AuthorityScopedRoute allowedRoles={allowedRoles} roleTitle="Applicant Directory">
+                <ApplicantDirectoryPage />
+              </AuthorityScopedRoute>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/Institutional Jurisdiction Restricted/i)).toBeInTheDocument();
+    expect(screen.queryByText('Rohan Sharma')).not.toBeInTheDocument();
+  });
 });

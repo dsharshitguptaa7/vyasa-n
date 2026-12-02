@@ -22,7 +22,7 @@ import './Notification.css';
 type FilterTab = 'ALL' | 'UNREAD' | 'ACTION_REQUIRED';
 
 export const NotificationCenterPage: React.FC = () => {
-  const { isAuthenticated, displayName } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, displayName } = useAuth();
   const navigate = useNavigate();
 
   // State
@@ -47,6 +47,7 @@ export const NotificationCenterPage: React.FC = () => {
 
   // Fetch summary and pillars
   const loadMetadata = async () => {
+    if (!isAuthenticated || authLoading) return;
     try {
       const [sumData, pilData] = await Promise.all([
         notificationService.getSummary(),
@@ -109,14 +110,16 @@ export const NotificationCenterPage: React.FC = () => {
   );
 
   useEffect(() => {
-    loadMetadata();
-  }, [isAuthenticated]);
+    if (isAuthenticated && !authLoading) {
+      loadMetadata();
+    }
+  }, [isAuthenticated, authLoading]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !authLoading) {
       fetchItems(true);
     }
-  }, [isAuthenticated, activeTab, selectedPillar, selectedPriority]);
+  }, [isAuthenticated, authLoading, activeTab, selectedPillar, selectedPriority]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

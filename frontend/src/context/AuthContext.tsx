@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { AuthenticatedUser, TokenResponse } from '../types/auth';
-import { authService } from '../services/authService';
+import { authService, TOKEN_STORAGE_KEY } from '../services/authService';
 
 export interface AuthContextValue {
   user: AuthenticatedUser | null;
@@ -174,6 +174,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isMounted = false;
     };
   }, []);
+
+  // Synchronize auth state when another browser tab logs out or switches tokens
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== TOKEN_STORAGE_KEY) return;
+      if (!event.newValue) {
+        setUser(null);
+        setToken(null);
+        setIsLoading(false);
+      } else if (event.newValue !== token) {
+        void refreshUser();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [token, refreshUser]);
 
   const login = async (email: string, password: string): Promise<TokenResponse> => {
     setIsLoading(true);

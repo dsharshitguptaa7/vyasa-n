@@ -15,7 +15,7 @@ import './CaseReview.css';
 
 export const CommitteesListPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, displayName, isDean, isAssociateDean, isAssistantDean, authorityDesignation } = useAuth();
+  const { user, displayName, isDean, isAssociateDean, isAssistantDean, isViceChancellor, authorityDesignation } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'active' | 'dissolved' | 'pending_requests'>('active');
   const [requestSubFilter, setRequestSubFilter] = useState<'PENDING' | 'ALL'>('PENDING');
@@ -33,6 +33,7 @@ export const CommitteesListPage: React.FC = () => {
 
   const canDirectForm = isDean || isAssociateDean;
   const canRequest = isAssociateDean || isAssistantDean;
+  const canViewRequests = canDirectForm || canRequest || isViceChancellor;
   const authorityFullName = displayName || (user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : 'Appointed Authority');
 
   const loadData = async () => {
@@ -49,7 +50,7 @@ export const CommitteesListPage: React.FC = () => {
           console.warn('Failed to load committees:', e);
           return [];
         }),
-        canDirectForm || canRequest
+        canViewRequests
           ? committeeService.listRequests().catch((e) => {
               console.warn('Failed to load requests:', e);
               return [];
@@ -495,7 +496,7 @@ export const CommitteesListPage: React.FC = () => {
           <div className="nivaran-docket-kpi__subtext">Preserved Historical Records</div>
         </div>
 
-        {(canDirectForm || canRequest) && (
+        {canViewRequests && (
           <div className="nivaran-docket-kpi nivaran-docket-kpi--amber">
             <div className="nivaran-docket-kpi__header">
               <span className="nivaran-docket-kpi__label">Pending Requests</span>
@@ -557,7 +558,7 @@ export const CommitteesListPage: React.FC = () => {
             Dissolved Committees ({committees.filter((c) => c.status === 'DISSOLVED').length})
           </button>
 
-          {(canDirectForm || canRequest) && (
+          {canViewRequests && (
             <button
               type="button"
               onClick={() => setActiveTab('pending_requests')}

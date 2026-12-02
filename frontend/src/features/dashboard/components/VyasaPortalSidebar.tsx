@@ -31,6 +31,13 @@ export const VyasaPortalSidebar: React.FC<VyasaPortalSidebarProps> = ({
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
+    if (!auth?.isAuthenticated || auth?.isLoading) {
+      if (!auth?.isAuthenticated) {
+        setUnreadCount(0);
+      }
+      return;
+    }
+
     let isMounted = true;
     notificationService
       .getSummary()
@@ -45,7 +52,7 @@ export const VyasaPortalSidebar: React.FC<VyasaPortalSidebarProps> = ({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [auth?.isAuthenticated, auth?.isLoading, auth?.user?.id]);
 
   const nivaranDestination = getNivaranDestination(auth);
 

@@ -4,8 +4,11 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Navbar } from '../../../components/common/Navbar';
 import { VyasaPortalSidebar } from '../../dashboard/components/VyasaPortalSidebar';
+import { UnifiedSidebar } from '../../../components/layout/UnifiedSidebar';
+import { NotificationBellMenu } from '../NotificationBellMenu';
 import * as AuthContextModule from '../../../context/AuthContext';
 import { notificationService } from '../../../services/notificationService';
+import { ApiError } from '../../../services/apiClient';
 
 describe('Standardized Notification Navbar & Sidebar UI Suite', () => {
   beforeEach(() => {
@@ -245,6 +248,50 @@ describe('Standardized Notification Navbar & Sidebar UI Suite', () => {
     await waitFor(() => {
       expect(notifBtn).not.toHaveTextContent('3');
       expect(notifBtn).toHaveTextContent(/^Notifications$/);
+    });
+  });
+
+  it('8. Sidebars do NOT call notificationService.getSummary when unauthenticated or auth is loading', () => {
+    const summarySpy = vi.spyOn(notificationService, 'getSummary').mockResolvedValue({
+      total_count: 0,
+      unread_count: 0,
+      action_required_count: 0,
+      by_source: {},
+    });
+
+    mockAuth({ isAuthenticated: false, isLoading: false, user: null, token: null });
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <VyasaPortalSidebar activeItem="dashboard" />
+        <UnifiedSidebar />
+      </MemoryRouter>
+    );
+    expect(summarySpy).not.toHaveBeenCalled();
+
+    mockAuth({ isAuthenticated: true, isLoading: true });
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <VyasaPortalSidebar activeItem="dashboard" />
+        <UnifiedSidebar />
+      </MemoryRouter>
+    );
+    expect(summarySpy).not.toHaveBeenCalled();
+  });
+
+  it('9. NotificationBellMenu triggers refreshUser and stops polling on 401 Unauthorized', async () => {
+    const auth = mockAuth({ isAuthenticated: true, isLoading: false });
+    vi.spyOn(notificationService, 'getSummary').mockRejectedValue(
+      new ApiError('Not authenticated', 401, 'UNAUTHORIZED')
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <NotificationBellMenu />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(auth.refreshUser).toHaveBeenCalledTimes(1);
     });
   });
 });

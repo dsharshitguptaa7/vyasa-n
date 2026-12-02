@@ -100,10 +100,6 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
     normalizedUserRoles.includes('vice_chancellor') ||
     normalizedUserRoles.includes('vc');
   const hasAllowedVcRole = normalizedAllowed.includes('VICE_CHANCELLOR') && isVcUser;
-  const hasAllowedDeanRole =
-    isAuthority &&
-    authorityRole?.toUpperCase() === 'DEAN' &&
-    normalizedAllowed.includes('DEAN');
 
   // Check if authority (or VC when explicitly permitted) has one of the allowed roles
   const hasAllowedRole =
@@ -111,13 +107,13 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
     (isAuthority &&
       Boolean(authorityRole && normalizedAllowed.includes(authorityRole.toUpperCase())));
 
-  // Check institutional jurisdiction / designation
-  const targetDesignation = requiredDesignation || roleTitle;
+  // Check institutional jurisdiction / designation only when requiredDesignation is explicitly provided;
+  // UI roleTitle is purely for display and must not be matched against authorityDesignation.
   const effectiveDesignation = authorityDesignation || user?.authority_designation;
   const hasAllowedJurisdiction =
+    !requiredDesignation ||
     hasAllowedVcRole ||
-    (!requiredDesignation && hasAllowedDeanRole) ||
-    isDesignationJurisdictionMatch(effectiveDesignation, targetDesignation);
+    isDesignationJurisdictionMatch(effectiveDesignation, requiredDesignation);
 
   const hasAccess = hasAllowedRole && hasAllowedJurisdiction;
 

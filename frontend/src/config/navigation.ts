@@ -593,7 +593,7 @@ export function getRoleDashboardDestination(auth: any): string {
     return '/admin';
   }
   if (auth?.isViceChancellor || userRoles.includes('vice_chancellor') || userRoles.includes('vc')) {
-    return '/vc/directives';
+    return '/dashboard';
   }
   if (auth?.isDean) {
     return '/atharva-veda/dean/dashboard';

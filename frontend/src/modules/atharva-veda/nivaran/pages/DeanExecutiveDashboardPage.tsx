@@ -1797,24 +1797,30 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
               Executive Committee Governance &amp; Formation Requests ({commRequests.length})
             </h3>
             <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748b' }}>
-              Review committee formation petitions from Assistant Deans and Associate Deans, grant executive sanction, and directly constitute inquiry panels.
+              {isViceChancellorUser
+                ? 'Executive read-only oversight of committee formation petitions and constituted inquiry panels across the university.'
+                : 'Review committee formation petitions from Assistant Deans and Associate Deans, grant executive sanction, and directly constitute inquiry panels.'}
             </p>
           </div>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setSelectedApprovedRequestId(undefined);
-              const firstCase = ledgerData?.items[0];
-              if (firstCase) {
-                setTargetGrievanceUuid(firstCase.id);
-                setTargetGrievanceId(firstCase.tracking_id);
-              }
-              setIsFormCommitteeOpen(true);
-            }}
-          >
-            + Form Inquiry Committee Directly
-          </Button>
+          {!isViceChancellorUser ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setSelectedApprovedRequestId(undefined);
+                const firstCase = ledgerData?.items[0];
+                if (firstCase) {
+                  setTargetGrievanceUuid(firstCase.id);
+                  setTargetGrievanceId(firstCase.tracking_id);
+                }
+                setIsFormCommitteeOpen(true);
+              }}
+            >
+              + Form Inquiry Committee Directly
+            </Button>
+          ) : (
+            <Badge variant="neutral">Read-Only Executive Oversight</Badge>
+          )}
         </div>
 
         {actionSuccessMsg && (
@@ -1891,7 +1897,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
                 )}
 
                 {/* Review Controls for Dean */}
-                {(req.request_status === 'PENDING' || req.request_status === 'CLARIFICATION_REQUESTED') && (
+                {!isViceChancellorUser && (req.request_status === 'PENDING' || req.request_status === 'CLARIFICATION_REQUESTED') && (
                   <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
                     <Button
                       variant="primary"
@@ -1928,7 +1934,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
                 )}
 
                 {/* Form Committee under Approved Request */}
-                {req.request_status === 'APPROVED' && !req.committee_id && (
+                {!isViceChancellorUser && req.request_status === 'APPROVED' && !req.committee_id && (
                   <div style={{ marginTop: '10px' }}>
                     <Button
                       variant="primary"
@@ -2140,7 +2146,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
         />
       </div>
 
-      {targetGrievanceUuid && (
+      {!isViceChancellorUser && targetGrievanceUuid && (
         <FormCommitteeModal
           isOpen={isFormCommitteeOpen}
           onClose={() => setIsFormCommitteeOpen(false)}

@@ -242,4 +242,43 @@ describe('Executive Command Center Dynamic Role Branding (Real AuthProvider + Ro
       expect(screen.queryByText('Dean Executive Command Center')).not.toBeInTheDocument();
     });
   });
+
+  it('4. Vice Chancellor receives read-only Committee Governance oversight without operational mutation buttons', async () => {
+    vi.mocked(authService.getToken).mockReturnValue('vc-jwt-token');
+    vi.mocked(authService.getCurrentUser).mockResolvedValue({
+      id: 'vc-user-1',
+      email: 'vc@csjmu.ac.in',
+      roles: ['vice_chancellor'],
+      authority_role: null,
+      authority_designation: null,
+    });
+    vi.mocked(grievanceService.getCommitteeRequests).mockResolvedValue([
+      {
+        id: 'req-1',
+        grievance_id: 'g-1',
+        grievance_tracking_id: 'GRV-2026-001',
+        requested_by_id: 'auth-1',
+        requested_by_name: 'Dr. Assistant Dean',
+        requested_by_role: 'ASSISTANT_DEAN',
+        request_status: 'PENDING',
+        justification: 'Fact-finding panel required',
+        created_at: '2026-12-01T10:00:00Z',
+      },
+    ]);
+
+    renderProtectedCommandCenter('/atharva-veda/dean/dashboard');
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Vice Chancellor Executive Command Center' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('Read-Only Executive Oversight')).toBeInTheDocument();
+      expect(screen.getByText(/Fact-finding panel required/i)).toBeInTheDocument();
+    });
+
+    expect(screen.queryByRole('button', { name: /\+ Form Inquiry Committee Directly/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve Request$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Request Clarification$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reject$/i })).not.toBeInTheDocument();
+  });
 });

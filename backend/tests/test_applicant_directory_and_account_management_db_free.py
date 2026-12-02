@@ -641,3 +641,184 @@ def test_admin_endpoints_validation_and_rbac():
         assert sum_data["deleted_applicants"] == 0
     finally:
         app.dependency_overrides.clear()
+
+
+def test_applicant_directory_all_five_roles_and_vc_read_only_isolation():
+    mock_db = MagicMock()
+    client = TestClient(app)
+    app.dependency_overrides[get_db] = lambda: mock_db
+    app.dependency_overrides[core_get_db] = lambda: mock_db
+
+    sample_item = {
+        "user_id": uuid.uuid4(),
+        "full_name": "Aditi Sharma",
+        "first_name": "Aditi",
+        "last_name": "Sharma",
+        "registration_id": "PHD-2026-001",
+        "university_roll_number": "24015001",
+        "email": "aditi@csjmu.ac.in",
+        "mobile_number": "9876543210",
+        "department": "Engineering",
+        "subject_id": uuid.uuid4(),
+        "subject_name": "Computer Science",
+        "registration_date": datetime.now(timezone.utc),
+        "account_status": "ACTIVE",
+        "is_active": True,
+        "is_verified": True,
+        "is_deleted": False,
+        "total_grievances": 1,
+        "open_grievances": 1,
+        "resolved_grievances": 0,
+        "closed_grievances": 0,
+        "student_record_id": None,
+        "student_record_number": None,
+    }
+    sample_detail = {
+        **sample_item,
+        "updated_at": datetime.now(timezone.utc),
+        "grievances": [],
+        "efiles": [],
+        "audit_history": [],
+    }
+    sample_summary = {
+        "registered_applicants": 1,
+        "active_applicants": 1,
+        "suspended_applicants": 0,
+        "deleted_applicants": 0,
+        "total_applicants": 1,
+    }
+
+    try:
+        # 1. All 4 NIVARAN authority roles (MANAGER, ASSISTANT_DEAN, ASSOCIATE_DEAN, DEAN) succeed on list + detail
+        for role_enum in (
+            NivaranRole.MANAGER,
+            NivaranRole.ASSISTANT_DEAN,
+            NivaranRole.ASSOCIATE_DEAN,
+            NivaranRole.DEAN,
+        ):
+            u = User(
+                id=uuid.uuid4(),
+                email=f"{role_enum.value.lower()}@csjmu.ac.in",
+                first_name="Authority",
+                last_name=role_enum.value,
+                is_active=True,
+                is_deleted=False,
+            )
+            u.roles = [_make_role("authority")]
+            auth_rec = NivaranAuthority(
+                id=uuid.uuid4(),
+                vyasa_user_id=u.id,
+                role=role_enum,
+                name_snapshot=f"Authority {role_enum.value}",
+                email_snapshot=u.email,
+                is_active=True,
+            )
+            app.dependency_overrides[get_current_atharva_user] = lambda user_obj=u: user_obj
+            mock_db.scalar.return_value = auth_rec
+
+            with (
+                patch.object(
+                    ApplicantDirectoryService,
+                    "list_applicants",
+                    return_value=([sample_item], 1, sample_summary),
+                ),
+                patch.object(
+                    ApplicantDirectoryService,
+                    "get_applicant_detail",
+                    return_value=sample_detail,
+                ),
+            ):
+                res_list = client.get("/api/modules/atharva-veda/nivaran/applicants")
+                assert res_list.status_code == 200, f"{role_enum} list failed: {res_list.text}"
+                res_det = client.get(f"/api/modules/atharva-veda/nivaran/applicants/{sample_item['user_id']}")
+                assert res_det.status_code == 200, f"{role_enum} detail failed: {res_det.text}"
+
+        # 2. GUEST_MEMBER (unauthorized NIVARAN role) is denied
+        guest_u = User(
+            id=uuid.uuid4(),
+            email="guest@csjmu.ac.in",
+            first_name="Guest",
+            last_name="Member",
+            is_active=True,
+            is_deleted=False,
+        )
+        guest_u.roles = [_make_role("authority")]
+        guest_auth = NivaranAuthority(
+            id=uuid.uuid4(),
+            vyasa_user_id=guest_u.id,
+            role=NivaranRole.GUEST_MEMBER,
+            name_snapshot="Guest Member",
+            email_snapshot=guest_u.email,
+            is_active=True,
+        )
+        app.dependency_overrides[get_current_atharva_user] = lambda: guest_u
+        mock_db.scalar.return_value = guest_auth
+        assert client.get("/api/modules/atharva-veda/nivaran/applicants").status_code == 403
+
+        # 3. Vice Chancellor (vice_chancellor role, NO NivaranAuthority row) gets read-only list + detail
+        vc_u = User(
+            id=uuid.uuid4(),
+            email="vc@csjmu.ac.in",
+            first_name="Vice",
+            last_name="Chancellor",
+            is_active=True,
+            is_deleted=False,
+        )
+        vc_u.roles = [_make_role("vice_chancellor")]
+        app.dependency_overrides[get_current_atharva_user] = lambda: vc_u
+        app.dependency_overrides[get_current_user] = lambda: vc_u
+        mock_db.scalar.return_value = None
+
+        with (
+            patch.object(
+                ApplicantDirectoryService,
+                "list_applicants",
+                return_value=([sample_item], 1, sample_summary),
+            ) as vc_list_mock,
+            patch.object(
+                ApplicantDirectoryService,
+                "get_applicant_detail",
+                return_value=sample_detail,
+            ) as vc_detail_mock,
+        ):
+            res_vc_list = client.get("/api/modules/atharva-veda/nivaran/applicants")
+            assert res_vc_list.status_code == 200
+            assert vc_list_mock.call_args.kwargs["include_admin_metadata"] is False
+            res_vc_det = client.get(f"/api/modules/atharva-veda/nivaran/applicants/{sample_item['user_id']}")
+            assert res_vc_det.status_code == 200
+            assert vc_detail_mock.call_args.kwargs["include_audit_logs"] is False
+
+        # 4. Inactive VC is denied
+        inactive_vc = User(
+            id=uuid.uuid4(),
+            email="inactive.vc@csjmu.ac.in",
+            first_name="Inactive",
+            last_name="VC",
+            is_active=False,
+            is_deleted=False,
+        )
+        inactive_vc.roles = [_make_role("vice_chancellor")]
+        app.dependency_overrides[get_current_atharva_user] = lambda: inactive_vc
+        assert client.get("/api/modules/atharva-veda/nivaran/applicants").status_code == 403
+
+        # 5. Active VC remains denied on grievance routing, assignment, and admin mutation endpoints
+        app.dependency_overrides[get_current_atharva_user] = lambda: vc_u
+        app.dependency_overrides[get_current_user] = lambda: vc_u
+        mock_db.scalar.return_value = None
+        assert client.get("/api/modules/atharva-veda/nivaran/manager/queue").status_code == 403
+        assert (
+            client.post(
+                f"/api/modules/atharva-veda/nivaran/assignments/{uuid.uuid4()}",
+                json={"authority_id": str(uuid.uuid4()), "remarks": "test"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                f"/api/admin/atharva/applicants/{uuid.uuid4()}/suspend",
+                json={"reason": "VC cannot mutate applicant status"},
+            ).status_code
+            == 403
+        )
+    finally:
+        app.dependency_overrides.clear()
