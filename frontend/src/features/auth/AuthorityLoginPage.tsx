@@ -603,7 +603,7 @@ export const AuthorityLoginPage: React.FC = () => {
                     boxShadow: loginMode === 'email' ? '0 1px 2px rgba(15, 43, 72, 0.08)' : 'none',
                   }}
                 >
-                  Dean / Authority Email
+                  Dean / Admin Login
                 </button>
                 <button
                   type="button"
@@ -626,7 +626,7 @@ export const AuthorityLoginPage: React.FC = () => {
                     boxShadow: loginMode === 'login_id' ? '0 1px 2px rgba(15, 43, 72, 0.08)' : 'none',
                   }}
                 >
-                  VC Login ID
+                  VC Login
                 </button>
               </div>
 
