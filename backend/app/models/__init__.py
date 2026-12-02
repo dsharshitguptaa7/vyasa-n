@@ -28,6 +28,11 @@ from app.models.applicant_profile import ApplicantProfile
 from app.models.audit import AuditLog
 from app.models.settings import SystemSetting
 from app.models.visitor import PublicVisitor, PublicDailyVisit
+from app.models.executive_report import (
+    ExecutiveReport,
+    ExecutiveReportScopeType,
+    ExecutiveReportStatus,
+)
 from app.models.two_factor import (
     UserTwoFactorAuth,
     TwoFactorRecoveryCode,
@@ -66,6 +71,9 @@ from app.modules.atharva_veda.nivaran.models import (
     ApprovalActionType,
     AIProcessingStatus,
     StudentRecordStatus,
+    ExecutiveReportType,
+    ExecutiveReportSectionType,
+    ExecutiveReportStatus,
     NivaranAuthority,
     SubjectCluster,
     Subject,
@@ -105,6 +113,7 @@ from app.modules.atharva_veda.nivaran.models import (
     ApprovalAction,
     AIProcessingRecord,
     Cluster,
+    ExecutiveReport,
 )
 
 # Sama Veda Domain Models
@@ -220,6 +229,7 @@ __all__ = [
     "ApprovalAction",
     "AIProcessingRecord",
     "Cluster",
+    "ExecutiveReport",
     # Sama Veda
     "ResearchBulletin",
     "ResearchAuthor",

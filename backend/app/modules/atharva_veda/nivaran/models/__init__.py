@@ -32,6 +32,9 @@ from app.modules.atharva_veda.nivaran.models.enums import (
     ApprovalActionType,
     AIProcessingStatus,
     StudentRecordStatus,
+    ExecutiveReportType,
+    ExecutiveReportSectionType,
+    ExecutiveReportStatus,
 )
 
 from app.modules.atharva_veda.nivaran.models.authority import NivaranAuthority
@@ -91,6 +94,7 @@ from app.modules.atharva_veda.nivaran.models.ai_processing import (
     AIProcessingRecord,
     Cluster,
 )
+from app.modules.atharva_veda.nivaran.models.executive_report import ExecutiveReport
 
 __all__ = [
     # Enums
@@ -123,7 +127,11 @@ __all__ = [
     "ApprovalActionType",
     "AIProcessingStatus",
     "StudentRecordStatus",
+    "ExecutiveReportType",
+    "ExecutiveReportSectionType",
+    "ExecutiveReportStatus",
     # 38 Atharva Veda Domain Tables
+    "ExecutiveReport",
     "NivaranAuthority",
     "SubjectCluster",
     "Subject",

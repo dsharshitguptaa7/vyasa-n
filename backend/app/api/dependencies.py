@@ -225,3 +225,45 @@ def require_permission(permission_name: str):
     return _permission_guard
 
 
+def require_executive_dean(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    """
+    Centralized RBAC guard for VYASAⁿ Multi-Pillar Executive Intelligence & Reporting.
+    Permits access ONLY to:
+    - The appointed institutional Dean (`NivaranAuthority` with `role == DEAN` and `is_active == True`), OR
+    - Explicit core executive roles (`dean`, `dean_rd`, `vice_chancellor`).
+    Rejects Assistant Deans, Associate Deans, Managers, Applicants, Editors, and Finance Officers.
+    """
+    from app.modules.atharva_veda.nivaran.models.authority import NivaranAuthority
+    from app.modules.atharva_veda.nivaran.models.enums import NivaranRole
+
+    authority = db.scalar(
+        select(NivaranAuthority)
+        .where(
+            NivaranAuthority.vyasa_user_id == current_user.id,
+            NivaranAuthority.role == NivaranRole.DEAN,
+            NivaranAuthority.is_active.is_(True),
+        )
+        .order_by(
+            NivaranAuthority.updated_at.desc()
+            if hasattr(NivaranAuthority, "updated_at")
+            else NivaranAuthority.id.desc()
+        )
+    )
+    if authority:
+        setattr(current_user, "active_authority", authority)
+        return current_user
+
+    roles = {r.name.lower() for r in getattr(current_user, "roles", [])}
+    if roles & {"dean", "dean_rd", "vice_chancellor"}:
+        return current_user
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Access restricted to appointed University Dean or Executive Leadership.",
+    )
+
+
+

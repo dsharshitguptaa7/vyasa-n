@@ -208,3 +208,20 @@ class StudentRecordStatus(str, enum.Enum):
     ACTIVE = "ACTIVE"
     INACTIVE = "INACTIVE"
     ARCHIVED = "ARCHIVED"
+
+
+class ExecutiveReportType(str, enum.Enum):
+    OVERALL = "OVERALL"
+    SECTION = "SECTION"
+
+
+class ExecutiveReportSectionType(str, enum.Enum):
+    SUBJECT_CLUSTER = "SUBJECT_CLUSTER"
+    GRIEVANCE_CLUSTER = "GRIEVANCE_CLUSTER"
+    CATEGORY = "CATEGORY"
+
+
+class ExecutiveReportStatus(str, enum.Enum):
+    GENERATING = "GENERATING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"

@@ -235,6 +235,12 @@ export function getNivaranNavItems(auth: any): NavItemConfig[] {
         icon: 'clipboard',
       },
       {
+        id: 'executive-reports',
+        label: 'Executive Reports',
+        path: '/atharva-veda/dean/reports',
+        icon: 'file-text',
+      },
+      {
         id: 'my-efiles',
         label: 'My E-Files',
         path: '/atharva-veda/e-files',

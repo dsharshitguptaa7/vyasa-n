@@ -36,6 +36,7 @@ import {
   AssociateDeanDashboardPage,
   AssociateDeanGrievanceDetailPage,
   DeanExecutiveDashboardPage,
+  DeanExecutiveReportsPage,
   ManagerClosureQueuePage,
   NivaranEFilesPage,
   StudentMasterRecordsPage,
@@ -550,6 +551,16 @@ export const AppRoutes: React.FC = () => {
         }
       />
       <Route
+        path="/atharva-veda/dean/reports"
+        element={
+          <AuthorityScopedRoute allowedRoles={['DEAN']} roleTitle="Dean">
+            <WorkspaceShell currentTab="governance">
+              <DeanExecutiveReportsPage />
+            </WorkspaceShell>
+          </AuthorityScopedRoute>
+        }
+      />
+      <Route
         path="/atharva-veda/dean/cases"
         element={
           <AuthorityScopedRoute allowedRoles={['DEAN']} roleTitle="Dean">
@@ -667,6 +678,7 @@ export const AppRoutes: React.FC = () => {
         element={<DynamicParamRedirect to={({ id }) => `/atharva-veda/associate-dean/grievances/${id || ''}`} />}
       />
       <Route path="/modules/atharva-veda/nivaran/dean/dashboard" element={<Navigate to="/atharva-veda/dean/dashboard" replace />} />
+      <Route path="/modules/atharva-veda/nivaran/dean/reports" element={<Navigate to="/atharva-veda/dean/reports" replace />} />
       <Route path="/modules/atharva-veda/nivaran/dean/cases" element={<Navigate to="/atharva-veda/dean/cases" replace />} />
       <Route path="/modules/atharva-veda/nivaran/e-files" element={<Navigate to="/atharva-veda/e-files" replace />} />
       <Route path="/modules/atharva-veda/nivaran/student-records" element={<Navigate to="/atharva-veda/student-records" replace />} />
@@ -720,6 +732,7 @@ export const AppRoutes: React.FC = () => {
         element={<DynamicParamRedirect to={({ id }) => `/atharva-veda/associate-dean/grievances/${id || ''}`} />}
       />
       <Route path="/atharva-veda/nivaran/dean/dashboard" element={<Navigate to="/atharva-veda/dean/dashboard" replace />} />
+      <Route path="/atharva-veda/nivaran/dean/reports" element={<Navigate to="/atharva-veda/dean/reports" replace />} />
       <Route path="/atharva-veda/nivaran/dean/cases" element={<Navigate to="/atharva-veda/dean/cases" replace />} />
       <Route path="/atharva-veda/nivaran/e-files" element={<Navigate to="/atharva-veda/e-files" replace />} />
       <Route path="/atharva-veda/nivaran/student-records" element={<Navigate to="/atharva-veda/student-records" replace />} />
@@ -771,7 +784,9 @@ export const AppRoutes: React.FC = () => {
       <Route path="/nivaran/associate-dean/dashboard" element={<Navigate to="/atharva-veda/associate-dean/dashboard" replace />} />
       <Route path="/nivaran/associate-dean/cases" element={<Navigate to="/atharva-veda/associate-dean/cases" replace />} />
       <Route path="/dean/dashboard" element={<Navigate to="/atharva-veda/dean/dashboard" replace />} />
+      <Route path="/dean/reports" element={<Navigate to="/atharva-veda/dean/reports" replace />} />
       <Route path="/nivaran/dean/dashboard" element={<Navigate to="/atharva-veda/dean/dashboard" replace />} />
+      <Route path="/nivaran/dean/reports" element={<Navigate to="/atharva-veda/dean/reports" replace />} />
       <Route path="/nivaran/dean/cases" element={<Navigate to="/atharva-veda/dean/cases" replace />} />
       <Route
         path="/nivaran/student-records/search"

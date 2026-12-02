@@ -1,6 +1,6 @@
 import logging
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -86,6 +86,13 @@ from app.modules.atharva_veda.nivaran.services.dean_dashboard_service import Dea
 from app.modules.atharva_veda.nivaran.schemas.dean_dashboard import (
     DeanDashboardDataResponse,
     ExecutiveLedgerResponse,
+)
+from app.modules.atharva_veda.nivaran.schemas.executive_report import (
+    GenerateExecutiveReportRequest,
+)
+from app.modules.atharva_veda.nivaran.services.reports import (
+    ExecutiveReportService,
+    get_available_report_scopes,
 )
 
 from app.models.applicant_profile import ApplicantProfile
@@ -2783,6 +2790,132 @@ def get_dean_dashboard_cases_ledger(
         success=True,
         message="Dean executive grievance ledger retrieved successfully.",
         data=ledger_data.model_dump(),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Dean Executive Report Generator & Persistent History
+# ---------------------------------------------------------------------------
+
+@router.get("/dean/reports/scopes", response_model=ApiResponse)
+def get_dean_report_scopes(
+    user: User = Depends(require_atharva_dean),
+    db: Session = Depends(get_db),
+):
+    """
+    Retrieves available report scopes (Subject Clusters, Grievance Clusters, Categories),
+    reporting period presets, and selectable report components.
+    Strictly restricted to appointed Atharva Veda Dean.
+    """
+    scopes = get_available_report_scopes(db)
+    return ApiResponse(
+        success=True,
+        message="Executive report scopes retrieved successfully.",
+        data=scopes.model_dump(),
+    )
+
+
+@router.post("/dean/reports/generate", response_model=ApiResponse, status_code=status.HTTP_201_CREATED)
+def generate_dean_executive_report(
+    payload: GenerateExecutiveReportRequest,
+    user: User = Depends(require_atharva_dean),
+    db: Session = Depends(get_db),
+):
+    """
+    Generates an institutional PDF executive report (Overall Ecosystem or Individual Section),
+    persists it in secure storage, and records immutable metadata history.
+    Strictly restricted to appointed Atharva Veda Dean.
+    """
+    authority = getattr(user, "active_authority", None) or get_current_nivaran_authority(user, db)
+    detail = ExecutiveReportService.generate_report(
+        db=db,
+        payload=payload,
+        dean_user=user,
+        dean_authority=authority,
+    )
+    return ApiResponse(
+        success=True,
+        message="Executive report generated and archived successfully.",
+        data=detail.model_dump(),
+    )
+
+
+@router.get("/dean/reports", response_model=ApiResponse)
+def list_dean_executive_reports(
+    page: int = Query(1, ge=1, description="Page number"),
+    page_size: int = Query(15, ge=1, le=100, description="Items per page"),
+    search: Optional[str] = Query(None, description="Search by report code, title, section, or generator"),
+    report_type: Optional[str] = Query(None, description="Filter by OVERALL or SECTION"),
+    section_type: Optional[str] = Query(None, description="Filter by section type"),
+    section_id: Optional[uuid.UUID] = Query(None, description="Filter by section ID"),
+    report_status: Optional[str] = Query(None, alias="status", description="Filter by COMPLETED, FAILED, GENERATING"),
+    start_date: Optional[date] = Query(None, description="Generated on/after IST date"),
+    end_date: Optional[date] = Query(None, description="Generated on/before IST date"),
+    user: User = Depends(require_atharva_dean),
+    db: Session = Depends(get_db),
+):
+    """
+    Lists persistent historical Dean Executive Reports with pagination and filtering.
+    Strictly restricted to appointed Atharva Veda Dean.
+    """
+    result = ExecutiveReportService.list_reports(
+        db=db,
+        page=page,
+        page_size=page_size,
+        search=search,
+        report_type=report_type,
+        section_type=section_type,
+        section_id=section_id,
+        report_status=report_status,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    return ApiResponse(
+        success=True,
+        message="Executive report history retrieved successfully.",
+        data=result.model_dump(),
+    )
+
+
+@router.get("/dean/reports/{report_id}", response_model=ApiResponse)
+def get_dean_executive_report_detail(
+    report_id: uuid.UUID,
+    user: User = Depends(require_atharva_dean),
+    db: Session = Depends(get_db),
+):
+    """
+    Retrieves historical executive report metadata and frozen metrics snapshot.
+    Strictly restricted to appointed Atharva Veda Dean.
+    """
+    detail = ExecutiveReportService.get_report_detail(db=db, report_id=report_id)
+    return ApiResponse(
+        success=True,
+        message="Executive report details retrieved successfully.",
+        data=detail.model_dump(),
+    )
+
+
+@router.get("/dean/reports/{report_id}/download")
+def download_dean_executive_report_pdf(
+    report_id: uuid.UUID,
+    inline: bool = Query(False, description="Set true for inline PDF preview"),
+    user: User = Depends(require_atharva_dean),
+    db: Session = Depends(get_db),
+):
+    """
+    Downloads or streams the stored historical PDF without regenerating from live data.
+    Strictly restricted to appointed Atharva Veda Dean.
+    """
+    pdf_path, filename = ExecutiveReportService.get_report_pdf_for_download(
+        db=db,
+        report_id=report_id,
+    )
+    disposition = "inline" if inline else "attachment"
+    return FileResponse(
+        path=str(pdf_path),
+        media_type="application/pdf",
+        filename=filename,
+        headers={"Content-Disposition": f'{disposition}; filename="{filename}"'},
     )
 
 

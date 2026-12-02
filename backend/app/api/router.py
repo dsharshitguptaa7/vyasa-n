@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.routes import health, pillars, users, roles, permissions, notifications, auth, applicant, visitor
+from app.api.routes import health, pillars, users, roles, permissions, notifications, auth, applicant, visitor, executive_reports
 from app.modules import modules_router
 from app.admin import router as admin_router
 from app.watchdog import router as watchdog_router
@@ -23,6 +23,7 @@ api_router.include_router(users.router)
 api_router.include_router(roles.router)
 api_router.include_router(permissions.router)
 api_router.include_router(notifications.router)
+api_router.include_router(executive_reports.router)
 
 # Veda Governance Modules
 api_router.include_router(modules_router)

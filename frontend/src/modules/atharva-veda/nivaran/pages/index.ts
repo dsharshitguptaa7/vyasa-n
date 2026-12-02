@@ -10,6 +10,7 @@ export * from './AssistantDeanGrievanceDetailPage';
 export * from './AssociateDeanDashboardPage';
 export * from './AssociateDeanGrievanceDetailPage';
 export * from './DeanExecutiveDashboardPage';
+export * from './DeanExecutiveReportsPage';
 export * from './ManagerClosureQueuePage';
 export * from './MyStudentRecordPage';
 export * from './StudentRecordSearchPage';

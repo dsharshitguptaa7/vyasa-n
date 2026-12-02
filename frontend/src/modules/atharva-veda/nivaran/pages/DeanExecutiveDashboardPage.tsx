@@ -486,6 +486,14 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
                 ✕ Reset All Filters
               </Button>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/atharva-veda/dean/reports')}
+              data-testid="open-executive-reports-btn"
+            >
+              Executive Reports
+            </Button>
             <Button variant="primary" size="sm" onClick={loadDashboard} data-testid="refresh-dashboard-btn">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '6px' }}>
                 <polyline points="23 4 23 10 17 10" />

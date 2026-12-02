@@ -134,6 +134,9 @@ export const NivaranNav: React.FC = () => {
           <NavLink to="/modules/atharva-veda/nivaran/dean/dashboard" style={navItemStyle}>
             Executive Command Center
           </NavLink>
+          <NavLink to="/atharva-veda/dean/reports" style={navItemStyle}>
+            Executive Reports
+          </NavLink>
           <NavLink to="/modules/atharva-veda/nivaran/dean/cases" style={navItemStyle}>
             Executive Queue
           </NavLink>

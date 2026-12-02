@@ -4,6 +4,8 @@ export { NivaranNav } from './components/NivaranNav';
 export { atharvaVedaRoutes } from './routes';
 export { nivaranService } from './services/nivaranService';
 export { grievanceService } from './services/grievanceService';
+export { executiveReportService } from './services/executiveReportService';
 export type { NivaranModuleState } from './types';
 export * from './types/grievance';
 export * from './types/deanDashboard';
+export * from './types/executiveReport';
