@@ -3,6 +3,7 @@ export type VyasaGenericRole = 'administrator' | 'authority' | 'applicant' | str
 export interface AuthenticatedUser {
   id: string;
   email: string;
+  login_id?: string | null;
   first_name?: string | null;
   last_name?: string | null;
   fullName?: string;

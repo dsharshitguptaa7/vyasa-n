@@ -45,6 +45,22 @@ INITIAL_PERMISSIONS: List[Dict[str, str]] = [
     {"name": "anudaan:finance:manage", "resource": "anudaan", "action": "finance:manage", "description": "Record, verify, and reverse financial incentive disbursements"},
     {"name": "anudaan:gallery:edit", "resource": "anudaan", "action": "gallery:edit", "description": "Manage researcher recognition gallery items, photos, and consent flags"},
     {"name": "anudaan:config:manage", "resource": "anudaan", "action": "config:manage", "description": "Configure public showcase visibility, reporting years, and advisories"},
+
+    # Vice Chancellor Executive Command Centre & Governance domain
+    {"name": "vc:accounts:manage", "resource": "vc_accounts", "action": "manage", "description": "Create, disable, reactivate, and reset Vice Chancellor accounts (Super Admin only)"},
+    {"name": "vc:command:access", "resource": "vc_command", "action": "access", "description": "Access the Vice Chancellor Executive Command Centre"},
+    {"name": "vc:overview:read", "resource": "vc_command", "action": "overview:read", "description": "View cross-pillar executive overview intelligence"},
+    {"name": "vc:directory:read", "resource": "vc_command", "action": "directory:read", "description": "View institutional authority directory and performance summaries"},
+    {"name": "vc:analytics:read", "resource": "vc_command", "action": "analytics:read", "description": "View cross-pillar executive performance analytics"},
+    {"name": "vc:audit:read", "resource": "vc_command", "action": "audit:read", "description": "Inspect ecosystem-wide audit and activity trails"},
+    {"name": "vc:documents:read", "resource": "vc_command", "action": "documents:read", "description": "Browse and download authorized institutional documents"},
+    {"name": "vc:search:global", "resource": "vc_command", "action": "search:global", "description": "Execute cross-pillar executive global search"},
+    {"name": "vc:reports:read", "resource": "vc_reports", "action": "read", "description": "View executive report history and frozen snapshots"},
+    {"name": "vc:reports:generate", "resource": "vc_reports", "action": "generate", "description": "Generate ecosystem, pillar, and comparative executive PDF reports"},
+    {"name": "vc:directives:create", "resource": "vc_directives", "action": "create", "description": "Initiate direct executive directive conversations with authorities"},
+    {"name": "vc:directives:manage", "resource": "vc_directives", "action": "manage", "description": "Send messages and track directive status in active VC conversations"},
+    {"name": "vc:directives:terminate", "resource": "vc_directives", "action": "terminate", "description": "Terminate VC directive conversations making them permanently read-only"},
+    {"name": "sama:vc:approve", "resource": "sama_veda", "action": "vc:approve", "description": "Execute Vice Chancellor final approval on Sama Veda felicitation certificates"},
 ]
 
 INITIAL_ROLES: List[Dict[str, str]] = [
@@ -89,18 +105,45 @@ INITIAL_ROLES: List[Dict[str, str]] = [
         "is_system": True,
     },
     {
+        "name": "vice_chancellor",
+        "description": "Supreme executive institutional authority with ecosystem-wide visibility, reporting, and executive directives",
+        "is_system": True,
+    },
+    {
         "name": "applicant",
         "description": "Student, scholar, or applicant accessing ecosystem services and tracking submissions",
         "is_system": True,
     },
 ]
 
+VC_ONLY_PERMISSIONS = (
+    "vc:command:access",
+    "vc:overview:read",
+    "vc:directory:read",
+    "vc:analytics:read",
+    "vc:audit:read",
+    "vc:documents:read",
+    "vc:search:global",
+    "vc:reports:read",
+    "vc:reports:generate",
+    "vc:directives:create",
+    "vc:directives:manage",
+    "vc:directives:terminate",
+    "sama:vc:approve",
+)
+
 ROLE_PERMISSION_MAP: Dict[str, List[str]] = {
-    "super_admin": [p["name"] for p in INITIAL_PERMISSIONS],
+    "super_admin": [
+        p["name"] for p in INITIAL_PERMISSIONS
+        if p["name"] not in VC_ONLY_PERMISSIONS
+    ],
     "administrator": [
         p["name"] for p in INITIAL_PERMISSIONS
         if p["name"] != "sama:certificate:revoke"
+        and p["name"] != "vc:accounts:manage"
+        and p["name"] not in VC_ONLY_PERMISSIONS
     ],
+    "vice_chancellor": list(VC_ONLY_PERMISSIONS),
     "sama_content_admin": [
         "sama:read",
         "sama:content:edit",

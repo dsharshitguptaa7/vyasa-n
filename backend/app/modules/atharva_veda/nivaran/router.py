@@ -9,6 +9,7 @@ from app.core.config import settings
 from sqlalchemy import select, and_, or_, func
 from sqlalchemy.orm import Session, selectinload
 
+from app.api.dependencies import is_token_version_valid
 from app.core.database import get_db
 from app.core.registry import get_module_by_key
 from app.models.user import User
@@ -20,6 +21,7 @@ from app.modules.atharva_veda.nivaran.dependencies import (
     require_atharva_assistant_dean,
     require_atharva_associate_dean,
     require_atharva_dean,
+    require_atharva_dean_or_vc,
     require_can_form_committee,
     require_can_review_committee_request,
     require_atharva_authority,
@@ -146,6 +148,15 @@ from app.modules.atharva_veda.nivaran.services.efile_service import (
 )
 from app.modules.atharva_veda.nivaran.services.manager_closure_service import (
     ManagerClosureService,
+)
+from app.modules.atharva_veda.nivaran.services.applicant_directory_service import (
+    ApplicantDirectoryService,
+)
+from app.modules.atharva_veda.nivaran.schemas.applicant_directory import (
+    ApplicantDirectoryDetailResponse,
+    ApplicantDirectoryItem,
+    ApplicantStatusSummary,
+    PaginatedApplicantDirectoryResponse,
 )
 from app.schemas.response import ApiResponse
 from pathlib import Path
@@ -1752,7 +1763,9 @@ async def committee_chat_websocket(
         res = committee_chat_manager.consume_chat_ticket(ticket, committee_id)
         if res:
             t_user_id, t_auth_id = res
-            authenticated_user = db.scalar(select(User).where(User.id == t_user_id, User.is_active.is_(True)))
+            authenticated_user = db.scalar(
+                select(User).where(User.id == t_user_id, User.is_active.is_(True), User.is_deleted.is_(False))
+            )
             authenticated_authority = db.scalar(select(NivaranAuthority).where(NivaranAuthority.id == t_auth_id, NivaranAuthority.is_active.is_(True)))
 
     # 2. Subprotocol check (Sec-WebSocket-Protocol)
@@ -1766,7 +1779,9 @@ async def committee_chat_websocket(
                     res = committee_chat_manager.consume_chat_ticket(cand_ticket, committee_id)
                     if res:
                         t_user_id, t_auth_id = res
-                        authenticated_user = db.scalar(select(User).where(User.id == t_user_id, User.is_active.is_(True)))
+                        authenticated_user = db.scalar(
+                            select(User).where(User.id == t_user_id, User.is_active.is_(True), User.is_deleted.is_(False))
+                        )
                         authenticated_authority = db.scalar(select(NivaranAuthority).where(NivaranAuthority.id == t_auth_id, NivaranAuthority.is_active.is_(True)))
                         if authenticated_user and authenticated_authority:
                             subprotocol_selected = item
@@ -1784,8 +1799,10 @@ async def committee_chat_websocket(
                         user_id_str = payload.get("sub")
                         if user_id_str:
                             u_uuid = uuid.UUID(user_id_str)
-                            u = db.scalar(select(User).where(User.id == u_uuid, User.is_active.is_(True)))
-                            if u:
+                            u = db.scalar(
+                                select(User).where(User.id == u_uuid, User.is_active.is_(True), User.is_deleted.is_(False))
+                            )
+                            if u and is_token_version_valid(payload, u):
                                 a = db.scalar(select(NivaranAuthority).where(NivaranAuthority.vyasa_user_id == u.id, NivaranAuthority.is_active.is_(True)))
                                 if a:
                                     authenticated_user = u
@@ -1804,8 +1821,10 @@ async def committee_chat_websocket(
                 user_id_str = payload.get("sub")
                 if user_id_str:
                     u_uuid = uuid.UUID(user_id_str)
-                    u = db.scalar(select(User).where(User.id == u_uuid, User.is_active.is_(True)))
-                    if u:
+                    u = db.scalar(
+                        select(User).where(User.id == u_uuid, User.is_active.is_(True), User.is_deleted.is_(False))
+                    )
+                    if u and is_token_version_valid(payload, u):
                         a = db.scalar(select(NivaranAuthority).where(NivaranAuthority.vyasa_user_id == u.id, NivaranAuthority.is_active.is_(True)))
                         if a:
                             authenticated_user = u
@@ -2708,11 +2727,11 @@ def get_dean_dashboard(
     subject_id: Optional[uuid.UUID] = Query(None, description="Subject ID"),
     routing_type: Optional[str] = Query(None, description="Routing type filter"),
     aging_bucket: Optional[str] = Query(None, description="Aging bucket filter"),
-    user: User = Depends(require_atharva_dean),
+    user: User = Depends(require_atharva_dean_or_vc),
     db: Session = Depends(get_db),
 ):
     """
-    Dean Executive Command Center Analytics Endpoint.
+    Dean / Vice Chancellor Executive Command Center Analytics Endpoint.
     Returns complete institutional metrics, stage flows, bottleneck analysis,
     aging distributions, authority workloads, and surveillance indicators.
     Strictly restricted to appointed Atharva Veda Dean.
@@ -2758,11 +2777,11 @@ def get_dean_dashboard_cases_ledger(
     subject_id: Optional[uuid.UUID] = Query(None, description="Subject ID"),
     routing_type: Optional[str] = Query(None, description="Routing type filter"),
     aging_bucket: Optional[str] = Query(None, description="Aging bucket filter"),
-    user: User = Depends(require_atharva_dean),
+    user: User = Depends(require_atharva_dean_or_vc),
     db: Session = Depends(get_db),
 ):
     """
-    Dean Executive Grievance Ledger Endpoint.
+    Dean / Vice Chancellor Executive Grievance Ledger Endpoint.
     Returns searchable, sortable, paginated case rows responsive to global cross-filters.
     Strictly restricted to appointed Atharva Veda Dean.
     """
@@ -2799,13 +2818,13 @@ def get_dean_dashboard_cases_ledger(
 
 @router.get("/dean/reports/scopes", response_model=ApiResponse)
 def get_dean_report_scopes(
-    user: User = Depends(require_atharva_dean),
+    user: User = Depends(require_atharva_dean_or_vc),
     db: Session = Depends(get_db),
 ):
     """
     Retrieves available report scopes (Subject Clusters, Grievance Clusters, Categories),
     reporting period presets, and selectable report components.
-    Strictly restricted to appointed Atharva Veda Dean.
+    Accessible to appointed Atharva Veda Dean and Vice Chancellor.
     """
     scopes = get_available_report_scopes(db)
     return ApiResponse(
@@ -2818,13 +2837,13 @@ def get_dean_report_scopes(
 @router.post("/dean/reports/generate", response_model=ApiResponse, status_code=status.HTTP_201_CREATED)
 def generate_dean_executive_report(
     payload: GenerateExecutiveReportRequest,
-    user: User = Depends(require_atharva_dean),
+    user: User = Depends(require_atharva_dean_or_vc),
     db: Session = Depends(get_db),
 ):
     """
     Generates an institutional PDF executive report (Overall Ecosystem or Individual Section),
     persists it in secure storage, and records immutable metadata history.
-    Strictly restricted to appointed Atharva Veda Dean.
+    Accessible to appointed Atharva Veda Dean and Vice Chancellor.
     """
     authority = getattr(user, "active_authority", None) or get_current_nivaran_authority(user, db)
     detail = ExecutiveReportService.generate_report(
@@ -2851,12 +2870,12 @@ def list_dean_executive_reports(
     report_status: Optional[str] = Query(None, alias="status", description="Filter by COMPLETED, FAILED, GENERATING"),
     start_date: Optional[date] = Query(None, description="Generated on/after IST date"),
     end_date: Optional[date] = Query(None, description="Generated on/before IST date"),
-    user: User = Depends(require_atharva_dean),
+    user: User = Depends(require_atharva_dean_or_vc),
     db: Session = Depends(get_db),
 ):
     """
-    Lists persistent historical Dean Executive Reports with pagination and filtering.
-    Strictly restricted to appointed Atharva Veda Dean.
+    Lists persistent historical Executive Reports with pagination and filtering.
+    Accessible to appointed Atharva Veda Dean and Vice Chancellor.
     """
     result = ExecutiveReportService.list_reports(
         db=db,
@@ -2880,12 +2899,12 @@ def list_dean_executive_reports(
 @router.get("/dean/reports/{report_id}", response_model=ApiResponse)
 def get_dean_executive_report_detail(
     report_id: uuid.UUID,
-    user: User = Depends(require_atharva_dean),
+    user: User = Depends(require_atharva_dean_or_vc),
     db: Session = Depends(get_db),
 ):
     """
     Retrieves historical executive report metadata and frozen metrics snapshot.
-    Strictly restricted to appointed Atharva Veda Dean.
+    Accessible to appointed Atharva Veda Dean and Vice Chancellor.
     """
     detail = ExecutiveReportService.get_report_detail(db=db, report_id=report_id)
     return ApiResponse(
@@ -2899,7 +2918,7 @@ def get_dean_executive_report_detail(
 def download_dean_executive_report_pdf(
     report_id: uuid.UUID,
     inline: bool = Query(False, description="Set true for inline PDF preview"),
-    user: User = Depends(require_atharva_dean),
+    user: User = Depends(require_atharva_dean_or_vc),
     db: Session = Depends(get_db),
 ):
     """
@@ -3319,6 +3338,100 @@ def get_student_record_efiles_api(
         success=True,
         message="Student E-Files retrieved successfully.",
         data=detail.get("efiles", []),
+    )
+
+
+# ---------------------------------------------------------------------------
+# 5. Applicant Directory (Read-Only for Authorized Authorities)
+# ---------------------------------------------------------------------------
+
+def _require_applicant_directory_authority(
+    current_user: User,
+    db: Session,
+) -> NivaranAuthority:
+    authority = get_current_nivaran_authority(current_user, db)
+    if not authority or authority.role not in (
+        NivaranRole.MANAGER,
+        NivaranRole.DEAN,
+        NivaranRole.ASSISTANT_DEAN,
+        NivaranRole.ASSOCIATE_DEAN,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access restricted to authorized institutional authorities.",
+        )
+    return authority
+
+
+@router.get("/applicants", response_model=ApiResponse)
+def list_authority_applicant_directory_api(
+    search: Optional[str] = Query(
+        None,
+        description="Search by applicant name, registration ID, email, or mobile number",
+    ),
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        description="Filter by account status: ALL, ACTIVE, or SUSPENDED",
+    ),
+    page: int = Query(1, ge=1, description="Page number"),
+    page_size: int = Query(15, ge=1, le=100, description="Items per page"),
+    current_user: User = Depends(get_current_atharva_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Read-only searchable Applicant Directory for authorized institutional authorities.
+    Displays active and suspended applicants with registration details and grievance counts.
+    """
+    _require_applicant_directory_authority(current_user, db)
+
+    items, total, summary = ApplicantDirectoryService.list_applicants(
+        db=db,
+        search=search,
+        status_filter=status_filter,
+        page=page,
+        page_size=page_size,
+        include_deleted=False,
+        include_admin_metadata=False,
+    )
+    total_pages = max(1, (total + page_size - 1) // page_size) if page_size > 0 else 1
+
+    payload = PaginatedApplicantDirectoryResponse(
+        items=[ApplicantDirectoryItem(**item) for item in items],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+        summary=ApplicantStatusSummary(**summary),
+    )
+    return ApiResponse(
+        success=True,
+        message="Applicant directory retrieved successfully.",
+        data=payload.model_dump(),
+    )
+
+
+@router.get("/applicants/{applicant_user_id}", response_model=ApiResponse)
+def get_authority_applicant_detail_api(
+    applicant_user_id: uuid.UUID,
+    current_user: User = Depends(get_current_atharva_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Read-only detailed applicant profile and grievance submission history for authorized authorities.
+    """
+    _require_applicant_directory_authority(current_user, db)
+
+    detail = ApplicantDirectoryService.get_applicant_detail(
+        db=db,
+        applicant_user_id=applicant_user_id,
+        include_deleted=False,
+        include_audit_logs=False,
+    )
+    return ApiResponse(
+        success=True,
+        message="Applicant profile retrieved successfully.",
+        data=ApplicantDirectoryDetailResponse(**detail).model_dump(),
     )
 
 

@@ -15,6 +15,18 @@ from app.modules.atharva_veda.nivaran.services.admin_config_service import (
     AdminConfigService,
     PasswordReissueRateLimitError,
 )
+from app.modules.atharva_veda.nivaran.services.applicant_directory_service import (
+    ApplicantDirectoryService,
+)
+from app.modules.atharva_veda.nivaran.schemas.applicant_directory import (
+    ApplicantDeleteRequest,
+    ApplicantDirectoryDetailResponse,
+    ApplicantDirectoryItem,
+    ApplicantReactivateRequest,
+    ApplicantStatusSummary,
+    ApplicantSuspendRequest,
+    PaginatedApplicantDirectoryResponse,
+)
 from app.schemas.response import ApiResponse
 from app.admin.schemas.atharva_config import (
     AuthorityOut,
@@ -98,6 +110,8 @@ def get_atharva_config_summary(
         str(r[0].value if hasattr(r[0], 'value') else r[0]): r[1] for r in cat_routing_rows
     }
 
+    applicant_counts = ApplicantDirectoryService.get_status_counts(db, include_deleted=True)
+
     summary = AtharvaConfigSummary(
         total_authorities=total_authorities,
         active_authorities=active_authorities,
@@ -111,6 +125,9 @@ def get_atharva_config_summary(
         total_categories=total_categories,
         active_categories=active_categories,
         categories_by_routing_type=categories_by_routing_type,
+        registered_applicants=applicant_counts["registered_applicants"],
+        suspended_applicants=applicant_counts["suspended_applicants"],
+        deleted_applicants=applicant_counts["deleted_applicants"],
     )
 
     return ApiResponse(
@@ -1249,4 +1266,197 @@ def list_audit_logs(
         success=True,
         message="Audit logs retrieved successfully.",
         data=PaginatedAuditLogs(total=total, logs=logs_out).model_dump(),
+    )
+
+
+# ==========================================
+# 8. APPLICANT DIRECTORY & ACCOUNT MANAGEMENT
+# ==========================================
+def _extract_request_meta(request: Optional[Request]):
+    if not request:
+        return None, None
+    forwarded = request.headers.get("x-forwarded-for")
+    ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else None)
+    ua = request.headers.get("user-agent", "")[:500]
+    return ip, ua
+
+
+@atharva_admin_router.get("/applicants", response_model=ApiResponse)
+def admin_list_applicants(
+    search: Optional[str] = Query(
+        None,
+        description="Search by applicant name, registration ID, email, or mobile number",
+    ),
+    status_filter: Optional[str] = Query(
+        None,
+        alias="status",
+        description="Filter by account status: ALL, ACTIVE, SUSPENDED, or DELETED",
+    ),
+    page: int = Query(1, ge=1, description="Page number"),
+    page_size: int = Query(15, ge=1, le=100, description="Items per page"),
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
+):
+    """
+    List all applicant accounts (including Active, Suspended, and Deleted/Archived)
+    with search, status filters, pagination, and consistent count summary.
+    Restricted to Super Admin.
+    """
+    items, total, summary = ApplicantDirectoryService.list_applicants(
+        db=db,
+        search=search,
+        status_filter=status_filter,
+        page=page,
+        page_size=page_size,
+        include_deleted=True,
+        include_admin_metadata=True,
+    )
+    total_pages = max(1, (total + page_size - 1) // page_size) if page_size > 0 else 1
+
+    payload = PaginatedApplicantDirectoryResponse(
+        items=[ApplicantDirectoryItem(**item) for item in items],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+        summary=ApplicantStatusSummary(**summary),
+    )
+    return ApiResponse(
+        success=True,
+        message="Admin applicant directory retrieved successfully.",
+        data=payload.model_dump(),
+    )
+
+
+@atharva_admin_router.get("/applicants/{applicant_user_id}", response_model=ApiResponse)
+def admin_get_applicant_detail(
+    applicant_user_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
+):
+    """
+    Retrieve full applicant profile, grievance submission history, and account audit logs.
+    Restricted to Super Admin.
+    """
+    detail = ApplicantDirectoryService.get_applicant_detail(
+        db=db,
+        applicant_user_id=applicant_user_id,
+        include_deleted=True,
+        include_audit_logs=True,
+    )
+    return ApiResponse(
+        success=True,
+        message="Applicant profile retrieved successfully.",
+        data=ApplicantDirectoryDetailResponse(**detail).model_dump(),
+    )
+
+
+@atharva_admin_router.post("/applicants/{applicant_user_id}/suspend", response_model=ApiResponse)
+def admin_suspend_applicant(
+    applicant_user_id: uuid.UUID,
+    payload: ApplicantSuspendRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
+):
+    """
+    Suspend an active applicant account. Prevents login and new grievance submissions
+    while keeping all existing grievance records intact.
+    """
+    ip, ua = _extract_request_meta(request)
+    detail = ApplicantDirectoryService.suspend_applicant(
+        db=db,
+        applicant_user_id=applicant_user_id,
+        actor_user=admin_user,
+        reason=payload.reason,
+        ip_address=ip,
+        user_agent=ua,
+    )
+    return ApiResponse(
+        success=True,
+        message=f"Applicant '{detail['full_name']}' has been suspended.",
+        data=ApplicantDirectoryDetailResponse(**detail).model_dump(),
+    )
+
+
+@atharva_admin_router.post("/applicants/{applicant_user_id}/reactivate", response_model=ApiResponse)
+def admin_reactivate_applicant(
+    applicant_user_id: uuid.UUID,
+    request: Request,
+    payload: Optional[ApplicantReactivateRequest] = None,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
+):
+    """
+    Reactivate a suspended applicant account.
+    """
+    ip, ua = _extract_request_meta(request)
+    detail = ApplicantDirectoryService.reactivate_applicant(
+        db=db,
+        applicant_user_id=applicant_user_id,
+        actor_user=admin_user,
+        reason=payload.reason if payload else None,
+        ip_address=ip,
+        user_agent=ua,
+    )
+    return ApiResponse(
+        success=True,
+        message=f"Applicant '{detail['full_name']}' has been reactivated.",
+        data=ApplicantDirectoryDetailResponse(**detail).model_dump(),
+    )
+
+
+@atharva_admin_router.post("/applicants/{applicant_user_id}/delete", response_model=ApiResponse)
+@atharva_admin_router.delete("/applicants/{applicant_user_id}", response_model=ApiResponse)
+def admin_delete_applicant(
+    applicant_user_id: uuid.UUID,
+    payload: ApplicantDeleteRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
+):
+    """
+    Soft-delete / archive an applicant account. Preserves all grievance records and unique
+    identifiers (preventing duplicate re-registration) unless explicitly restored.
+    """
+    ip, ua = _extract_request_meta(request)
+    detail = ApplicantDirectoryService.delete_applicant(
+        db=db,
+        applicant_user_id=applicant_user_id,
+        actor_user=admin_user,
+        reason=payload.reason,
+        ip_address=ip,
+        user_agent=ua,
+    )
+    return ApiResponse(
+        success=True,
+        message=f"Applicant '{detail['full_name']}' has been deleted (archived).",
+        data=ApplicantDirectoryDetailResponse(**detail).model_dump(),
+    )
+
+
+@atharva_admin_router.post("/applicants/{applicant_user_id}/restore", response_model=ApiResponse)
+def admin_restore_applicant(
+    applicant_user_id: uuid.UUID,
+    request: Request,
+    payload: Optional[ApplicantReactivateRequest] = None,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
+):
+    """
+    Explicitly restore a soft-deleted applicant account back to Active status.
+    """
+    ip, ua = _extract_request_meta(request)
+    detail = ApplicantDirectoryService.restore_applicant(
+        db=db,
+        applicant_user_id=applicant_user_id,
+        actor_user=admin_user,
+        reason=payload.reason if payload else None,
+        ip_address=ip,
+        user_agent=ua,
+    )
+    return ApiResponse(
+        success=True,
+        message=f"Applicant '{detail['full_name']}' has been restored.",
+        data=ApplicantDirectoryDetailResponse(**detail).model_dump(),
     )

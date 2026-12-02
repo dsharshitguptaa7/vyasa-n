@@ -14,3 +14,10 @@ __pycache__/
 /storage/
 *.pdf
 production-migrate.ps1
+
+# Test, debug, experimentation, and temporary validation files/folders
+/scratch/
+/migration_report.json
+/scripts/render_sample_verified.py
+/scripts/inspect_department_data.py
+/scripts/verify_postgres_rate_limit_locks.py

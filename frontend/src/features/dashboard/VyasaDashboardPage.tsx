@@ -22,6 +22,7 @@ export const VyasaDashboardPage: React.FC = () => {
     isManager,
     isApplicant,
     isAdmin,
+    isViceChancellor,
   } = auth;
   const navigate = useNavigate();
   const activeServices = getActiveServices();
@@ -71,6 +72,7 @@ export const VyasaDashboardPage: React.FC = () => {
   }, [grievances]);
 
   const getRoleBadge = () => {
+    if (isViceChancellor && !isAdmin) return { label: 'Vice Chancellor', variant: 'gold' as const };
     if (isDean) return { label: authorityDesignation || 'Dean R&D', variant: 'gold' as const };
     if (isAssociateDean) return { label: authorityDesignation || 'Associate Dean', variant: 'teal' as const };
     if (isAssistantDean) return { label: authorityDesignation || 'Assistant Dean', variant: 'teal' as const };
@@ -95,7 +97,9 @@ export const VyasaDashboardPage: React.FC = () => {
 
   const userAffiliation = isApplicant
     ? (user?.department ? `${user.department} • Research Scholar` : 'Ph.D. Research Scholar')
-    : (authorityDesignation || (isDean ? 'Dean' : isAssociateDean ? 'Associate Dean' : isAssistantDean ? 'Assistant Dean' : isManager ? 'Grievance Redressal Cell' : 'Institutional Authority'));
+    : isViceChancellor && !isAdmin
+      ? 'Supreme Executive Authority • Office of the Vice Chancellor'
+      : (authorityDesignation || (isDean ? 'Dean' : isAssociateDean ? 'Associate Dean' : isAssistantDean ? 'Assistant Dean' : isManager ? 'Grievance Redressal Cell' : 'Institutional Authority'));
 
   return (
     <VyasaPortalLayout

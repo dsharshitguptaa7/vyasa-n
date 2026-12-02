@@ -247,6 +247,9 @@ class AtharvaConfigSummary(BaseModel):
     total_categories: int
     active_categories: int
     categories_by_routing_type: Dict[str, int]
+    registered_applicants: int = 0
+    suspended_applicants: int = 0
+    deleted_applicants: int = 0
 
 
 class AuditLogOut(BaseModel):

@@ -25,6 +25,11 @@ def get_admin_system_status(
     total_permissions = db.scalar(select(func.count(Permission.id))) or 0
     modules = get_all_registered_modules()
 
+    from app.modules.atharva_veda.nivaran.services.applicant_directory_service import (
+        ApplicantDirectoryService,
+    )
+    registered_applicants = ApplicantDirectoryService.count_registered_applicants(db)
+
     return ApiResponse(
         success=True,
         message="Institutional administration metrics retrieved successfully.",
@@ -33,6 +38,7 @@ def get_admin_system_status(
             "total_roles": total_roles,
             "total_permissions": total_permissions,
             "total_modules": len(modules),
+            "registered_applicants": registered_applicants,
             "admin_user": current_user.email,
         },
     )
@@ -68,6 +74,10 @@ router.include_router(anudaan_admin_router)
 # Mount AI Knowledge Centre Subsystem (/admin/knowledge-centre)
 from app.modules.knowledge_centre.router import router as knowledge_centre_admin_router
 router.include_router(knowledge_centre_admin_router, prefix="/knowledge-centre")
+
+# Mount Vice Chancellor Account Governance Subsystem (/admin/vc)
+from app.admin.vc_admin_router import vc_admin_router
+router.include_router(vc_admin_router)
 
 # Top-level platform audit logs route alias
 router.add_api_route(

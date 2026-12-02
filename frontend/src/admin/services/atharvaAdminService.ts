@@ -22,6 +22,10 @@ import {
   NivaranRole,
   CategoryRoutingType,
 } from '../types/atharva';
+import {
+  ApplicantDirectoryDetailResponse,
+  PaginatedApplicantDirectoryResponse,
+} from '../../modules/atharva-veda/nivaran/types/applicantDirectory';
 
 export const atharvaAdminService = {
   // =========================================================================
@@ -341,5 +345,75 @@ export const atharvaAdminService = {
     const endpoint = `/admin/atharva/audit-logs${qs ? `?${qs}` : ''}`;
     const res = await apiClient.get<PaginatedAuditLogs>(endpoint);
     return res.data || { total: 0, logs: [] };
+  },
+
+  // =========================================================================
+  // APPLICANT DIRECTORY & ACCOUNT MANAGEMENT
+  // =========================================================================
+  async getApplicants(params?: {
+    search?: string;
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<PaginatedApplicantDirectoryResponse> {
+    const query = new URLSearchParams();
+    if (params?.search && params.search.trim()) {
+      query.append('search', params.search.trim());
+    }
+    if (params?.status && params.status !== 'ALL') {
+      query.append('status', params.status);
+    }
+    query.append('page', String(params?.page ?? 1));
+    query.append('page_size', String(params?.pageSize ?? 15));
+
+    const res = await apiClient.get<PaginatedApplicantDirectoryResponse>(
+      `/admin/atharva/applicants?${query.toString()}`
+    );
+    return res.data!;
+  },
+
+  async getApplicantDetail(userId: string): Promise<ApplicantDirectoryDetailResponse> {
+    const res = await apiClient.get<ApplicantDirectoryDetailResponse>(
+      `/admin/atharva/applicants/${encodeURIComponent(userId)}`
+    );
+    return res.data!;
+  },
+
+  async suspendApplicant(userId: string, reason: string): Promise<ApplicantDirectoryDetailResponse> {
+    const res = await apiClient.post<ApplicantDirectoryDetailResponse>(
+      `/admin/atharva/applicants/${encodeURIComponent(userId)}/suspend`,
+      { reason }
+    );
+    return res.data!;
+  },
+
+  async reactivateApplicant(
+    userId: string,
+    reason?: string
+  ): Promise<ApplicantDirectoryDetailResponse> {
+    const res = await apiClient.post<ApplicantDirectoryDetailResponse>(
+      `/admin/atharva/applicants/${encodeURIComponent(userId)}/reactivate`,
+      reason ? { reason } : {}
+    );
+    return res.data!;
+  },
+
+  async deleteApplicant(userId: string, reason: string): Promise<ApplicantDirectoryDetailResponse> {
+    const res = await apiClient.post<ApplicantDirectoryDetailResponse>(
+      `/admin/atharva/applicants/${encodeURIComponent(userId)}/delete`,
+      { reason }
+    );
+    return res.data!;
+  },
+
+  async restoreApplicant(
+    userId: string,
+    reason?: string
+  ): Promise<ApplicantDirectoryDetailResponse> {
+    const res = await apiClient.post<ApplicantDirectoryDetailResponse>(
+      `/admin/atharva/applicants/${encodeURIComponent(userId)}/restore`,
+      reason ? { reason } : {}
+    );
+    return res.data!;
   },
 };

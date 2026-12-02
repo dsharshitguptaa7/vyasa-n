@@ -16,6 +16,7 @@ export interface AuthContextValue {
   isLoading: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  isViceChancellor: boolean;
   isAuthority: boolean;
   isApplicant: boolean;
   isManager: boolean;
@@ -25,7 +26,7 @@ export interface AuthContextValue {
   authorityRole: string | null;
   authorityId: string | null;
   authorityDesignation: string | null;
-  persona: 'applicant' | 'admin' | 'manager' | 'assistant_dean' | 'associate_dean' | 'dean' | 'authority' | 'guest';
+  persona: 'applicant' | 'admin' | 'vice_chancellor' | 'manager' | 'assistant_dean' | 'associate_dean' | 'dean' | 'authority' | 'guest';
   displayName: string;
   login: (email: string, password: string) => Promise<TokenResponse>;
   completeTwoFactorAuth: (tokenResponse: TokenResponse) => Promise<void>;
@@ -50,6 +51,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAdmin = useMemo(() => {
     return isSuperAdmin;
   }, [isSuperAdmin]);
+
+  // Vice Chancellor: strictly role 'vice_chancellor'
+  const isViceChancellor = useMemo(() => {
+    if (!user || !user.roles) return false;
+    return user.roles.some((r) => r.toLowerCase() === 'vice_chancellor');
+  }, [user]);
 
   // Appointed institutional authority profiles or generic platform role 'authority'
   const isAuthority = useMemo(() => {
@@ -95,13 +102,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (authorityRole === 'ASSISTANT_DEAN') return 'assistant_dean';
     if (authorityRole === 'ASSOCIATE_DEAN') return 'associate_dean';
     if (authorityRole === 'DEAN') return 'dean';
+    if (isViceChancellor && !authorityRole && !isAdmin) return 'vice_chancellor';
     if (isAdmin && !authorityRole) return 'admin';
     if (isApplicant && !isAuthority && !isAdmin) return 'applicant';
     if (isAdmin) return 'admin';
     if (isApplicant) return 'applicant';
     if (isAuthority) return 'authority';
     return 'guest';
-  }, [user, authorityRole, isAdmin, isApplicant, isAuthority]);
+  }, [user, authorityRole, isViceChancellor, isAdmin, isApplicant, isAuthority]);
 
   const displayName = useMemo(() => {
     if (!user) return '';
@@ -213,6 +221,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isLoading,
       isAdmin,
       isSuperAdmin,
+      isViceChancellor,
       isAuthority,
       isApplicant,
       isManager,
@@ -235,6 +244,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isLoading,
       isAdmin,
       isSuperAdmin,
+      isViceChancellor,
       isAuthority,
       isApplicant,
       isManager,
@@ -260,6 +270,7 @@ const defaultAuthContextValue: AuthContextValue = {
   isLoading: false,
   isAdmin: false,
   isSuperAdmin: false,
+  isViceChancellor: false,
   isAuthority: false,
   isApplicant: false,
   isManager: false,

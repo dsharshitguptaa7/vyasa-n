@@ -142,6 +142,8 @@ class NotificationPillarRegistry:
             # 2. Heuristic domain prefixes
             if any(evt.startswith(prefix) for prefix in ["grievance.", "manager.", "authority.", "committee."]):
                 return "NIVARAN"
+            if evt.startswith("vc_directive."):
+                return "VC_DIRECTIVES"
             if any(evt.startswith(prefix) for prefix in ["inquiry.", "guideline.", "knowledge.", "ai."]):
                 return "VYASA_AI"
             if evt.startswith("platform.") or evt.startswith("auth."):
@@ -149,6 +151,8 @@ class NotificationPillarRegistry:
 
         if entity_type and entity_type.strip().lower() in {"grievance", "efile", "dossier", "inquiry_case"}:
             return "NIVARAN"
+        if entity_type and entity_type.strip().lower() in {"vc_directive", "vc_directive_conversation"}:
+            return "VC_DIRECTIVES"
 
         if explicit_pillar and explicit_pillar.strip().upper() in {"VYASA_CORE", "CORE"}:
             return "VYASA_CORE"
@@ -267,6 +271,82 @@ class NotificationPillarRegistry:
             display_name="VYASA-N | CORE",
             description="Central VYASA Institutional Identity & Platform Foundation",
             events=core_events,
+            channels=[NotificationChannel.IN_APP.value, NotificationChannel.EMAIL.value],
+        )
+
+        # 4. Vice Chancellor Executive Directives & Communications
+        vc_directive_events = {
+            "vc_directive.created": EventDefinition(
+                event_type="vc_directive.created",
+                description="New formal directive initiated by the Vice Chancellor",
+                category="workflow",
+                template=TemplateDefinition(
+                    title_template="VC Directive [{directive_code}]: {subject}",
+                    body_template="The Hon'ble Vice Chancellor has issued a {priority} priority directive: {subject}.",
+                    action_route_template="/directives?conversation={conversation_id}",
+                    default_priority=NotificationPriority.HIGH,
+                    is_action_required=True,
+                ),
+                allowed_roles=["authority", "administrator", "vice_chancellor"],
+            ),
+            "vc_directive.message_sent": EventDefinition(
+                event_type="vc_directive.message_sent",
+                description="New follow-up message from the Vice Chancellor",
+                category="workflow",
+                template=TemplateDefinition(
+                    title_template="New Message from VC [{directive_code}]",
+                    body_template="Vice Chancellor sent a message regarding '{subject}'.",
+                    action_route_template="/directives?conversation={conversation_id}",
+                    default_priority=NotificationPriority.HIGH,
+                    is_action_required=True,
+                ),
+                allowed_roles=["authority", "administrator"],
+            ),
+            "vc_directive.authority_replied": EventDefinition(
+                event_type="vc_directive.authority_replied",
+                description="Institutional authority replied to a VC directive conversation",
+                category="workflow",
+                template=TemplateDefinition(
+                    title_template="Authority Reply [{directive_code}]: {sender_name}",
+                    body_template="{sender_name} replied in directive '{subject}'.",
+                    action_route_template="/vc/directives?conversation={conversation_id}",
+                    default_priority=NotificationPriority.MEDIUM,
+                    is_action_required=False,
+                ),
+                allowed_roles=["vice_chancellor"],
+            ),
+            "vc_directive.acknowledged": EventDefinition(
+                event_type="vc_directive.acknowledged",
+                description="Institutional authority acknowledged or started action on a VC directive",
+                category="workflow",
+                template=TemplateDefinition(
+                    title_template="Directive {status_label} [{directive_code}]",
+                    body_template="{sender_name} marked directive '{subject}' as {status_label}.",
+                    action_route_template="/vc/directives?conversation={conversation_id}",
+                    default_priority=NotificationPriority.MEDIUM,
+                    is_action_required=False,
+                ),
+                allowed_roles=["vice_chancellor"],
+            ),
+            "vc_directive.terminated": EventDefinition(
+                event_type="vc_directive.terminated",
+                description="Vice Chancellor terminated a directive conversation (now read-only)",
+                category="alert",
+                template=TemplateDefinition(
+                    title_template="Directive Closed [{directive_code}]",
+                    body_template="The Vice Chancellor has concluded directive '{subject}'. The thread is preserved in read-only archival mode.",
+                    action_route_template="/directives?conversation={conversation_id}",
+                    default_priority=NotificationPriority.HIGH,
+                    is_action_required=False,
+                ),
+                allowed_roles=["authority", "administrator"],
+            ),
+        }
+        self.register_pillar(
+            pillar_id="VC_DIRECTIVES",
+            display_name="VYASA-N | VC DIRECTIVES",
+            description="Vice Chancellor Executive Directives & Two-Way Authority Communications",
+            events=vc_directive_events,
             channels=[NotificationChannel.IN_APP.value, NotificationChannel.EMAIL.value],
         )
 

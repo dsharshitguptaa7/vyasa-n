@@ -20,6 +20,7 @@ function spaFallbackPlugin() {
           'applicant/login',
           'dashboard',
           'admin',
+          'admin/vc',
           'admin/knowledge-centre',
           'admin/knowledge-centre/documents',
           'admin/knowledge-centre/upload',

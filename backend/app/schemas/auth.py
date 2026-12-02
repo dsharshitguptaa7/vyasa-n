@@ -6,15 +6,25 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class LoginRequest(BaseModel):
-    """Payload for user authentication."""
-    email: str = Field(..., description="User email address")
+    """Payload for user authentication via institutional email or Login ID."""
+    email: Optional[str] = Field(None, description="User email address or login identifier")
+    login_id: Optional[str] = Field(None, description="Institutional Login ID (e.g. Vice Chancellor Login ID)")
+    identifier: Optional[str] = Field(None, description="Institutional email address or Login ID")
     password: str = Field(..., description="Plaintext password")
+
+    @model_validator(mode="after")
+    def validate_login_identifier(self) -> "LoginRequest":
+        candidate = (self.login_id or self.identifier or self.email or "").strip()
+        if not candidate:
+            raise ValueError("Institutional email or Login ID is required")
+        return self
 
 
 class AuthenticatedUserResponse(BaseModel):
     """Standardized user identity payload exposed to clients and pillars."""
     id: uuid.UUID
     email: str
+    login_id: Optional[str] = None
     first_name: str
     last_name: str
     roles: List[str]

@@ -15,25 +15,32 @@ vi.mock('../services/grievanceService', () => ({
 }));
 
 // Mock useAuth
+const mockUseAuth = vi.fn();
 vi.mock('../../../../context/AuthContext', () => ({
-  useAuth: () => ({
-    user: {
-      id: 'mock-dean-id',
-      email: 'research@csjmu.ac.in',
-      fullName: 'Prof. Namita Tiwari',
-      roles: ['authority'],
-    },
-    isAuthority: true,
-    isDean: true,
-    isApplicant: false,
-    isAdmin: false,
-    isManager: false,
-    isAssistantDean: false,
-    isAssociateDean: false,
-    authorityRole: 'DEAN',
-    authorityDesignation: 'Dean',
-  }),
+  useAuth: () => mockUseAuth(),
 }));
+
+const defaultDeanAuth = {
+  user: {
+    id: 'mock-dean-id',
+    email: 'research@csjmu.ac.in',
+    fullName: 'Prof. Namita Tiwari',
+    roles: ['authority'],
+  },
+  isAuthenticated: true,
+  isLoading: false,
+  isAuthority: true,
+  isDean: true,
+  isViceChancellor: false,
+  isApplicant: false,
+  isAdmin: false,
+  isManager: false,
+  isAssistantDean: false,
+  isAssociateDean: false,
+  authorityRole: 'DEAN',
+  authorityDesignation: 'Dean',
+  persona: 'dean',
+};
 
 const mockDashboardData: DeanDashboardDataResponse = {
   generated_at: '2026-09-30T10:00:00Z',
@@ -205,6 +212,7 @@ const mockLedgerData: ExecutiveLedgerResponse = {
 describe('Dean Executive Command Center Frontend Suite', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseAuth.mockReturnValue(defaultDeanAuth);
     vi.mocked(grievanceService.getDeanExecutiveDashboard).mockResolvedValue(mockDashboardData);
     vi.mocked(grievanceService.getDeanDashboardCases).mockResolvedValue(mockLedgerData);
   });
@@ -600,6 +608,118 @@ describe('Dean Executive Command Center Frontend Suite', () => {
       expect(screen.getByText('Assignment Not Found')).toBeInTheDocument();
       expect(screen.getByTestId('dean-auth-error-banner')).toBeInTheDocument();
       expect(screen.queryByText('Institutional Jurisdiction Restricted')).not.toBeInTheDocument();
+    });
+  });
+
+  it('17. Renders Vice Chancellor Executive Command Center branding and VC-specific description when authenticated user is Vice Chancellor', async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: 'mock-vc-id',
+        email: 'executive.office@example.edu',
+        fullName: 'Office Holder',
+        roles: ['vice_chancellor'],
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      isAuthority: false,
+      isDean: false,
+      isViceChancellor: true,
+      isApplicant: false,
+      isAdmin: false,
+      isManager: false,
+      isAssistantDean: false,
+      isAssociateDean: false,
+      authorityRole: null,
+      authorityDesignation: null,
+      persona: 'vice_chancellor',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/modules/atharva-veda/nivaran/dean/dashboard']}>
+        <Routes>
+          <Route path="/modules/atharva-veda/nivaran/dean/dashboard" element={<DeanExecutiveDashboardPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByText(/Loading Vice Chancellor Executive Command Center/i)
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Vice Chancellor Executive Command Center' })).toBeInTheDocument();
+      expect(screen.queryByText('Dean Executive Command Center')).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Comprehensive institutional oversight, executive intelligence, performance analytics, and administrative surveillance.'
+        )
+      ).toBeInTheDocument();
+      expect(screen.getByText('SUPREME EXECUTIVE OVERSIGHT')).toBeInTheDocument();
+      expect(screen.getByText('TOTAL INTAKE')).toBeInTheDocument();
+      expect(screen.getByTestId('refresh-dashboard-btn')).toBeInTheDocument();
+    });
+  });
+
+  it('18. Preserves Dean Executive Command Center branding and description when authenticated user is Dean', async () => {
+    render(
+      <MemoryRouter initialEntries={['/modules/atharva-veda/nivaran/dean/dashboard']}>
+        <Routes>
+          <Route path="/modules/atharva-veda/nivaran/dean/dashboard" element={<DeanExecutiveDashboardPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dean Executive Command Center' })).toBeInTheDocument();
+      expect(screen.queryByText('Vice Chancellor Executive Command Center')).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Comprehensive institutional redressal intelligence, stage-by-stage workflow progression, authority workload distribution, and administrative surveillance.'
+        )
+      ).toBeInTheDocument();
+      expect(screen.getByText('EXECUTIVE OVERSIGHT')).toBeInTheDocument();
+    });
+  });
+
+  it('19. Renders Vice Chancellor role-specific error branding if backend rejects VC jurisdiction', async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: 'mock-vc-id',
+        email: 'vc.user@example.edu',
+        roles: ['vice_chancellor'],
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      isAuthority: false,
+      isDean: false,
+      isViceChancellor: true,
+      authorityRole: null,
+      persona: 'vice_chancellor',
+    });
+
+    vi.mocked(grievanceService.getDeanExecutiveDashboard).mockRejectedValueOnce(
+      new Error('Institutional Jurisdiction Restricted: Forbidden.')
+    );
+    vi.mocked(grievanceService.getDeanDashboardCases).mockRejectedValueOnce(
+      new Error('Institutional Jurisdiction Restricted: Forbidden.')
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/modules/atharva-veda/nivaran/dean/dashboard']}>
+        <Routes>
+          <Route path="/modules/atharva-veda/nivaran/dean/dashboard" element={<DeanExecutiveDashboardPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Institutional Jurisdiction Restricted' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('Authorized Vice Chancellor Required')).toBeInTheDocument();
+      expect(
+        screen.getByText(/authorized Vice Chancellor institutional jurisdiction/i)
+      ).toBeInTheDocument();
     });
   });
 });

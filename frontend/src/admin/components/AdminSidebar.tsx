@@ -83,6 +83,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           ...(isAdministrator
             ? [
                 {
+                  id: 'vc-accounts',
+                  label: 'VC Account Governance',
+                  path: '/admin/vc',
+                  icon: 'shield' as IconName,
+                },
+                {
                   id: 'audit-logs',
                   label: 'Audit Explorer',
                   path: '/admin/atharva/audit-logs',
@@ -183,6 +189,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               { id: 'role-assignments', label: 'Role Assignments', path: '/admin/atharva/authorities' },
               { id: 'assignment-history', label: 'Assignment History', path: '/admin/atharva/audit-logs' },
             ],
+          },
+          {
+            id: 'applicants',
+            label: 'Applicant Directory',
+            path: '/admin/atharva/applicants',
+            icon: 'users',
           },
           {
             id: 'categories',

@@ -7,6 +7,7 @@ import {
   ManagerRoute,
   AuthorityScopedRoute,
   AuthenticatedRoute,
+  VcRoute,
 } from './components/auth';
 import { MainLayout, PublicShell, WorkspaceShell } from './components/layout';
 import { VedicInvocationWrapper } from './components/common/VedicInvocationWrapper';
@@ -44,11 +45,16 @@ import {
   MyStudentRecordPage,
   CommitteesListPage,
   CommitteeWorkspacePage,
+  ApplicantDirectoryPage,
+  ApplicantDirectoryDetailPage,
 } from './modules/atharva-veda/nivaran';
 
 import {
   AdminDashboardPage,
+  VcAccountManagementPage,
   AuthoritiesPage,
+  AdminApplicantsPage,
+  AdminApplicantDetailPage,
   SubjectClustersPage,
   SubjectsPage,
   GrievanceClustersPage,
@@ -76,6 +82,8 @@ import {
 } from './admin';
 import { PhdAssistantPage } from './features/phd-rag';
 import { NotificationCenterPage } from './features/notifications';
+import { VcDirectivesPage } from './features/vc/pages/VcDirectivesPage';
+import { AuthorityDirectivesPage } from './features/directives/AuthorityDirectivesPage';
 import { Card, Badge, Button, PageContainer } from '@vyasa/ui';
 
 
@@ -301,6 +309,30 @@ export const AppRoutes: React.FC = () => {
           <AuthenticatedRoute>
             <WorkspaceShell currentTab="notifications">
               <NotificationCenterPage />
+            </WorkspaceShell>
+          </AuthenticatedRoute>
+        }
+      />
+
+      {/* VC Directives & Real-Time Communications */}
+      <Route
+        path="/vc/directives"
+        element={
+          <VcRoute>
+            <WorkspaceShell currentTab="vc-directives">
+              <VcDirectivesPage />
+            </WorkspaceShell>
+          </VcRoute>
+        }
+      />
+
+      {/* Institutional Authority VC Directives Inbox */}
+      <Route
+        path="/directives"
+        element={
+          <AuthenticatedRoute>
+            <WorkspaceShell currentTab="directives">
+              <AuthorityDirectivesPage />
             </WorkspaceShell>
           </AuthenticatedRoute>
         }
@@ -543,7 +575,10 @@ export const AppRoutes: React.FC = () => {
       <Route
         path="/atharva-veda/dean/dashboard"
         element={
-          <AuthorityScopedRoute allowedRoles={['DEAN']} roleTitle="Dean">
+          <AuthorityScopedRoute
+            allowedRoles={['DEAN', 'VICE_CHANCELLOR']}
+            roleTitle="Dean or Vice Chancellor"
+          >
             <WorkspaceShell currentTab="governance">
               <DeanExecutiveDashboardPage />
             </WorkspaceShell>
@@ -553,7 +588,10 @@ export const AppRoutes: React.FC = () => {
       <Route
         path="/atharva-veda/dean/reports"
         element={
-          <AuthorityScopedRoute allowedRoles={['DEAN']} roleTitle="Dean">
+          <AuthorityScopedRoute
+            allowedRoles={['DEAN', 'VICE_CHANCELLOR']}
+            roleTitle="Dean or Vice Chancellor"
+          >
             <WorkspaceShell currentTab="governance">
               <DeanExecutiveReportsPage />
             </WorkspaceShell>
@@ -612,6 +650,40 @@ export const AppRoutes: React.FC = () => {
           </AuthenticatedRoute>
         }
       />
+
+      {/* Atharva Veda: Authority Read-Only Applicant Directory */}
+      <Route
+        path="/atharva-veda/applicants"
+        element={
+          <AuthorityScopedRoute
+            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN']}
+            roleTitle="Applicant Directory"
+          >
+            <WorkspaceShell currentTab="governance">
+              <ApplicantDirectoryPage />
+            </WorkspaceShell>
+          </AuthorityScopedRoute>
+        }
+      />
+      <Route
+        path="/atharva-veda/applicants/:userId"
+        element={
+          <AuthorityScopedRoute
+            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN']}
+            roleTitle="Applicant Profile"
+          >
+            <WorkspaceShell currentTab="governance">
+              <ApplicantDirectoryDetailPage />
+            </WorkspaceShell>
+          </AuthorityScopedRoute>
+        }
+      />
+      <Route path="/modules/atharva-veda/nivaran/applicants" element={<Navigate to="/atharva-veda/applicants" replace />} />
+      <Route
+        path="/modules/atharva-veda/nivaran/applicants/:userId"
+        element={<DynamicParamRedirect to={({ userId }) => `/atharva-veda/applicants/${userId || ''}`} />}
+      />
+      <Route path="/nivaran/applicants" element={<Navigate to="/atharva-veda/applicants" replace />} />
 
       {/* Atharva Veda: Committee Management Workspace */}
       <Route
@@ -811,10 +883,34 @@ export const AppRoutes: React.FC = () => {
         }
       />
       <Route
+        path="/admin/vc"
+        element={
+          <AdminRoute allowedRoles={['super_admin']}>
+            <VcAccountManagementPage />
+          </AdminRoute>
+        }
+      />
+      <Route
         path="/admin/atharva/authorities"
         element={
           <AdminRoute>
             <AuthoritiesPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/atharva/applicants"
+        element={
+          <AdminRoute>
+            <AdminApplicantsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/atharva/applicants/:userId"
+        element={
+          <AdminRoute>
+            <AdminApplicantDetailPage />
           </AdminRoute>
         }
       />

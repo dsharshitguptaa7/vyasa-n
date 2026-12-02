@@ -6,3 +6,6 @@ dist-ssr/
 *.log
 .DS_Store
 test/
+/scratch/
+/nivaran-refined.png
+/.pytest_cache/

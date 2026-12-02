@@ -21,8 +21,13 @@ export const isDesignationJurisdictionMatch = (
   if (!requiredTitle || requiredTitle === 'Designated Authority') {
     return true;
   }
-  // Canonical Dean authority does not require a sub-designation
-  if (requiredTitle.trim().toLowerCase() === 'dean') {
+  // Canonical Dean / Vice Chancellor executive authorities do not require a sub-designation
+  const normalizedTitle = requiredTitle.trim().toLowerCase();
+  if (
+    normalizedTitle === 'dean' ||
+    normalizedTitle === 'vice chancellor' ||
+    normalizedTitle === 'dean or vice chancellor'
+  ) {
     return true;
   }
   if (!actualDesignation) {
@@ -63,7 +68,16 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
   roleTitle = 'Designated Authority',
   requiredDesignation,
 }) => {
-  const { isAuthenticated, isLoading, isAuthority, authorityRole, authorityDesignation, user, logout } = useAuth();
+  const {
+    isAuthenticated,
+    isLoading,
+    isAuthority,
+    isViceChancellor,
+    authorityRole,
+    authorityDesignation,
+    user,
+    logout,
+  } = useAuth();
   const navigate = useNavigate();
 
   if (isLoading) {
@@ -79,20 +93,35 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
     return <Navigate to="/authority/login" replace />;
   }
 
-  // Check if authority has one of the allowed roles
-  const hasAllowedRole =
+  const normalizedAllowed = allowedRoles.map((r) => r.toUpperCase());
+  const normalizedUserRoles = ((user?.roles as string[]) || []).map((r) => r.toLowerCase());
+  const isVcUser =
+    Boolean(isViceChancellor) ||
+    normalizedUserRoles.includes('vice_chancellor') ||
+    normalizedUserRoles.includes('vc');
+  const hasAllowedVcRole = normalizedAllowed.includes('VICE_CHANCELLOR') && isVcUser;
+  const hasAllowedDeanRole =
     isAuthority &&
-    Boolean(
-      authorityRole &&
-        allowedRoles.map((r) => r.toUpperCase()).includes(authorityRole.toUpperCase())
-    );
+    authorityRole?.toUpperCase() === 'DEAN' &&
+    normalizedAllowed.includes('DEAN');
+
+  // Check if authority (or VC when explicitly permitted) has one of the allowed roles
+  const hasAllowedRole =
+    hasAllowedVcRole ||
+    (isAuthority &&
+      Boolean(authorityRole && normalizedAllowed.includes(authorityRole.toUpperCase())));
 
   // Check institutional jurisdiction / designation
   const targetDesignation = requiredDesignation || roleTitle;
   const effectiveDesignation = authorityDesignation || user?.authority_designation;
-  const hasAllowedJurisdiction = isDesignationJurisdictionMatch(effectiveDesignation, targetDesignation);
+  const hasAllowedJurisdiction =
+    hasAllowedVcRole ||
+    (!requiredDesignation && hasAllowedDeanRole) ||
+    isDesignationJurisdictionMatch(effectiveDesignation, targetDesignation);
 
   const hasAccess = hasAllowedRole && hasAllowedJurisdiction;
+
+  const displayedRole = authorityRole || (isVcUser ? 'VICE_CHANCELLOR' : 'None');
 
   if (!hasAccess) {
     return (
@@ -109,7 +138,7 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
               <strong>{roleTitle}</strong> role required to access this judicial queue.
             </p>
             <p style={{ fontSize: '13px', color: 'var(--vyasa-text-muted)', marginBottom: '24px' }}>
-              Current Authority Role: {authorityRole || 'None'}.<br />
+              Current Authority Role: {displayedRole}.<br />
               Permitted Roles: {allowedRoles.join(', ')}.<br />
               {effectiveDesignation && (
                 <>

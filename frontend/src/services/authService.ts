@@ -44,8 +44,12 @@ export const authService = {
     }
   },
 
-  async login(email: string, password: string): Promise<TokenResponse> {
+  async login(identifier: string, password: string): Promise<TokenResponse> {
     const url = `${config.apiBaseUrl}/auth/login`;
+    const trimmed = identifier.trim();
+    const requestPayload = trimmed.includes('@')
+      ? { email: trimmed.toLowerCase(), password }
+      : { login_id: trimmed, password };
 
     try {
       const response = await fetch(url, {
@@ -53,23 +57,20 @@ export const authService = {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          password,
-        }),
+        body: JSON.stringify(requestPayload),
       });
 
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
         if (response.status === 401) {
-          throw new AuthError('Invalid institutional credentials. Please check your email and password.', 401);
+          throw new AuthError('Invalid institutional credentials. Please check your email/Login ID and password.', 401);
         }
         if (response.status === 403) {
           throw new AuthError('Account deactivated. Please contact an institutional administrator.', 403);
         }
         if (response.status === 422) {
-          throw new AuthError('Please provide a valid institutional email and security credential.', 422);
+          throw new AuthError('Please provide a valid institutional email or Login ID and security credential.', 422);
         }
         throw new AuthError(
           data?.message || data?.detail || 'Authentication service error. Please try again later.',

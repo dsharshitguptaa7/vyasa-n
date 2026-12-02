@@ -21,6 +21,9 @@ from app.modules.atharva_veda.nivaran.services.efile_service import (
 from app.modules.atharva_veda.nivaran.services.manager_closure_service import (
     ManagerClosureService,
 )
+from app.modules.atharva_veda.nivaran.services.applicant_directory_service import (
+    ApplicantDirectoryService,
+)
 
 __all__ = [
     "DynamicRoutingEngine",
@@ -30,4 +33,5 @@ __all__ = [
     "StudentMasterRecordService",
     "EFileService",
     "ManagerClosureService",
+    "ApplicantDirectoryService",
 ]

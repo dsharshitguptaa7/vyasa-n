@@ -4,10 +4,10 @@ logger = logging.getLogger("vyasa.auth")
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.dependencies import get_current_user, get_db
+from app.api.dependencies import get_current_user, get_db, is_token_version_valid
 from app.core.config import settings
 from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.core.subjects import get_canonical_subjects, get_subject_by_id
@@ -130,6 +130,7 @@ def build_authenticated_user_response(user: User, db: Session) -> AuthenticatedU
     return AuthenticatedUserResponse(
         id=user.id,
         email=user.email,
+        login_id=getattr(user, "login_id", None),
         first_name=user.first_name,
         last_name=user.last_name,
         roles=role_names,
@@ -159,11 +160,15 @@ def _issue_authenticated_token(
 ) -> TokenResponse:
     """Helper to construct canonical claims and issue full JWT TokenResponse."""
     user_resp = build_authenticated_user_response(user, db)
+    raw_tv = getattr(user, "token_version", None)
+    token_version = raw_tv if isinstance(raw_tv, int) else 1
     token_claims = {
         "sub": str(user.id),
         "email": user.email,
+        "login_id": user_resp.login_id,
         "roles": user_resp.roles,
         "authority_role": user_resp.authority_role,
+        "tv": token_version,
     }
     access_token = create_access_token(token_claims)
     expires_in = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
@@ -192,17 +197,18 @@ def login(
     """
     client_ip = get_client_ip(request)
     user_agent = request.headers.get("user-agent", "")[:500] if request else None
-    normalized_email = payload.email.lower().strip()
+    raw_identifier = (payload.login_id or payload.identifier or payload.email or "").strip()
+    normalized_identifier = raw_identifier.lower()
 
     # 1. Rate limiting check
-    if TwoFactorService.is_rate_limited(db, normalized_email):
+    if TwoFactorService.is_rate_limited(db, normalized_identifier):
         db.add(
             AuditLog(
                 user_id=None,
                 module="auth",
                 action="auth.login_rate_limited",
                 entity_name="User",
-                entity_id=normalized_email,
+                entity_id=normalized_identifier,
                 details={"reason": "Excessive failed attempts; temporary lockout enforced"},
                 ip_address=client_ip,
                 user_agent=user_agent,
@@ -214,15 +220,23 @@ def login(
             detail=f"Too many failed login attempts. Please try again in {settings.FAILED_LOGIN_LOCKOUT_MINUTES} minutes.",
         )
 
+    if payload.login_id and not payload.email and not payload.identifier:
+        lookup_filter = func.lower(User.login_id) == normalized_identifier
+    else:
+        lookup_filter = or_(
+            func.lower(User.email) == normalized_identifier,
+            func.lower(User.login_id) == normalized_identifier,
+        )
+
     stmt = (
         select(User)
         .options(joinedload(User.roles))
-        .where(func.lower(User.email) == normalized_email)
+        .where(lookup_filter)
     )
     user = db.execute(stmt).unique().scalar_one_or_none()
 
     if not user:
-        TwoFactorService.record_attempt(db, normalized_email, success=False, ip_address=client_ip)
+        TwoFactorService.record_attempt(db, normalized_identifier, success=False, ip_address=client_ip)
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -231,7 +245,7 @@ def login(
         )
 
     if not user.password_hash or not verify_password(payload.password, user.password_hash):
-        TwoFactorService.record_attempt(db, normalized_email, success=False, ip_address=client_ip)
+        TwoFactorService.record_attempt(db, normalized_identifier, success=False, ip_address=client_ip)
         db.add(
             AuditLog(
                 user_id=user.id,
@@ -251,6 +265,25 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if getattr(user, "is_deleted", False):
+        db.add(
+            AuditLog(
+                user_id=user.id,
+                module="auth",
+                action="auth.deleted_account_login_attempt",
+                entity_name="User",
+                entity_id=str(user.id),
+                details={"status": "deleted"},
+                ip_address=client_ip,
+                user_agent=user_agent,
+            )
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been deleted and is deactivated. Please contact an administrator.",
+        )
+
     if not user.is_active:
         db.add(
             AuditLog(
@@ -259,7 +292,7 @@ def login(
                 action="auth.deactivated_attempt",
                 entity_name="User",
                 entity_id=str(user.id),
-                details={"status": "deactivated"},
+                details={"status": "suspended"},
                 ip_address=client_ip,
                 user_agent=user_agent,
             )
@@ -267,11 +300,11 @@ def login(
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is deactivated. Please contact an administrator.",
+            detail="Account is suspended or deactivated. Please contact an administrator.",
         )
 
     # Record password step success
-    TwoFactorService.record_attempt(db, normalized_email, success=True, ip_address=client_ip)
+    TwoFactorService.record_attempt(db, normalized_identifier, success=True, ip_address=client_ip)
 
     # ----------------------------------------------------
     # FIRST-LOGIN ONBOARDING GATEWAY (MANDATORY PASSWORD CHANGE)
@@ -373,9 +406,11 @@ def login(
             )
 
     # ----------------------------------------------------
-    # APPLICANT LOGIN (DIRECT SESSION CREATION)
+    # DIRECT SESSION CREATION (APPLICANT / TOTP-EXEMPT EXECUTIVE)
     # ----------------------------------------------------
     token_resp = _issue_authenticated_token(user, db)
+    role_names_lower = {r.name.lower() for r in getattr(user, "roles", [])}
+    persona_label = "vice_chancellor" if "vice_chancellor" in role_names_lower else "applicant"
     db.add(
         AuditLog(
             user_id=user.id,
@@ -383,7 +418,7 @@ def login(
             action="auth.login_success",
             entity_name="User",
             entity_id=str(user.id),
-            details={"persona": "applicant"},
+            details={"persona": persona_label},
             ip_address=client_ip,
             user_agent=user_agent,
         )
@@ -1187,16 +1222,17 @@ def verify_token(
     except (ValueError, AttributeError):
         return TokenVerifyResponse(valid=False, user=None)
 
-    # Verify user currently exists and is active in VYASA Core database
+    # Verify user currently exists and is active and non-deleted in VYASA Core database
     stmt = select(User).options(joinedload(User.roles)).where(User.id == user_uuid)
     user = db.execute(stmt).unique().scalar_one_or_none()
 
-    if not user or not user.is_active:
+    if not user or not user.is_active or getattr(user, "is_deleted", False) or not is_token_version_valid(token_payload, user):
         return TokenVerifyResponse(valid=False, user=None)
 
     user_resp = AuthenticatedUserResponse(
         id=user.id,
         email=user.email,
+        login_id=getattr(user, "login_id", None),
         first_name=user.first_name,
         last_name=user.last_name,
         roles=[r.name for r in user.roles],
@@ -1231,21 +1267,34 @@ def register_applicant(
     Creates user identity, assigns generic 'applicant' role,
     and establishes the base applicant profile within an atomic transaction.
     """
-    # 1. Normalize and validate email uniqueness
+    # 1. Normalize and validate email uniqueness (includes soft-deleted accounts unless restored)
     normalized_email = payload.email.lower().strip()
     existing_user_stmt = select(User).where(func.lower(User.email) == normalized_email)
-    if db.execute(existing_user_stmt).scalar_one_or_none():
+    existing_user = db.execute(existing_user_stmt).scalar_one_or_none()
+    if existing_user:
+        if getattr(existing_user, "is_deleted", False):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email address already exists (archived/deleted). Please contact an administrator to restore it.",
+            )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email address already exists",
         )
 
-    # 2. Check PhD registration number uniqueness
+    # 2. Check PhD registration number uniqueness (includes soft-deleted accounts unless restored)
     normalized_phd_reg = payload.phd_registration_number.strip()
     existing_phd_stmt = select(ApplicantProfile).where(
         func.lower(ApplicantProfile.phd_registration_number) == normalized_phd_reg.lower()
     )
-    if db.execute(existing_phd_stmt).scalar_one_or_none():
+    existing_phd = db.execute(existing_phd_stmt).scalar_one_or_none()
+    if existing_phd:
+        owner = db.get(User, existing_phd.user_id)
+        if owner and getattr(owner, "is_deleted", False):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this PhD registration number already exists (archived/deleted). Please contact an administrator to restore it.",
+            )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this PhD registration number already exists",

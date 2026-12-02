@@ -91,6 +91,12 @@ export function getNivaranNavItems(auth: any): NavItemConfig[] {
         ],
       },
       {
+        id: 'applicants',
+        label: 'Applicant Directory',
+        path: '/admin/atharva/applicants',
+        icon: 'users',
+      },
+      {
         id: 'categories',
         label: 'Grievance Categories',
         path: '/admin/atharva/categories',
@@ -157,6 +163,12 @@ export function getNivaranNavItems(auth: any): NavItemConfig[] {
         icon: 'search',
       },
       {
+        id: 'applicant-directory',
+        label: 'Applicant Directory',
+        path: '/atharva-veda/applicants',
+        icon: 'users',
+      },
+      {
         id: 'committees',
         label: 'Committees Workspace',
         path: '/atharva-veda/committees',
@@ -187,6 +199,12 @@ export function getNivaranNavItems(auth: any): NavItemConfig[] {
         icon: 'search',
       },
       {
+        id: 'applicant-directory',
+        label: 'Applicant Directory',
+        path: '/atharva-veda/applicants',
+        icon: 'users',
+      },
+      {
         id: 'committees',
         label: 'Committees Workspace',
         path: '/atharva-veda/committees',
@@ -215,6 +233,12 @@ export function getNivaranNavItems(auth: any): NavItemConfig[] {
         label: 'Student Records',
         path: '/atharva-veda/student-records',
         icon: 'search',
+      },
+      {
+        id: 'applicant-directory',
+        label: 'Applicant Directory',
+        path: '/atharva-veda/applicants',
+        icon: 'users',
       },
       {
         id: 'committees',
@@ -253,6 +277,12 @@ export function getNivaranNavItems(auth: any): NavItemConfig[] {
         icon: 'search',
       },
       {
+        id: 'applicant-directory',
+        label: 'Applicant Directory',
+        path: '/atharva-veda/applicants',
+        icon: 'users',
+      },
+      {
         id: 'committees',
         label: 'Committees Workspace',
         path: '/atharva-veda/committees',
@@ -281,6 +311,12 @@ export function getNivaranNavItems(auth: any): NavItemConfig[] {
         label: 'Student Records',
         path: '/atharva-veda/student-records',
         icon: 'search',
+      },
+      {
+        id: 'applicant-directory',
+        label: 'Applicant Directory',
+        path: '/atharva-veda/applicants',
+        icon: 'users',
       },
       {
         id: 'committees',
@@ -526,6 +562,24 @@ export function getUtilitiesNavItems(auth: any): NavItemConfig[] {
   ];
 }
 
+export function getVcNavItems(auth: any): NavItemConfig[] {
+  const userRoles = ((auth?.user?.roles as string[]) || []).map((r) => r.toLowerCase());
+  const isVc = Boolean(
+    auth?.isViceChancellor || userRoles.includes('vice_chancellor') || userRoles.includes('vc')
+  );
+  if (isVc) {
+    return [
+      {
+        id: 'vc-directives',
+        label: 'VC Directives & Communications',
+        path: '/vc/directives',
+        icon: 'mail',
+      },
+    ];
+  }
+  return [];
+}
+
 /**
  * Returns canonical role dashboard destination so breadcrumbs and headers never link
  * to a generic unprivileged dashboard when an authoritative desk is expected.
@@ -538,7 +592,10 @@ export function getRoleDashboardDestination(auth: any): string {
   if (auth?.isSuperAdmin || auth?.isAdmin || userRoles.includes('super_admin') || userRoles.includes('administrator')) {
     return '/admin';
   }
-  if (auth?.isDean || userRoles.includes('vice_chancellor') || userRoles.includes('vc')) {
+  if (auth?.isViceChancellor || userRoles.includes('vice_chancellor') || userRoles.includes('vc')) {
+    return '/vc/directives';
+  }
+  if (auth?.isDean) {
     return '/atharva-veda/dean/dashboard';
   }
   if (auth?.isAssociateDean) {

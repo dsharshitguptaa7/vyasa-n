@@ -19,3 +19,5 @@ export * from './StudentMasterRecordsPage';
 export * from './StudentMasterRecordDetailPage';
 export * from './CommitteesListPage';
 export * from './CommitteeWorkspacePage';
+export * from './ApplicantDirectoryPage';
+export * from './ApplicantDirectoryDetailPage';

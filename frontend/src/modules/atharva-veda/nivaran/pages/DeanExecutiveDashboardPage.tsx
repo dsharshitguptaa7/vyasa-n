@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer, Card, Badge, Button, LoadingState } from '@vyasa/ui';
+import { useAuth } from '../../../../context/AuthContext';
 import { grievanceService } from '../services/grievanceService';
 import {
   DeanDashboardDataResponse,
@@ -26,9 +27,76 @@ const formatLabel = (str?: string): string => {
   return str.replace(/_/g, ' ');
 };
 
+interface ExecutiveCommandCenterBranding {
+  isViceChancellor: boolean;
+  heading: string;
+  description: string;
+  oversightBadge: string;
+  loadingMessage: string;
+  analyticsErrorFallback: string;
+  committeeSanctionMessage: string;
+  unauthorizedSubtitle: string;
+  unauthorizedDescription: string;
+}
+
+/**
+ * Resolves Executive Command Center branding dynamically from the authenticated user's role.
+ */
+const getExecutiveCommandCenterBranding = (isViceChancellorUser: boolean): ExecutiveCommandCenterBranding => {
+  if (isViceChancellorUser) {
+    return {
+      isViceChancellor: true,
+      heading: 'Vice Chancellor Executive Command Center',
+      description:
+        'Comprehensive institutional oversight, executive intelligence, performance analytics, and administrative surveillance.',
+      oversightBadge: 'SUPREME EXECUTIVE OVERSIGHT',
+      loadingMessage:
+        'Loading Vice Chancellor Executive Command Center... Aggregating university redressal metrics and authority workloads.',
+      analyticsErrorFallback: 'Failed to retrieve Vice Chancellor Command Center analytics.',
+      committeeSanctionMessage:
+        'Inquiry committee formed successfully under Vice Chancellor executive sanction.',
+      unauthorizedSubtitle: 'Authorized Vice Chancellor Required',
+      unauthorizedDescription:
+        'The authenticated account does not possess authorized Vice Chancellor institutional jurisdiction to access the Executive Command Center.',
+    };
+  }
+
+  return {
+    isViceChancellor: false,
+    heading: 'Dean Executive Command Center',
+    description:
+      'Comprehensive institutional redressal intelligence, stage-by-stage workflow progression, authority workload distribution, and administrative surveillance.',
+    oversightBadge: 'EXECUTIVE OVERSIGHT',
+    loadingMessage:
+      'Loading Dean Executive Command Center... Aggregating university redressal metrics and authority workloads.',
+    analyticsErrorFallback: 'Failed to retrieve Dean Command Center analytics.',
+    committeeSanctionMessage: 'Inquiry committee formed successfully under Dean executive sanction.',
+    unauthorizedSubtitle: 'Authorized Dean Required',
+    unauthorizedDescription:
+      'The authenticated account does not possess authorized Dean institutional jurisdiction to access the Executive Command Center.',
+  };
+};
+
 export const DeanExecutiveDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isViceChancellor, isLoading: authLoading, authorityRole, persona, user } = useAuth();
   const ledgerSectionRef = useRef<HTMLDivElement>(null);
+
+  const isViceChancellorUser = useMemo(() => {
+    const normalizedRoles = ((user?.roles as string[]) || []).map((r) => r.toLowerCase());
+    return (
+      Boolean(isViceChancellor) ||
+      persona === 'vice_chancellor' ||
+      authorityRole?.toUpperCase() === 'VICE_CHANCELLOR' ||
+      normalizedRoles.includes('vice_chancellor') ||
+      normalizedRoles.includes('vc')
+    );
+  }, [isViceChancellor, persona, authorityRole, user]);
+
+  const executiveBranding = useMemo(
+    () => getExecutiveCommandCenterBranding(isViceChancellorUser),
+    [isViceChancellorUser]
+  );
 
   // State
   const [dashboardData, setDashboardData] = useState<DeanDashboardDataResponse | null>(null);
@@ -132,7 +200,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
       setLedgerPage(1);
       setLastUpdated(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to retrieve Dean Command Center analytics.';
+      const msg = err instanceof Error ? err.message : executiveBranding.analyticsErrorFallback;
       const code = (err as any)?.errorCode || (err as any)?.response?.data?.code || (err as any)?.response?.data?.error?.code;
       setErrorMsg(msg);
       setErrorCode(code || null);
@@ -165,7 +233,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
     try {
       setCommitteeActionLoading(true);
       await grievanceService.formCommitteeDirect(payload);
-      setActionSuccessMsg('Inquiry committee formed successfully under Dean executive sanction.');
+      setActionSuccessMsg(executiveBranding.committeeSanctionMessage);
       setIsFormCommitteeOpen(false);
       setSelectedApprovedRequestId(undefined);
       const [reqs, comms] = await Promise.all([
@@ -286,10 +354,16 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
     }
   };
 
-  if (loading && !dashboardData) {
+  if (authLoading || (loading && !dashboardData)) {
     return (
       <PageContainer style={{ padding: '40px 0' }}>
-        <LoadingState message="Loading Dean Executive Command Center... Aggregating university redressal metrics and authority workloads." />
+        <LoadingState
+          message={
+            authLoading
+              ? 'Loading Executive Command Center... Verifying institutional credentials and aggregating metrics.'
+              : executiveBranding.loadingMessage
+          }
+        />
       </PageContainer>
     );
   }
@@ -344,10 +418,10 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
       onPrimaryClick = loadDashboard;
     } else if (isJurisdictionError || isGenericAuthError) {
       title = "Institutional Jurisdiction Restricted";
-      subtitle = "Authorized Dean Required";
+      subtitle = executiveBranding.unauthorizedSubtitle;
       badgeText = "Access Denied";
       badgeVariant = "saffron";
-      descriptionText = "The authenticated account does not possess authorized Dean institutional jurisdiction to access the Executive Command Center.";
+      descriptionText = executiveBranding.unauthorizedDescription;
       primaryButtonText = "Retry Verification";
       onPrimaryClick = loadDashboard;
     }
@@ -462,10 +536,10 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <h1 className="nivaran-case-heading" style={{ fontSize: '22px' }}>
-                  Dean Executive Command Center
+                  {executiveBranding.heading}
                 </h1>
                 <Badge variant="primary">CHHATRAPATI SHAHU JI MAHARAJ UNIVERSITY</Badge>
-                <Badge variant="saffron">EXECUTIVE OVERSIGHT</Badge>
+                <Badge variant="saffron">{executiveBranding.oversightBadge}</Badge>
                 {lastUpdated && (
                   <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>
                     &bull; Last updated: <strong>{lastUpdated} IST</strong>
@@ -474,7 +548,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
               </div>
               <p className="nivaran-case-meta" style={{ marginTop: '4px' }}>
                 <span className="nivaran-case-meta__item">
-                  Comprehensive institutional redressal intelligence, stage-by-stage workflow progression, authority workload distribution, and administrative surveillance.
+                  {executiveBranding.description}
                 </span>
               </p>
             </div>

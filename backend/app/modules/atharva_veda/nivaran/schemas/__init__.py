@@ -80,3 +80,15 @@ from app.modules.atharva_veda.nivaran.schemas.committee import (
     CommitteeResponseItem,
     CommitteeRequestDetailedResponseItem,
 )
+from app.modules.atharva_veda.nivaran.schemas.applicant_directory import (
+    ApplicantGrievanceHistoryItem,
+    ApplicantEFileItem,
+    ApplicantAuditHistoryItem,
+    ApplicantStatusSummary,
+    ApplicantDirectoryItem,
+    PaginatedApplicantDirectoryResponse,
+    ApplicantDirectoryDetailResponse,
+    ApplicantSuspendRequest,
+    ApplicantDeleteRequest,
+    ApplicantReactivateRequest,
+)

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime, func
+from sqlalchemy import String, Boolean, DateTime, ForeignKey, Text, Integer, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
@@ -27,6 +27,13 @@ class User(Base):
         unique=True,
         index=True,
         nullable=False,
+    )
+    login_id: Mapped[Optional[str]] = mapped_column(
+        String(100),
+        unique=True,
+        index=True,
+        nullable=True,
+        comment="Optional institutional Login ID (e.g. Vice Chancellor login identifier)",
     )
     password_hash: Mapped[Optional[str]] = mapped_column(
         String(255),
@@ -61,6 +68,47 @@ class User(Base):
         server_default="false",
         nullable=False,
         comment="Explicit flag requiring user to set permanent password on first login",
+    )
+    token_version: Mapped[int] = mapped_column(
+        Integer,
+        default=1,
+        server_default=text("1"),
+        nullable=False,
+        comment="Monotonic session version incremented on disable or credential reset to revoke prior JWTs",
+    )
+    is_deleted: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
+        nullable=False,
+        index=True,
+        comment="Soft-deletion / archival flag preserving historical references and unique identifiers",
+    )
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    deleted_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    deletion_reason: Mapped[Optional[str]] = mapped_column(
+        Text,
+        nullable=True,
+    )
+    suspended_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    suspended_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    suspension_reason: Mapped[Optional[str]] = mapped_column(
+        Text,
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

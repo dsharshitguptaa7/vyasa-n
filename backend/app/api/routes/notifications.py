@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Header, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, get_pagination, get_optional_auth_payload
+from app.api.dependencies import get_current_user, get_db, get_pagination, require_super_admin_user
 from app.models.notification import (
     Notification,
     NotificationPreference,
@@ -29,19 +29,20 @@ from app.services.notifications.registry import registry
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
-def _resolve_target_user_id(
+def _resolve_strict_user_id(
     explicit_user_id: Optional[uuid.UUID],
-    auth_payload: Optional[Dict[str, Any]],
-) -> Optional[uuid.UUID]:
-    """Resolves target user ID from explicit query parameter or Bearer JWT claims."""
-    if explicit_user_id:
-        return explicit_user_id
-    if auth_payload and auth_payload.get("sub"):
-        try:
-            return uuid.UUID(str(auth_payload["sub"]))
-        except Exception:
-            return None
-    return None
+    current_user: User,
+) -> uuid.UUID:
+    """
+    Enforces strict user-scoped notification isolation:
+    callers may only inspect or mutate their own notifications.
+    """
+    if explicit_user_id and explicit_user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied. Notifications are strictly user-scoped.",
+        )
+    return current_user.id
 
 
 @router.get("", response_model=ApiResponse[NotificationListResponse])
@@ -54,44 +55,13 @@ def list_notifications(
     event_type: Optional[str] = None,
     search: Optional[str] = None,
     pagination: PaginationQuery = Depends(get_pagination),
-    auth_payload: Optional[Dict[str, Any]] = Depends(get_optional_auth_payload),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ApiResponse[NotificationListResponse]:
     """
-    List notifications with unified cross-pillar inbox filtering:
-    - Persona-scoped by authenticated session or target user ID
-    - Read/unread filter
-    - Source pillar filter (e.g. 'NIVARAN', 'VYASA_AI', 'VYASA_CORE')
-    - Action Required filter
-    - Priority filter (LOW, MEDIUM, HIGH, CRITICAL)
+    List notifications strictly scoped to the authenticated user.
     """
-    target_uid = _resolve_target_user_id(user_id, auth_payload)
-
-    if not target_uid:
-        # If no user filter specified, return recent system notifications (for admin/test parity)
-        stmt = select(Notification).order_by(Notification.created_at.desc())
-        if is_read is not None:
-            stmt = stmt.where(Notification.is_read == is_read)
-        if source_pillar and source_pillar.strip() != "ALL":
-            stmt = stmt.where(Notification.source_pillar == source_pillar.strip().upper())
-        if priority and priority.strip() != "ALL":
-            stmt = stmt.where(Notification.priority == priority.strip().upper())
-        if action_required is not None:
-            stmt = stmt.where(Notification.action_required == action_required)
-
-        stmt = stmt.offset(pagination.skip).limit(pagination.limit)
-        notifs = list(db.execute(stmt).scalars().all())
-        mapped = [NotificationRead.model_validate(n) for n in notifs]
-        return ApiResponse(
-            success=True,
-            message="Notifications retrieved successfully",
-            data=NotificationListResponse(
-                count=len(mapped),
-                unread_count=sum(1 for n in mapped if not n.is_read),
-                action_required_count=sum(1 for n in mapped if n.action_required and not n.is_read),
-                notifications=mapped,
-            ),
-        )
+    target_uid = _resolve_strict_user_id(user_id, current_user)
 
     notifs, total_count, unread_count, action_req_count = notification_engine.list_notifications(
         db=db,
@@ -122,18 +92,13 @@ def list_notifications(
 @router.get("/summary", response_model=ApiResponse[NotificationSummaryResponse])
 def get_notifications_summary(
     user_id: Optional[uuid.UUID] = None,
-    auth_payload: Optional[Dict[str, Any]] = Depends(get_optional_auth_payload),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ApiResponse[NotificationSummaryResponse]:
     """
-    Returns unread badge metrics and pillar distribution for notification bells.
+    Returns unread badge metrics and pillar distribution strictly for the authenticated user.
     """
-    target_uid = _resolve_target_user_id(user_id, auth_payload)
-    if not target_uid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Authenticated session or user_id parameter required to calculate summary",
-        )
+    target_uid = _resolve_strict_user_id(user_id, current_user)
 
     summary = notification_engine.get_user_summary(db, target_uid)
     return ApiResponse(
@@ -170,6 +135,7 @@ def list_notification_pillars() -> ApiResponse[List[PillarInfo]]:
 def dispatch_notification(
     payload: NotificationCreate,
     db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
 ) -> ApiResponse[NotificationRead]:
     """
     Direct notification dispatch (backward-compatible with existing test suite).
@@ -210,6 +176,7 @@ def dispatch_notification(
 def ingest_pillar_event(
     payload: NotificationEventPayload,
     db: Session = Depends(get_db),
+    admin_user: User = Depends(require_super_admin_user),
 ) -> ApiResponse[List[NotificationRead]]:
     """
     Ecosystem Event Producer Ingestion Endpoint.
@@ -230,13 +197,13 @@ def ingest_pillar_event(
 def mark_notification_as_read(
     notification_id: uuid.UUID,
     user_id: Optional[uuid.UUID] = None,
-    auth_payload: Optional[Dict[str, Any]] = Depends(get_optional_auth_payload),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ApiResponse[NotificationRead]:
     """
-    Mark an unread notification as read.
+    Mark an unread notification as read strictly for the owning user.
     """
-    target_uid = _resolve_target_user_id(user_id, auth_payload)
+    target_uid = _resolve_strict_user_id(user_id, current_user)
     notif = notification_engine.mark_as_read(db, notification_id, target_uid)
 
     if not notif:
@@ -256,18 +223,13 @@ def mark_notification_as_read(
 def mark_all_notifications_as_read(
     source_pillar: Optional[str] = None,
     user_id: Optional[uuid.UUID] = None,
-    auth_payload: Optional[Dict[str, Any]] = Depends(get_optional_auth_payload),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ApiResponse[Dict[str, int]]:
     """
-    Mark all notifications as read for current user, optionally filtered by pillar.
+    Mark all notifications as read strictly for the authenticated user.
     """
-    target_uid = _resolve_target_user_id(user_id, auth_payload)
-    if not target_uid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User identity required to mark all notifications as read",
-        )
+    target_uid = _resolve_strict_user_id(user_id, current_user)
 
     updated_count = notification_engine.mark_all_as_read(db, target_uid, source_pillar)
     return ApiResponse(
@@ -280,18 +242,13 @@ def mark_all_notifications_as_read(
 @router.get("/preferences", response_model=ApiResponse[List[NotificationPreferenceRead]])
 def get_user_preferences(
     user_id: Optional[uuid.UUID] = None,
-    auth_payload: Optional[Dict[str, Any]] = Depends(get_optional_auth_payload),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ApiResponse[List[NotificationPreferenceRead]]:
     """
-    Retrieves user notification channel and event preferences.
+    Retrieves authenticated user notification channel and event preferences.
     """
-    target_uid = _resolve_target_user_id(user_id, auth_payload)
-    if not target_uid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User identity required to view notification preferences",
-        )
+    target_uid = _resolve_strict_user_id(user_id, current_user)
 
     prefs = list(
         db.execute(
@@ -310,18 +267,13 @@ def get_user_preferences(
 def update_user_preference(
     payload: NotificationPreferenceUpdate,
     user_id: Optional[uuid.UUID] = None,
-    auth_payload: Optional[Dict[str, Any]] = Depends(get_optional_auth_payload),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ApiResponse[NotificationPreferenceRead]:
     """
-    Updates or inserts user notification preference for a specific pillar/event.
+    Updates or inserts authenticated user notification preference for a specific pillar/event.
     """
-    target_uid = _resolve_target_user_id(user_id, auth_payload)
-    if not target_uid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User identity required to update notification preferences",
-        )
+    target_uid = _resolve_strict_user_id(user_id, current_user)
 
     pillar_key = payload.source_pillar.strip().upper() if payload.source_pillar else "*"
     event_key = payload.event_type.strip() if payload.event_type else "*"

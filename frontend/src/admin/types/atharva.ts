@@ -189,6 +189,9 @@ export interface AtharvaConfigSummary {
   total_categories: number;
   active_categories: number;
   categories_by_routing_type: Record<string, number>;
+  registered_applicants?: number;
+  suspended_applicants?: number;
+  deleted_applicants?: number;
 }
 
 export interface AuditLog {

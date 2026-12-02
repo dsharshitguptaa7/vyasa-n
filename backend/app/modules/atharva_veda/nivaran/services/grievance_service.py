@@ -250,6 +250,13 @@ class GrievanceService:
         9. Executes AI Processing (SUBMITTED -> AI_PROCESSING -> PENDING_REVIEW).
         10. Preserves status history and records AuditLog entry.
         """
+        # 0. Active & non-deleted applicant guard
+        if not getattr(applicant, "is_active", True) or getattr(applicant, "is_deleted", False):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Suspended or deleted applicant accounts cannot submit new grievances.",
+            )
+
         # 1. Quota check (5/day)
         check_daily_submission_limit(db, applicant)
 
@@ -775,14 +782,14 @@ class GrievanceService:
         """
         Calculates live aggregated transparency statistics for public reporting.
         Zero PII exposed.
-        - registered_applicants: unique applicants registered through the Grievance module
+        - registered_applicants: active, non-deleted unique applicants registered through the Grievance module
         - grievances_resolved: count of grievances with status RESOLVED
         """
-        registered_applicants = db.scalar(
-            select(func.count(func.distinct(User.id)))
-            .join(User.roles)
-            .where(Role.name == "applicant")
-        ) or 0
+        from app.modules.atharva_veda.nivaran.services.applicant_directory_service import (
+            ApplicantDirectoryService,
+        )
+
+        registered_applicants = ApplicantDirectoryService.count_registered_applicants(db)
 
         grievances_resolved = db.scalar(
             select(func.count(Grievance.id))

@@ -159,8 +159,10 @@ class ExecutiveReportService:
             if dean_authority
             else (dean_user.full_name or dean_user.email)
         )
+        caller_roles = {r.name.lower() for r in (getattr(dean_user, "roles", None) or [])}
+        fallback_designation = "Vice Chancellor" if "vice_chancellor" in caller_roles else "Dean"
         dean_designation = (
-            (dean_authority.designation if dean_authority else None) or "Dean"
+            (dean_authority.designation if dean_authority else None) or fallback_designation
         )
 
         report = ExecutiveReport(

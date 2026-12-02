@@ -226,31 +226,32 @@ class TestDynamicDeanAuthorityAssignment:
             assert validated.institutional_scope["user_email"] == ext_email.lower()
 
     def test_07_both_dashboard_and_cases_endpoints_use_same_dependency(self):
-        """7. Verify both /dean/dashboard and /dean/dashboard/cases endpoints share require_atharva_dean."""
+        """7. Verify executive dashboard routes use require_atharva_dean_or_vc and /dean/cases remains require_atharva_dean."""
         import inspect
+        from app.modules.atharva_veda.nivaran.dependencies import require_atharva_dean_or_vc
 
-        routes_to_verify = [
-            "/modules/atharva-veda/nivaran/dean/dashboard",
-            "/modules/atharva-veda/nivaran/dean/dashboard/cases",
-            "/modules/atharva-veda/nivaran/dean/cases",
-        ]
+        expected_dependencies = {
+            "/modules/atharva-veda/nivaran/dean/dashboard": require_atharva_dean_or_vc,
+            "/modules/atharva-veda/nivaran/dean/dashboard/cases": require_atharva_dean_or_vc,
+            "/modules/atharva-veda/nivaran/dean/cases": require_atharva_dean,
+        }
 
         matched_routes = {}
         for r in router.routes:
             path = getattr(r, "path", None)
-            if path in routes_to_verify:
+            if path in expected_dependencies:
                 matched_routes[path] = r
 
-        assert len(matched_routes) == len(routes_to_verify), f"Missing routes in Nivaran router: {routes_to_verify}"
+        assert len(matched_routes) == len(expected_dependencies), f"Missing routes in Nivaran router: {list(expected_dependencies)}"
 
-        # Verify that require_atharva_dean is the dependency for all of them
         for path, route in matched_routes.items():
             sig = inspect.signature(route.endpoint)
             assert "user" in sig.parameters, f"Route {path} missing 'user' parameter"
             user_param = sig.parameters["user"]
             assert hasattr(user_param.default, "dependency"), f"Route {path} 'user' param is not a Depends()"
-            assert user_param.default.dependency == require_atharva_dean, (
-                f"Route {path} does not use require_atharva_dean dependency (uses {user_param.default.dependency})"
+            expected_dep = expected_dependencies[path]
+            assert user_param.default.dependency == expected_dep, (
+                f"Route {path} does not use expected dependency {expected_dep} (uses {user_param.default.dependency})"
             )
 
     def test_08_super_admin_without_dean_assignment_denied(self):

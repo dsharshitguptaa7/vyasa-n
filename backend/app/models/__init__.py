@@ -33,6 +33,16 @@ from app.models.executive_report import (
     ExecutiveReportScopeType,
     ExecutiveReportStatus,
 )
+from app.models.vc_directive import (
+    VcDirectiveConversation,
+    VcDirectiveMessage,
+    VcDirectiveAttachment,
+    VcDirectiveStatus,
+    VcDirectiveCategory,
+    VcDirectivePriority,
+    VcDirectiveMessageType,
+    VcDirectiveDeliveryStatus,
+)
 from app.models.two_factor import (
     UserTwoFactorAuth,
     TwoFactorRecoveryCode,

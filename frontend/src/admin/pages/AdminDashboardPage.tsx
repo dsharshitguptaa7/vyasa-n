@@ -154,10 +154,26 @@ export const AdminDashboardPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
+              leftIcon={<AppIcon name="shield" size={14} />}
+              onClick={() => navigate('/admin/vc')}
+            >
+              VC Account Governance
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               leftIcon={<AppIcon name="users" size={14} />}
               onClick={() => navigate('/admin/atharva/authorities')}
             >
               Authorities Directory
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<AppIcon name="users" size={14} />}
+              onClick={() => navigate('/admin/atharva/applicants')}
+            >
+              Applicant Directory
             </Button>
             <Button
               variant="outline"
@@ -606,16 +622,44 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div style={{ paddingTop: '12px', borderTop: '1px solid var(--vyasa-border-subtle, #f1f5f9)' }}>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    rightIcon={<AppIcon name="arrow-right" size={14} />}
-                    onClick={() => navigate('/admin/atharva/authorities')}
-                    style={{ width: '100%', justifyContent: 'center' }}
-                  >
-                    Manage Authorities
-                  </Button>
+                  <div style={{ paddingTop: '12px', borderTop: '1px solid var(--vyasa-border-subtle, #f1f5f9)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {typeof atharvaSummary.registered_applicants === 'number' && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '8px 10px',
+                        borderRadius: '6px',
+                        backgroundColor: '#f0fdf4',
+                        border: '1px solid #bbf7d0',
+                        fontSize: '12px',
+                      }}
+                    >
+                      <span style={{ color: '#166534', fontWeight: 600 }}>Active Registered Applicants</span>
+                      <span style={{ color: '#15803d', fontWeight: 700 }}>{atharvaSummary.registered_applicants}</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      rightIcon={<AppIcon name="arrow-right" size={14} />}
+                      onClick={() => navigate('/admin/atharva/authorities')}
+                      style={{ flex: 1, justifyContent: 'center' }}
+                    >
+                      Manage Authorities
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      rightIcon={<AppIcon name="arrow-right" size={14} />}
+                      onClick={() => navigate('/admin/atharva/applicants')}
+                      style={{ flex: 1, justifyContent: 'center' }}
+                    >
+                      Applicants
+                    </Button>
+                  </div>
                 </div>
               </Card>
 

@@ -56,6 +56,23 @@ def get_optional_auth_payload(
     return decode_access_token(token)
 
 
+def is_token_version_valid(payload: Dict[str, Any], user: User) -> bool:
+    """
+    Validate JWT `tv` claim against `user.token_version` for immediate session revocation.
+    Legacy tokens lacking `tv` remain accepted only while `user.token_version == 1`.
+    """
+    token_tv = payload.get("tv")
+    raw_current_tv = getattr(user, "token_version", None)
+    current_tv = raw_current_tv if isinstance(raw_current_tv, int) else 1
+
+    if token_tv is None:
+        return current_tv <= 1
+    try:
+        return int(token_tv) == current_tv
+    except (TypeError, ValueError):
+        return False
+
+
 def get_optional_current_user(
     authorization: Optional[str] = Header(None),
     db: Session = Depends(get_db),
@@ -79,7 +96,12 @@ def get_optional_current_user(
 
     stmt = select(User).options(joinedload(User.roles)).where(User.id == user_uuid)
     user = db.execute(stmt).unique().scalar_one_or_none()
-    if user and user.is_active:
+    if (
+        user
+        and user.is_active
+        and not getattr(user, "is_deleted", False)
+        and is_token_version_valid(payload, user)
+    ):
         return user
     return None
 
@@ -135,10 +157,24 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if getattr(user, "is_deleted", False):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account has been deleted.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account is deactivated.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not is_token_version_valid(payload, user):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been invalidated. Please sign in again.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -179,6 +215,23 @@ def require_super_admin_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to Super Admin only.",
+        )
+    return current_user
+
+
+def require_vice_chancellor(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """
+    Strict RBAC guard for the Vice Chancellor (Supreme Executive Authority).
+    Permits ONLY active users carrying the 'vice_chancellor' system role.
+    Never grants access to Super Admin, Dean, or generic Authority accounts.
+    """
+    roles = [r.name.lower() for r in current_user.roles]
+    if "vice_chancellor" not in roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access restricted to Vice Chancellor only.",
         )
     return current_user
 

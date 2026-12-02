@@ -86,6 +86,9 @@ export const NivaranNav: React.FC = () => {
           <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
             Student Records
           </NavLink>
+          <NavLink to="/atharva-veda/applicants" style={navItemStyle}>
+            Applicant Directory
+          </NavLink>
         </>
       )}
 
@@ -106,6 +109,9 @@ export const NivaranNav: React.FC = () => {
           <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
             Student Records
           </NavLink>
+          <NavLink to="/atharva-veda/applicants" style={navItemStyle}>
+            Applicant Directory
+          </NavLink>
         </>
       )}
 
@@ -125,6 +131,9 @@ export const NivaranNav: React.FC = () => {
           </NavLink>
           <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
             Student Records
+          </NavLink>
+          <NavLink to="/atharva-veda/applicants" style={navItemStyle}>
+            Applicant Directory
           </NavLink>
         </>
       )}
@@ -148,6 +157,9 @@ export const NivaranNav: React.FC = () => {
           </NavLink>
           <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
             Student Records
+          </NavLink>
+          <NavLink to="/atharva-veda/applicants" style={navItemStyle}>
+            Applicant Directory
           </NavLink>
         </>
       )}

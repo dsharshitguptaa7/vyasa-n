@@ -37,6 +37,7 @@ export const AuthorityLoginPage: React.FC = () => {
   const [challengeId, setChallengeId] = useState<string>('');
 
   // Step 1: Credentials
+  const [loginMode, setLoginMode] = useState<'email' | 'login_id'>('email');
   const [email, setEmail] = useState(locationState?.email || '');
   const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -149,13 +150,23 @@ export const AuthorityLoginPage: React.FC = () => {
     setEmailError('');
     setPasswordError('');
 
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setEmailError('Institutional email address is required.');
-      isValid = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setEmailError('Please enter a valid institutional email address.');
-      isValid = false;
+    const trimmedIdentifier = email.trim();
+    if (loginMode === 'login_id') {
+      if (!trimmedIdentifier) {
+        setEmailError('VC Login ID is required.');
+        isValid = false;
+      } else if (!/^[A-Za-z0-9._@-]{3,100}$/.test(trimmedIdentifier)) {
+        setEmailError('Please enter a valid VC Login ID (3-100 letters, numbers, ".", "_", "@", or "-").');
+        isValid = false;
+      }
+    } else {
+      if (!trimmedIdentifier) {
+        setEmailError('Institutional email address is required.');
+        isValid = false;
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedIdentifier)) {
+        setEmailError('Please enter a valid institutional email address.');
+        isValid = false;
+      }
     }
 
     if (!password) {
@@ -557,12 +568,74 @@ export const AuthorityLoginPage: React.FC = () => {
                 </div>
               )}
 
+              <div
+                role="tablist"
+                aria-label="Sign-in credential mode"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '6px',
+                  padding: '4px',
+                  marginBottom: '18px',
+                  backgroundColor: '#f1f5f9',
+                  borderRadius: '8px',
+                  border: '1px solid #e2e8f0',
+                }}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginMode === 'email'}
+                  onClick={() => {
+                    setLoginMode('email');
+                    setEmailError('');
+                    setLoginError(null);
+                  }}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    backgroundColor: loginMode === 'email' ? '#ffffff' : 'transparent',
+                    color: loginMode === 'email' ? '#0f2b48' : '#64748b',
+                    boxShadow: loginMode === 'email' ? '0 1px 2px rgba(15, 43, 72, 0.08)' : 'none',
+                  }}
+                >
+                  Dean / Authority Email
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginMode === 'login_id'}
+                  onClick={() => {
+                    setLoginMode('login_id');
+                    setEmailError('');
+                    setLoginError(null);
+                  }}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    backgroundColor: loginMode === 'login_id' ? '#ffffff' : 'transparent',
+                    color: loginMode === 'login_id' ? '#0f2b48' : '#64748b',
+                    boxShadow: loginMode === 'login_id' ? '0 1px 2px rgba(15, 43, 72, 0.08)' : 'none',
+                  }}
+                >
+                  VC Login ID
+                </button>
+              </div>
+
               <div style={{ marginBottom: '18px' }}>
                 <Input
                   id="authority-email"
-                  label="Institutional Email"
-                  placeholder="e.g. ankit.trivedi@csjmu.ac.in"
-                  type="email"
+                  label={loginMode === 'login_id' ? 'VC Login ID' : 'Institutional Email'}
+                  placeholder={loginMode === 'login_id' ? 'e.g. VC-CSJMU-01' : 'e.g. ankit.trivedi@csjmu.ac.in'}
+                  type={loginMode === 'login_id' ? 'text' : 'email'}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -626,8 +699,7 @@ export const AuthorityLoginPage: React.FC = () => {
                   <span>Institutional Access Protocol</span>
                 </div>
                 <p style={{ margin: 0 }}>
-                  Institutional authorities, deans, and academic governance personnel are protected with mandatory
-                  two-factor authentication (TOTP). Standard authenticator apps (Google Authenticator, Microsoft Authenticator) are supported.
+                  Institutional authorities and administrators are protected with mandatory two-factor authentication (TOTP). Executive Vice Chancellor accounts authenticate directly via Login ID and password.
                 </p>
               </div>
             </form>

@@ -117,13 +117,19 @@ def get_current_nivaran_authority(
 
 def require_atharva_applicant(current_user: User = Depends(get_current_user)) -> User:
     """
-    Validates that the caller is an active user with the 'applicant' platform role.
+    Validates that the caller is an active, non-deleted user with the 'applicant' platform role.
     Institutional authorities and platform administrators without applicant role are denied.
     """
+    if getattr(current_user, "is_deleted", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your user account has been deleted.",
+        )
+
     if not current_user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Your user account is deactivated.",
+            detail="Your user account is suspended or deactivated.",
         )
 
     roles = [r.name.lower() for r in current_user.roles]
@@ -264,6 +270,42 @@ def require_atharva_dean(
     current_user.institutional_scope = resolve_authority_institutional_jurisdiction(authority, current_user)
 
     return current_user
+
+
+def require_atharva_dean_or_vc(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    """
+    Executive oversight authorization dependency allowing BOTH:
+    - Canonical DEAN (`require_atharva_dean` via active NivaranAuthority)
+    - Supreme Executive Authority VICE_CHANCELLOR (`vice_chancellor` system role)
+
+    Strictly preserves Dean-only grievance routing & case-transfer exclusivity while
+    granting Vice Chancellor read/analytics/reporting access to Executive Command Center
+    and Executive Reports without assigning any Dean role or NivaranAuthority record.
+    """
+    if getattr(current_user, "is_deleted", False) or not getattr(current_user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive or deleted.",
+        )
+
+    roles = {r.name.lower() for r in (getattr(current_user, "roles", None) or [])}
+    if "vice_chancellor" in roles:
+        current_user.active_authority = None
+        current_user.institutional_scope = {
+            "institution": "CSJMU",
+            "scope_type": "ECOSYSTEM_UNIVERSITY",
+            "role": "VICE_CHANCELLOR",
+            "authority_id": None,
+            "department": "Office of the Vice Chancellor",
+            "designation": "Vice Chancellor",
+            "is_active": True,
+        }
+        return current_user
+
+    return require_atharva_dean(current_user=current_user, db=db)
 
 
 def require_can_form_committee(

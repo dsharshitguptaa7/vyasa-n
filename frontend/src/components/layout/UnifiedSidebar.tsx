@@ -5,6 +5,10 @@ import { useAuth } from '../../context/AuthContext';
 import { getNivaranDestination } from '../../utils/personaRouting';
 import { notificationService } from '../../services/notificationService';
 import {
+  DIRECTIVES_UNREAD_CHANGED_EVENT,
+  vcDirectiveService,
+} from '../../services/vcDirectiveService';
+import {
   getNivaranNavItems,
   getSamikshaNavItems,
   getAnudaanNavItems,
@@ -66,6 +70,29 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
   const isAdmin = !!auth?.isAdmin;
 
   const userRoles = useMemo(() => (user?.roles || []).map((r: string) => r.toLowerCase()), [user]);
+  const isVcUser =
+    !!auth?.isViceChancellor || userRoles.includes('vice_chancellor') || userRoles.includes('vc');
+  const isEligibleAuthorityUser =
+    !isVcUser &&
+    (isAuthority ||
+      isDean ||
+      isAssociateDean ||
+      isAssistantDean ||
+      isManager ||
+      userRoles.some((r: string) =>
+        [
+          'authority',
+          'dean',
+          'associate_dean',
+          'assistant_dean',
+          'manager',
+          'sama_content_admin',
+          'sama_content_editor',
+          'anudaan_admin',
+          'anudaan_finance_officer',
+          'anudaan_gallery_editor',
+        ].includes(r)
+      ));
   const isAdministrator =
     isSuperAdmin || isAdmin || userRoles.includes('super_admin') || userRoles.includes('administrator');
 
@@ -125,6 +152,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
   const [isAnudaanOpen, setIsAnudaanOpen] = useState(isInsideAnudaan);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [directivesUnreadCount, setDirectivesUnreadCount] = useState<number>(0);
 
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
@@ -199,6 +227,103 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
       isMounted = false;
     };
   }, []);
+
+  // VC Directives role-specific unread count fetch + navigation/event sync + live WebSocket
+  const shouldTrackDirectivesUnread = Boolean(
+    auth?.isAuthenticated && (isVcUser || isEligibleAuthorityUser)
+  );
+
+  useEffect(() => {
+    if (!shouldTrackDirectivesUnread) {
+      setDirectivesUnreadCount(0);
+      return;
+    }
+    let isMounted = true;
+    const refreshDirectivesCount = () => {
+      vcDirectiveService
+        .getUnreadCount()
+        .then((res) => {
+          if (isMounted && res && typeof res.unread_count === 'number') {
+            setDirectivesUnreadCount(res.unread_count);
+          }
+        })
+        .catch(() => {
+          // Non-fatal
+        });
+    };
+
+    refreshDirectivesCount();
+
+    const handleLocalUnreadChange = (event: Event) => {
+      const custom = event as CustomEvent<{ unreadCount?: number } | undefined>;
+      if (typeof custom.detail?.unreadCount === 'number') {
+        setDirectivesUnreadCount(custom.detail.unreadCount);
+      } else {
+        refreshDirectivesCount();
+      }
+    };
+
+    window.addEventListener(DIRECTIVES_UNREAD_CHANGED_EVENT, handleLocalUnreadChange);
+    return () => {
+      isMounted = false;
+      window.removeEventListener(DIRECTIVES_UNREAD_CHANGED_EVENT, handleLocalUnreadChange);
+    };
+  }, [shouldTrackDirectivesUnread, location?.pathname, auth?.user?.id]);
+
+  useEffect(() => {
+    if (!shouldTrackDirectivesUnread || typeof WebSocket === 'undefined') {
+      return;
+    }
+
+    let isMounted = true;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectAttempts = 0;
+
+    const connectBadgeWs = async () => {
+      if (!isMounted) return;
+      try {
+        const ticket = await vcDirectiveService.getUnreadWsTicket();
+        if (!isMounted) return;
+        const wsUrl = vcDirectiveService.getUnreadWsUrl(ticket);
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+          reconnectAttempts = 0;
+        };
+
+        ws.onmessage = (event) => {
+          if (!isMounted) return;
+          try {
+            const frame = JSON.parse(event.data);
+            if (frame?.type === 'unread_count_updated' && typeof frame.unread_count === 'number') {
+              setDirectivesUnreadCount(frame.unread_count);
+            }
+          } catch {
+            // Ignore malformed socket frames
+          }
+        };
+
+        ws.onclose = (closeEvent) => {
+          if (!isMounted) return;
+          if ([1008, 4401, 4403].includes(closeEvent.code)) return;
+          const delay = Math.min(3000 * Math.pow(1.5, reconnectAttempts), 30000);
+          reconnectAttempts += 1;
+          reconnectTimer = setTimeout(connectBadgeWs, delay);
+        };
+      } catch {
+        // Non-fatal if WS ticket or socket unavailable
+      }
+    };
+
+    connectBadgeWs();
+
+    return () => {
+      isMounted = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) ws.close();
+    };
+  }, [shouldTrackDirectivesUnread, auth?.user?.id]);
 
   // Keyboard accessibility: Escape closes mobile drawer
   useEffect(() => {
@@ -338,9 +463,16 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     path: string,
     icon: IconName,
     onClick?: (e?: React.MouseEvent) => void,
-    testId?: string
+    testId?: string,
+    badgeCount?: number
   ) => {
     const isActive = isPathActive(path, id);
+    const formattedBadge =
+      typeof badgeCount === 'number' && badgeCount > 0
+        ? badgeCount > 99
+          ? '99+'
+          : String(badgeCount)
+        : null;
     return (
       <NavLink
         key={id}
@@ -379,6 +511,24 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {label}
         </span>
+        {formattedBadge && (
+          <span
+            data-testid={testId ? `${testId}-badge` : `${id}-unread-badge`}
+            aria-label={`${formattedBadge} unread messages`}
+            style={{
+              padding: '1px 6px',
+              backgroundColor: 'var(--vyasa-danger, #b91c1c)',
+              color: '#ffffff',
+              fontSize: '10.5px',
+              fontWeight: 700,
+              borderRadius: '9999px',
+              flexShrink: 0,
+              lineHeight: 1.4,
+            }}
+          >
+            {formattedBadge}
+          </span>
+        )}
       </NavLink>
     );
   };
@@ -417,10 +567,30 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         {renderNavLink(
           'dashboard',
           'Dashboard',
-          isAdministrator ? '/admin' : '/dashboard',
+          isAdministrator ? '/admin' : isVcUser ? '/vc/directives' : '/dashboard',
           'layout-dashboard'
         )}
         {renderNavLink('profile', 'My Profile', '/profile', 'user', handleProfileClick, 'sidebar-nav-profile')}
+        {isVcUser &&
+          renderNavLink(
+            'vc-directives',
+            'VC Directives & Communications',
+            '/vc/directives',
+            'mail',
+            undefined,
+            'sidebar-nav-vc-directives',
+            directivesUnreadCount
+          )}
+        {isEligibleAuthorityUser &&
+          renderNavLink(
+            'authority-vc-directives',
+            'VC Directives',
+            '/directives',
+            'mail',
+            undefined,
+            'sidebar-nav-authority-directives',
+            directivesUnreadCount
+          )}
       </div>
 
       {/* 2. SERVICES SECTION */}

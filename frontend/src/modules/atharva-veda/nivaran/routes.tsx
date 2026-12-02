@@ -13,6 +13,8 @@ import {
   StudentMasterRecordsPage,
   CommitteesListPage,
   CommitteeWorkspacePage,
+  ApplicantDirectoryPage,
+  ApplicantDirectoryDetailPage,
 } from './pages';
 
 export const atharvaVedaRoutes = (
@@ -34,6 +36,10 @@ export const atharvaVedaRoutes = (
     <Route path="atharva-veda/student-records" element={<StudentMasterRecordsPage />} />
     <Route path="atharva-veda/student-records/me" element={<MyStudentRecordPage />} />
     <Route path="atharva-veda/student-records/search" element={<Navigate to="/atharva-veda/student-records" replace />} />
+
+    {/* Authority Applicant Directory Routes */}
+    <Route path="atharva-veda/applicants" element={<ApplicantDirectoryPage />} />
+    <Route path="atharva-veda/applicants/:userId" element={<ApplicantDirectoryDetailPage />} />
 
     {/* Assistant Dean Workflow Routes */}
     <Route path="atharva-veda/assistant-dean/dashboard" element={<AssistantDeanDashboardPage />} />

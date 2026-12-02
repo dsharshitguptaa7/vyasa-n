@@ -52,6 +52,10 @@ class TwoFactorService:
         if has_active_authority and has_active_authority > 0:
             return True
 
+        # Explicit TOTP exemption for Vice Chancellor accounts (Login ID + Password authentication)
+        if "vice_chancellor" in role_names:
+            return False
+
         return False
 
     @staticmethod
