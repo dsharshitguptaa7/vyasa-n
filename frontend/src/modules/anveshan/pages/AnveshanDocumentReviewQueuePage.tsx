@@ -89,7 +89,7 @@ export const AnveshanDocumentReviewQueuePage: React.FC = () => {
   return (
     <PageContainer>
       <SectionHeading
-        eyebrow="1ST PILLAR • RIG VEDA • अन्वेषण (ANVESHAN)"
+        eyebrow="1ST PILLAR • RIG VEDA • शोधसेतु (SHODHSETU)"
         title="Supervisor CV & Document Review Queue"
         description="Review submitted Academic CVs and private Academic Document Vault uploads."
       />

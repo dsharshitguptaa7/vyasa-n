@@ -99,7 +99,7 @@ export const PhdPendencyDashboardPage: React.FC = () => {
               Candidate Register
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate('/modules/anveshan/supervisors')}>
-              ANVESHAN Directories
+              SHODHSETU Directories
             </Button>
             {isManager && (
               <Button variant="primary" size="sm" onClick={() => navigate('/modules/sama-veda/phd/candidates?create=1')}>

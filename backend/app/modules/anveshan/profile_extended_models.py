@@ -7,7 +7,7 @@ and `AnveshanSupervisorDocument` without duplicating identity or institutional r
 """
 from datetime import date, datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 import uuid
 
 from sqlalchemy import (
@@ -57,6 +57,17 @@ class AnveshanSupervisorProfileDetail(Base):
     scopus_author_id_link: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     wos_researcher_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     google_scholar_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    vidwan_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+    educational_qualifications_json: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(
+        JSONB, nullable=True
+    )
+    teaching_experience_json: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(
+        JSONB, nullable=True
+    )
+    administrative_roles_json: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(
+        JSONB, nullable=True
+    )
 
     professional_recognitions: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
@@ -352,6 +363,84 @@ class AnveshanSupervisorMembership(Base):
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     expiry_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     current_status: Mapped[str] = mapped_column(String(32), nullable=False, default="ACTIVE")
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+
+class AnveshanGoogleScholarMetricSnapshot(Base):
+    """
+    Historical point-in-time Google Scholar metrics snapshot for a PhdSupervisor.
+    Strictly separated from Scopus metrics (`anveshan_scopus_profiles` / `anveshan_scopus_metric_snapshots`).
+    """
+
+    __tablename__ = "anveshan_google_scholar_metric_snapshots"
+    __table_args__ = (
+        Index("ix_anv_gs_snap_sup_fetched", "supervisor_id", "fetched_at"),
+        Index("ix_anv_gs_snap_sup_status", "supervisor_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    supervisor_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("sama_phd_supervisors.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    google_scholar_user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    profile_url: Mapped[str] = mapped_column(String(500), nullable=False)
+
+    h_index_all: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    h_index_since_2021: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    citations_all: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    citations_since_2021: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    i10_index_all: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    i10_index_since_2021: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="GOOGLE_SCHOLAR")
+    retrieval_method: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    confirmed_by_supervisor: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AnveshanSupervisorTalk(Base):
+    """Invited Talks & Lectures delivered by a PhdSupervisor."""
+
+    __tablename__ = "anveshan_supervisor_talks"
+    __table_args__ = (
+        CheckConstraint(
+            "entry_type IN ('INVITED_TALK', 'LECTURE')",
+            name="ck_anv_sup_talk_entry_type",
+        ),
+        Index("ix_anv_sup_talk_supervisor", "supervisor_id"),
+        Index("ix_anv_sup_talk_sup_date", "supervisor_id", "event_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    supervisor_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("sama_phd_supervisors.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    entry_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    event_date: Mapped[date] = mapped_column(Date, nullable=False)
+    youtube_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    organizer: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    venue: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

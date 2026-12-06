@@ -1195,7 +1195,7 @@ export const VyasaDashboardPage: React.FC = () => {
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '16px', fontWeight: 700, color: '#0f2b48' }}>
-                          अन्वेषण (ANVESHAN)
+                          शोधसेतु (SHODHSETU)
                         </span>
                         <span
                           style={{

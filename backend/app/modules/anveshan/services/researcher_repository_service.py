@@ -105,7 +105,7 @@ class AnveshanResearcherService:
         vis_filter = _norm_visibility(visibility) if (visibility and visibility.strip()) else "ALL"
         if vis_filter != "ALL" and not include_governance_metadata:
             raise PhdPermissionError(
-                "Visibility governance filtering is restricted to ANVESHAN Research Managers."
+                "Visibility governance filtering is restricted to SHODHSETU Research Managers."
             )
         bundles, sch_stats = AnveshanScholarService._build_universe_and_stats(
             db, include_incomplete=include_incomplete
@@ -419,6 +419,17 @@ class AnveshanResearcherService:
             )
         activity.sort(key=lambda a: a.get("timestamp") or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
+        raw_sc_prof = next(
+            (sp for sp in db.scalars(select(AnveshanScopusProfile)).all() if sp.supervisor_id == sup.id),
+            None,
+        )
+        scopus_indexed_count, total_all_count = AnveshanScopusService.compute_researcher_publication_counts(
+            db,
+            scopus_prof=raw_sc_prof,
+            supervisor_id=sup.id,
+            scopus_permitted=sc_prof.verification_status == ScopusVerificationStatus.VERIFIED.value,
+        )
+
         return ResearcherProfileFullOut(
             category=cat,  # type: ignore[arg-type]
             entity_id=str(sup.id),
@@ -433,7 +444,7 @@ class AnveshanResearcherService:
                 "research_centre_id": str(sup.research_centre_id) if sup.research_centre_id else None,
                 "research_centre_name": detail.research_centre_name,
                 "campus_or_college": detail.campus_or_college or detail.research_centre_campus,
-                "photo_url": sup.photo_url or (pub_row.public_photo_url if pub_row else None),
+                "photo_url": sup.photo_url or (pub_settings.public_photo_url if pub_settings else None),
                 "is_active": sup.is_active,
                 "scopus_verification_status": sc_prof.verification_status,
                 "verified_scopus_id": sc_prof.verified_scopus_id,
@@ -476,8 +487,11 @@ class AnveshanResearcherService:
             publications=[p.model_dump() for p in sc_detail.publications],
             research_metrics={
                 "total_publications": sc_prof.total_publications,
+                "scopus_indexed_publications": scopus_indexed_count,
+                "total_all_publications": total_all_count,
                 "total_citations": sc_prof.total_citations,
                 "h_index": sc_prof.h_index,
+                "last_successful_sync_at": sc_prof.last_successful_sync_at.isoformat() if sc_prof.last_successful_sync_at else None,
                 "citation_count_by_year": {str(t.year): (t.citations or 0) for t in (sc_prof.yearly_trends or [])},
                 "metrics_entitlement_status": sc_prof.metrics_entitlement_status,
                 "attribution": sc_prof.attribution,
@@ -530,6 +544,21 @@ class AnveshanResearcherService:
                 }
             )
         activity.sort(key=lambda a: a.get("timestamp") or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+
+        raw_sch_sc_prof = (
+            next(
+                (sp for sp in db.scalars(select(AnveshanScopusProfile)).all() if sp.id == sc_prof.profile_id),
+                None,
+            )
+            if sc_prof.profile_id
+            else None
+        )
+        sch_scopus_indexed, sch_total_all = AnveshanScopusService.compute_researcher_publication_counts(
+            db,
+            scopus_prof=raw_sch_sc_prof,
+            supervisor_id=raw_sch_sc_prof.supervisor_id if raw_sch_sc_prof else None,
+            scopus_permitted=sc_prof.verification_status == ScopusVerificationStatus.VERIFIED.value,
+        )
 
         return ResearcherProfileFullOut(
             category="SCHOLAR",
@@ -584,8 +613,11 @@ class AnveshanResearcherService:
             publications=[p.model_dump() for p in sc_detail.publications],
             research_metrics={
                 "total_publications": sc_prof.total_publications,
+                "scopus_indexed_publications": sch_scopus_indexed,
+                "total_all_publications": sch_total_all,
                 "total_citations": sc_prof.total_citations,
                 "h_index": sc_prof.h_index,
+                "last_successful_sync_at": sc_prof.last_successful_sync_at.isoformat() if sc_prof.last_successful_sync_at else None,
                 "citation_count_by_year": {str(t.year): (t.citations or 0) for t in (sc_prof.yearly_trends or [])},
                 "metrics_entitlement_status": sc_prof.metrics_entitlement_status,
                 "attribution": sc_prof.attribution,
@@ -619,7 +651,7 @@ class AnveshanResearcherService:
         audit_meta: RequestAuditMeta,
     ) -> ResearcherProfileFullOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may override superannuation dates.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may override superannuation dates.")
         sup = db.scalar(select(PhdSupervisor).where(PhdSupervisor.id == supervisor_id))
         if sup is None:
             raise PhdNotFoundError(f"Faculty researcher '{supervisor_id}' not found.")
@@ -682,7 +714,7 @@ class AnveshanResearcherService:
         audit_meta: RequestAuditMeta,
     ) -> ResearcherProfileFullOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may clear superannuation overrides.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may clear superannuation overrides.")
         sup = db.scalar(select(PhdSupervisor).where(PhdSupervisor.id == supervisor_id))
         if sup is None:
             raise PhdNotFoundError(f"Faculty researcher '{supervisor_id}' not found.")

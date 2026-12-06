@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '@vyasa/ui';
+import { AcademicProfileIdentityCard } from '../components/AnveshanPublicCards';
 import { AnveshanPublicAcademicProfileLayout } from '../components/AnveshanPublicAcademicProfileLayout';
 import { AnveshanCitationTrendChart } from '../components/AnveshanCitationTrendChart';
 import { AnveshanPublicScholarProfilePage } from '../pages/AnveshanPublicScholarProfilePage';
@@ -108,8 +109,9 @@ describe('AnveshanPublicAcademicProfileLayout', () => {
 
     expect(screen.getByRole('heading', { name: 'Academic Researcher Profile', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Prof. Anju Dixit', level: 2 })).toBeInTheDocument();
-    // 0 is rendered as 0, null KPIs are rendered as —
-    expect(screen.getByText('0')).toBeInTheDocument();
+    // 0 is rendered as 0, null citation/sync KPIs are rendered as —, null H-index as Unavailable
+    expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Update Profile' }));
@@ -322,5 +324,33 @@ describe('AnveshanPublicAcademicProfileLayout', () => {
     expect(await screen.findByTestId('portfolio-section-trends')).toBeInTheDocument();
     expect(screen.getByText('Annual citation data unavailable')).toBeInTheDocument();
     expect(screen.getAllByRole('tab')).toHaveLength(6);
+  });
+
+  it('renders all 5 Research Metrics cards (Total Publications, Scopus Indexed Publications, Total Citations, H-Index, Last Synced)', () => {
+    render(
+      <MemoryRouter>
+        <AcademicProfileIdentityCard
+          fullName="Dr. Asha Verma"
+          scopusVerified={true}
+          verifiedScopusId="57194700845"
+          totalPublications={3}
+          scopusIndexedPublications={3}
+          totalAllPublications={5}
+          totalCitations={120}
+          hIndex={null}
+          lastSyncedAt="2026-12-01T10:00:00Z"
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Total Publications')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('Scopus Indexed Publications')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('Total Citations')).toBeInTheDocument();
+    expect(screen.getByText('120')).toBeInTheDocument();
+    expect(screen.getByText('H-Index')).toBeInTheDocument();
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Last Synced')).toBeInTheDocument();
   });
 });

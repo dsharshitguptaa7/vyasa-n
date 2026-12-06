@@ -310,7 +310,7 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
       <div className="phd-module-wrap">
         <div className="phd-hero-row">
           <SectionHeading
-            eyebrow="ANVESHAN | RESEARCH & KNOWLEDGE CREATION"
+            eyebrow="SHODHSETU | RESEARCH & KNOWLEDGE CREATION"
             title="Research Centres & Ph.D. Supervisors"
             description="Central institutional directory of approved Ph.D. research supervisors, research centres, and supervisor distribution."
           />
@@ -319,7 +319,7 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
               Researcher Repository
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate('/anveshan')}>
-              Public ANVESHAN Repository
+              Public SHODHSETU Repository
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate('/modules/anveshan/scholars')}>
               Research Scholars Directory
@@ -371,7 +371,7 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
         />
 
         {/* Directory Section Switcher */}
-        <div className="phd-tabs-bar" role="tablist" aria-label="ANVESHAN Directory Sections">
+        <div className="phd-tabs-bar" role="tablist" aria-label="SHODHSETU Directory Sections">
           <button
             type="button"
             role="tab"

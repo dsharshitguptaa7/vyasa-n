@@ -1,4 +1,6 @@
+import { config } from '../../../config';
 import { apiClient } from '../../../services/apiClient';
+import { authService } from '../../../services/authService';
 import { ApiResponse } from '../../../types/api';
 import {
   AnveshanScopusAnalytics,
@@ -6,6 +8,7 @@ import {
   AssignScholarSupervisorPayload,
   EditorCanonicalScholarSearchItem,
   EndScholarSupervisionPayload,
+  GoogleScholarFetchPreview,
   ManagerPublicSettings,
   ManagerPublicSettingsUpdatePayload,
   ManagerSupervisorGovernance,
@@ -44,6 +47,7 @@ import {
   SuperannuationOverridePayload,
   SupervisorAccessStatus,
   SupervisorCredentialIssuance,
+  SupervisorCvCompleteness,
   SupervisorDocument,
   SupervisorDocumentVersion,
   SupervisorSelfAccessStatus,
@@ -780,6 +784,89 @@ export const anveshanService = {
     return unwrap(res, 'Unable to upload Academic CV.');
   },
 
+  async getSupervisorCvCompleteness(): Promise<SupervisorCvCompleteness> {
+    const res = await apiClient.get<SupervisorCvCompleteness>(
+      `${ANVESHAN_BASE}/supervisor/me/cv/completeness`
+    );
+    return unwrap(res, 'Unable to load Academic CV completeness summary.');
+  },
+
+  async fetchSupervisorGeneratedCvBlob(download = false): Promise<Blob> {
+    const token = authService.getToken();
+    const url = `${config.apiBaseUrl}${ANVESHAN_BASE}/supervisor/me/cv/generated-preview${download ? '?download=true' : ''}`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!resp.ok) {
+      throw new Error(`Failed to generate Academic CV PDF (HTTP ${resp.status}).`);
+    }
+    return await resp.blob();
+  },
+
+  async publishSupervisorGeneratedCv(notes?: string): Promise<SupervisorDocument> {
+    const res = await apiClient.post<SupervisorDocument>(
+      `${ANVESHAN_BASE}/supervisor/me/cv/publish-generated`,
+      notes ? { notes } : {}
+    );
+    return unwrap(res, 'Unable to publish generated Academic CV.');
+  },
+
+  async getEditorCvCompleteness(): Promise<SupervisorCvCompleteness> {
+    const res = await apiClient.get<SupervisorCvCompleteness>(
+      `${ANVESHAN_BASE}/public/profile-editor/cv-completeness`
+    );
+    return unwrap(res, 'Unable to load Academic CV completeness summary.');
+  },
+
+  async publishEditorGeneratedCv(
+    csrfToken: string,
+    notes?: string
+  ): Promise<SupervisorFullEditorWorkspace> {
+    const res = await apiClient.post<SupervisorFullEditorWorkspace>(
+      `${ANVESHAN_BASE}/public/profile-editor/publish-generated-cv`,
+      notes ? { notes } : {},
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to publish generated Academic CV.');
+  },
+
+  async fetchEditorGoogleScholarMetrics(
+    csrfToken: string,
+    googleScholarUrl: string
+  ): Promise<GoogleScholarFetchPreview> {
+    const res = await apiClient.post<GoogleScholarFetchPreview>(
+      `${ANVESHAN_BASE}/public/profile-editor/google-scholar/fetch`,
+      { google_scholar_url: googleScholarUrl },
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to retrieve Google Scholar metrics.');
+  },
+
+  async saveEditorGoogleScholarMetrics(
+    csrfToken: string,
+    payload: {
+      google_scholar_url: string;
+      h_index_all?: number | null;
+      h_index_since_2021?: number | null;
+      citations_all?: number | null;
+      citations_since_2021?: number | null;
+      i10_index_all?: number | null;
+      i10_index_since_2021?: number | null;
+      retrieval_method: 'AUTOMATICALLY_FETCHED' | 'SELF_REPORTED';
+      confirmed_by_supervisor: boolean;
+    }
+  ): Promise<SupervisorFullEditorWorkspace> {
+    const res = await apiClient.post<SupervisorFullEditorWorkspace>(
+      `${ANVESHAN_BASE}/public/profile-editor/google-scholar/save`,
+      payload,
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to save Google Scholar metrics snapshot.');
+  },
+
   async setEditorCvVisibility(
     csrfToken: string,
     isPublicOptedIn: boolean
@@ -1078,7 +1165,8 @@ export const anveshanService = {
       | 'historical-scholars'
       | 'awards'
       | 'fellowships'
-      | 'memberships',
+      | 'memberships'
+      | 'talks',
     payload: TPayload
   ): Promise<SupervisorFullEditorWorkspace> {
     const res = await apiClient.post<SupervisorFullEditorWorkspace>(
@@ -1100,7 +1188,8 @@ export const anveshanService = {
       | 'historical-scholars'
       | 'awards'
       | 'fellowships'
-      | 'memberships',
+      | 'memberships'
+      | 'talks',
     recordId: string,
     payload: TPayload
   ): Promise<SupervisorFullEditorWorkspace> {
@@ -1123,7 +1212,8 @@ export const anveshanService = {
       | 'historical-scholars'
       | 'awards'
       | 'fellowships'
-      | 'memberships',
+      | 'memberships'
+      | 'talks',
     recordId: string
   ): Promise<SupervisorFullEditorWorkspace> {
     const res = await apiClient.delete<SupervisorFullEditorWorkspace>(
@@ -1164,6 +1254,22 @@ export const anveshanService = {
       { 'X-Anveshan-Edit-Csrf': csrfToken }
     );
     return unwrap(res, 'Unable to link research scholar.');
+  },
+
+  async updateEditorCanonicalScholarCompletion(
+    csrfToken: string,
+    supervisionId: string,
+    payload: {
+      completion_status: 'ONGOING' | 'COMPLETE';
+      completion_year?: number | null;
+    }
+  ): Promise<SupervisorFullEditorWorkspace> {
+    const res = await apiClient.patch<SupervisorFullEditorWorkspace>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-links/${supervisionId}`,
+      payload,
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to update scholar completion status.');
   },
 
   async unlinkEditorCanonicalScholar(

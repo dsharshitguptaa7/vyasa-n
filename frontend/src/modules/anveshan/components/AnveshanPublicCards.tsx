@@ -14,10 +14,10 @@ export const AnveshanPublicSubNav: React.FC<{
   active: 'repository' | 'supervisors' | 'scholars' | 'researchers';
 }> = ({ active }) => {
   return (
-    <div className="anveshan-subnav-bar" role="navigation" aria-label="ANVESHAN Sections">
+    <div className="anveshan-subnav-bar" role="navigation" aria-label="SHODHSETU Sections">
       <Link to="/anveshan" aria-current={active === 'repository' ? 'page' : undefined}>
         <Button size="sm" variant={active === 'repository' ? 'primary' : 'outline'}>
-          ANVESHAN Repository
+          SHODHSETU Repository
         </Button>
       </Link>
       <Link to="/anveshan/supervisors" aria-current={active === 'supervisors' ? 'page' : undefined}>
@@ -70,7 +70,7 @@ export const AnveshanPublicPageHeader: React.FC<{
 }) => {
   return (
     <>
-      <nav className="anveshan-context-bar" aria-label="ANVESHAN Institutional Navigation">
+      <nav className="anveshan-context-bar" aria-label="SHODHSETU Institutional Navigation">
         <div className="anveshan-context-nav">
           <Link
             to="/anveshan"
@@ -79,7 +79,7 @@ export const AnveshanPublicPageHeader: React.FC<{
               active === 'repository' ? 'anveshan-context-link--active' : ''
             }`}
           >
-            ANVESHAN Repository
+            SHODHSETU Repository
           </Link>
           <Link
             to="/anveshan/supervisors"
@@ -122,7 +122,7 @@ export const AnveshanPublicPageHeader: React.FC<{
         <div className="anveshan-subpage-banner-top">
           <div>
             <div className="anveshan-subpage-eyebrow">
-              <span>अन्वेषण · ANVESHAN</span>
+              <span>शोधसेतु · SHODHSETU</span>
               <span aria-hidden="true">|</span>
               <span>{eyebrow}</span>
             </div>
@@ -955,6 +955,8 @@ export const PublicScopusMetricsPanel: React.FC<{
   scopusProfileUrl?: string | null;
   orcid?: string | null;
   totalPublications?: number | null;
+  scopusIndexedPublications?: number | null;
+  totalAllPublications?: number | null;
   totalCitations?: number | null;
   hIndex?: number | null;
   subjectAreas?: string[];
@@ -966,12 +968,16 @@ export const PublicScopusMetricsPanel: React.FC<{
   scopusProfileUrl,
   orcid,
   totalPublications,
+  scopusIndexedPublications,
+  totalAllPublications,
   totalCitations,
   hIndex,
   subjectAreas = [],
   lastSyncAt,
   attribution,
 }) => {
+  const effectiveScopusIndexed = scopusIndexedPublications ?? totalPublications;
+  const effectiveTotalAll = totalAllPublications ?? effectiveScopusIndexed;
   if (!scopusVerified || !verifiedScopusId) {
     return (
       <Card>
@@ -1024,18 +1030,22 @@ export const PublicScopusMetricsPanel: React.FC<{
           </div>
         </div>
 
-        <div className="phd-kpi-grid phd-kpi-grid--4">
+        <div className="phd-kpi-grid">
           <div className="phd-kpi-card">
-            <div className="phd-kpi-label">Scopus Publications</div>
-            <div className="phd-kpi-value">{totalPublications ?? 'N/A'}</div>
+            <div className="phd-kpi-label">Total Publications</div>
+            <div className="phd-kpi-value">{effectiveTotalAll ?? 'N/A'}</div>
+          </div>
+          <div className="phd-kpi-card">
+            <div className="phd-kpi-label">Scopus Indexed Publications</div>
+            <div className="phd-kpi-value">{effectiveScopusIndexed ?? 'N/A'}</div>
           </div>
           <div className="phd-kpi-card phd-kpi-card--teal">
             <div className="phd-kpi-label">Total Citations</div>
             <div className="phd-kpi-value">{totalCitations ?? 'N/A'}</div>
           </div>
           <div className="phd-kpi-card phd-kpi-card--gold">
-            <div className="phd-kpi-label">h-index</div>
-            <div className="phd-kpi-value">{hIndex ?? 'N/A'}</div>
+            <div className="phd-kpi-label">H-Index</div>
+            <div className="phd-kpi-value">{hIndex !== null && hIndex !== undefined ? hIndex : 'Unavailable'}</div>
           </div>
           <div className="phd-kpi-card phd-kpi-card--success">
             <div className="phd-kpi-label">Last Synced</div>
@@ -1081,7 +1091,11 @@ export const AcademicProfileIdentityCard: React.FC<{
   orcid?: string | null;
   wosResearcherId?: string | null;
   googleScholarUrl?: string | null;
+  vidwanId?: string | null;
+  vidwanUrl?: string | null;
   totalPublications?: number | null;
+  scopusIndexedPublications?: number | null;
+  totalAllPublications?: number | null;
   totalCitations?: number | null;
   hIndex?: number | null;
   lastSyncedAt?: string | null;
@@ -1101,13 +1115,19 @@ export const AcademicProfileIdentityCard: React.FC<{
   orcid,
   wosResearcherId,
   googleScholarUrl,
+  vidwanId,
+  vidwanUrl,
   totalPublications,
+  scopusIndexedPublications,
+  totalAllPublications,
   totalCitations,
   hIndex,
   lastSyncedAt,
   attribution,
   headerAction,
 }) => {
+  const effectiveScopusIndexed = scopusIndexedPublications ?? totalPublications;
+  const effectiveTotalAll = totalAllPublications ?? effectiveScopusIndexed;
   const resolvedScopusUrl =
     scopusProfileUrl ||
     (verifiedScopusId
@@ -1136,7 +1156,7 @@ export const AcademicProfileIdentityCard: React.FC<{
             {roleLine && <div className="anveshan-profile-role">{roleLine}</div>}
             {affiliationLine && <div className="anveshan-profile-affiliation">{affiliationLine}</div>}
 
-            {(orcid || (scopusVerified && verifiedScopusId) || wosResearcherId || googleScholarUrl) && (
+            {(orcid || (scopusVerified && verifiedScopusId) || wosResearcherId || googleScholarUrl || vidwanId) && (
               <div className="anveshan-profile-id-pills">
                 {scopusVerified && verifiedScopusId && resolvedScopusUrl && (
                   <a
@@ -1171,6 +1191,20 @@ export const AcademicProfileIdentityCard: React.FC<{
                     Google Scholar &rarr;
                   </a>
                 )}
+                {vidwanId && (
+                  vidwanUrl ? (
+                    <a
+                      href={vidwanUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="anveshan-id-pill"
+                    >
+                      VIDWAN ID: {vidwanId}
+                    </a>
+                  ) : (
+                    <span className="anveshan-id-pill">VIDWAN ID: {vidwanId}</span>
+                  )
+                )}
               </div>
             )}
           </div>
@@ -1180,9 +1214,15 @@ export const AcademicProfileIdentityCard: React.FC<{
 
       <div className="anveshan-profile-metrics">
         <div className="anveshan-profile-metric-box">
-          <div className="anveshan-profile-metric-label">Scopus Publications</div>
+          <div className="anveshan-profile-metric-label">Total Publications</div>
           <div className="anveshan-profile-metric-val">
-            {totalPublications !== null && totalPublications !== undefined ? totalPublications : '—'}
+            {effectiveTotalAll !== null && effectiveTotalAll !== undefined ? effectiveTotalAll : '—'}
+          </div>
+        </div>
+        <div className="anveshan-profile-metric-box">
+          <div className="anveshan-profile-metric-label">Scopus Indexed Publications</div>
+          <div className="anveshan-profile-metric-val">
+            {effectiveScopusIndexed !== null && effectiveScopusIndexed !== undefined ? effectiveScopusIndexed : '—'}
           </div>
         </div>
         <div className="anveshan-profile-metric-box">
@@ -1194,7 +1234,7 @@ export const AcademicProfileIdentityCard: React.FC<{
         <div className="anveshan-profile-metric-box">
           <div className="anveshan-profile-metric-label">H-Index</div>
           <div className="anveshan-profile-metric-val">
-            {hIndex !== null && hIndex !== undefined ? hIndex : '—'}
+            {hIndex !== null && hIndex !== undefined ? hIndex : 'Unavailable'}
           </div>
         </div>
         <div className="anveshan-profile-metric-box">

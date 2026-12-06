@@ -14,6 +14,14 @@ export const BRAND_NAMES = {
   shortInstitution: 'CSJMU',
 } as const;
 
+export const SHODHSETU_BRAND = {
+  english: 'SHODHSETU',
+  hindi: 'शोधसेतु',
+  combined: 'SHODHSETU (शोधसेतु)',
+  combinedHindiFirst: 'शोधसेतु (SHODHSETU)',
+  numberedNav: '1. शोधसेतु',
+} as const;
+
 export const PLAIN_TERMS = {
   // Grievance resolution & review
   triage: 'Initial Review',

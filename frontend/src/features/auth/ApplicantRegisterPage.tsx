@@ -455,7 +455,7 @@ export const ApplicantRegisterPage: React.FC = () => {
               error={scopusIdError}
               disabled={submitting}
               autoComplete="off"
-              hint="Submitted for ANVESHAN Research Manager verification before public profile display."
+              hint="Submitted for SHODHSETU Research Manager verification before public profile display."
             />
           </div>
 

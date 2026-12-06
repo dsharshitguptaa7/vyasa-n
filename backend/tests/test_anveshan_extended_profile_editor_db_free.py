@@ -33,6 +33,7 @@ from app.modules.anveshan.document_models import (
 )
 from app.modules.anveshan.models import AnveshanScholarSupervision
 from app.modules.anveshan.profile_extended_models import (
+    AnveshanGoogleScholarMetricSnapshot,
     AnveshanSupervisorAward,
     AnveshanSupervisorConsultancy,
     AnveshanSupervisorCopyright,
@@ -43,6 +44,7 @@ from app.modules.anveshan.profile_extended_models import (
     AnveshanSupervisorProfileDetail,
     AnveshanSupervisorProject,
     AnveshanSupervisorPublication,
+    AnveshanSupervisorTalk,
 )
 from app.modules.anveshan.scopus_models import (
     AnveshanScopusProfile,
@@ -77,6 +79,8 @@ class _FakeExtendedEditorDb(_FakeDirectProfileDb):
         self.sup_awards: list[AnveshanSupervisorAward] = []
         self.sup_fellowships: list[AnveshanSupervisorFellowship] = []
         self.sup_memberships: list[AnveshanSupervisorMembership] = []
+        self.sup_talks: list[AnveshanSupervisorTalk] = []
+        self.gs_snapshots: list[AnveshanGoogleScholarMetricSnapshot] = []
 
     def _rows_for_table(self, table_name: str) -> list:
         mapping = {
@@ -92,6 +96,8 @@ class _FakeExtendedEditorDb(_FakeDirectProfileDb):
             "anveshan_supervisor_awards": self.sup_awards,
             "anveshan_supervisor_fellowships": self.sup_fellowships,
             "anveshan_supervisor_memberships": self.sup_memberships,
+            "anveshan_supervisor_talks": self.sup_talks,
+            "anveshan_google_scholar_metric_snapshots": self.gs_snapshots,
         }
         if table_name in mapping:
             return mapping[table_name]
@@ -112,6 +118,8 @@ class _FakeExtendedEditorDb(_FakeDirectProfileDb):
             "anveshan_supervisor_awards": self.sup_awards,
             "anveshan_supervisor_fellowships": self.sup_fellowships,
             "anveshan_supervisor_memberships": self.sup_memberships,
+            "anveshan_supervisor_talks": self.sup_talks,
+            "anveshan_google_scholar_metric_snapshots": self.gs_snapshots,
         })
         return m
 
@@ -129,6 +137,8 @@ class _FakeExtendedEditorDb(_FakeDirectProfileDb):
             AnveshanSupervisorAward: self.sup_awards,
             AnveshanSupervisorFellowship: self.sup_fellowships,
             AnveshanSupervisorMembership: self.sup_memberships,
+            AnveshanSupervisorTalk: self.sup_talks,
+            AnveshanGoogleScholarMetricSnapshot: self.gs_snapshots,
         }
         if type(obj) in cls_map:
             return cls_map[type(obj)]

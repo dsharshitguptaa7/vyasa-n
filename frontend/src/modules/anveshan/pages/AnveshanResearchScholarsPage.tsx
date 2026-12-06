@@ -220,7 +220,7 @@ export const AnveshanResearchScholarsPage: React.FC = () => {
       <div className="phd-module-wrap">
         <div className="phd-hero-row">
           <SectionHeading
-            eyebrow="ANVESHAN | RESEARCH & KNOWLEDGE CREATION"
+            eyebrow="SHODHSETU | RESEARCH & KNOWLEDGE CREATION"
             title="Research Scholars Directory"
             description="Centralized university directory of research scholars, subjects, research centres, assigned supervisors, and academic status."
           />
@@ -237,7 +237,7 @@ export const AnveshanResearchScholarsPage: React.FC = () => {
             </Link>
             <Link to="/anveshan">
               <Button variant="outline" size="sm">
-                Public ANVESHAN Repository
+                Public SHODHSETU Repository
               </Button>
             </Link>
             <Link to="/modules/anveshan/supervisors">

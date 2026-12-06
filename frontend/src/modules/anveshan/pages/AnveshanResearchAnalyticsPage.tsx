@@ -72,7 +72,7 @@ export const AnveshanResearchAnalyticsPage: React.FC = () => {
       <div className="phd-module-wrap">
         <div className="phd-hero-row">
           <SectionHeading
-            eyebrow="ANVESHAN | SCOPUS RESEARCH ANALYTICS"
+            eyebrow="SHODHSETU | SCOPUS RESEARCH ANALYTICS"
             title="University & Researcher Scopus Analytics"
             description="Deduplicated institutional research metrics sourced from verified Scopus profiles. Source: Scopus (Elsevier)."
           />

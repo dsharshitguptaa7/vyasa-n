@@ -241,7 +241,7 @@ export const AnveshanResearcherRepositoryPage: React.FC = () => {
       <div className="phd-module-wrap">
         <div className="phd-hero-row">
           <SectionHeading
-            eyebrow="1ST PILLAR • RIG VEDA • अन्वेषण (ANVESHAN)"
+            eyebrow="1ST PILLAR • RIG VEDA • शोधसेतु (SHODHSETU)"
             title="Researcher Repository"
             description="Canonical institutional registry across Research Scholars, Supervisors, and Faculty Researchers with Scopus Author linking, superannuation tracking, and public visibility approvals."
           />

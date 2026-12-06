@@ -138,7 +138,7 @@ export const AnveshanPublicSupervisorsPage: React.FC = () => {
           description="Public university directory of approved research supervisors, academic specializations, verified Scopus research profiles, and mentored scholars."
           breadcrumbs={[
             { label: 'Home', to: '/' },
-            { label: 'ANVESHAN', to: '/anveshan' },
+            { label: 'SHODHSETU', to: '/anveshan' },
             { label: 'Supervisor Directory' },
           ]}
         />
@@ -277,7 +277,7 @@ export const AnveshanPublicSupervisorsPage: React.FC = () => {
         ) : supervisors.length === 0 ? (
           <EmptyState
             title="No public supervisor profiles found"
-            description="Only supervisor profiles explicitly approved for public visibility by an ANVESHAN Manager appear here."
+            description="Only supervisor profiles explicitly approved for public visibility by a SHODHSETU Manager appear here."
           />
         ) : (
           <>

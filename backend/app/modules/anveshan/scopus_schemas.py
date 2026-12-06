@@ -243,7 +243,23 @@ class PublicScopusMetricSnapshotOut(BaseModel):
     h_index: Optional[int] = None
 
 
+class PublicGoogleScholarMetricsOut(BaseModel):
+    google_scholar_user_id: str
+    profile_url: str
+    h_index_all: Optional[int] = None
+    h_index_since_2021: Optional[int] = None
+    citations_all: Optional[int] = None
+    citations_since_2021: Optional[int] = None
+    i10_index_all: Optional[int] = None
+    i10_index_since_2021: Optional[int] = None
+    source: str = "GOOGLE_SCHOLAR"
+    retrieval_method: str
+    fetched_at: datetime
+
+
 class PublicResearcherProfileOut(PublicResearcherSummaryOut):
+    scopus_indexed_publications: Optional[int] = None
+    total_all_publications: Optional[int] = None
     scopus_subject_areas: List[str] = Field(default_factory=list)
     scopus_affiliation_name: Optional[str] = None
     metrics_entitlement_status: str = "UNKNOWN"
@@ -252,6 +268,7 @@ class PublicResearcherProfileOut(PublicResearcherSummaryOut):
     publications: List[ScopusPublicationOut] = Field(default_factory=list)
     yearly_trends: List[ScopusYearCountOut] = Field(default_factory=list)
     metric_snapshots: List[PublicScopusMetricSnapshotOut] = Field(default_factory=list)
+    google_scholar_metrics: Optional[PublicGoogleScholarMetricsOut] = None
 
 
 class ScopusResearcherMetricRowOut(BaseModel):

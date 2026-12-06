@@ -97,6 +97,101 @@ def _norm_str(val: Optional[str]) -> str:
     return (val or "").strip().lower()
 
 
+def normalize_doi(raw: Optional[str]) -> Optional[str]:
+    val = _norm_str(raw)
+    if not val:
+        return None
+    for prefix in (
+        "https://doi.org/",
+        "http://doi.org/",
+        "https://dx.doi.org/",
+        "http://dx.doi.org/",
+        "doi:",
+    ):
+        if val.startswith(prefix):
+            val = val[len(prefix) :].strip()
+    return val or None
+
+
+def extract_scopus_eid(raw: Optional[str]) -> Optional[str]:
+    val = _norm_str(raw)
+    if not val:
+        return None
+    m = re.search(r"2-s2\.0-\d+", val)
+    if m:
+        return m.group(0)
+    return val if val.startswith("2-s2.0-") else None
+
+
+def normalize_pub_title(raw: Optional[str]) -> str:
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", (raw or "").lower())
+    return " ".join(cleaned.split())
+
+
+def extract_author_tokens(authors: Any) -> Set[str]:
+    tokens: Set[str] = set()
+    if isinstance(authors, str):
+        for tok in re.findall(r"[a-z]{3,}", authors.lower()):
+            tokens.add(tok)
+    elif isinstance(authors, list):
+        for item in authors:
+            if isinstance(item, dict):
+                raw = " ".join(
+                    str(item.get(k) or "")
+                    for k in ("surname", "authname", "given_name", "name")
+                )
+            else:
+                raw = str(item or "")
+            for tok in re.findall(r"[a-z]{3,}", raw.lower()):
+                tokens.add(tok)
+    return tokens
+
+
+def publications_are_duplicate(
+    *,
+    doi_a: Optional[str] = None,
+    eid_a: Optional[str] = None,
+    title_a: Optional[str] = None,
+    year_a: Optional[int] = None,
+    authors_a: Any = None,
+    doi_b: Optional[str] = None,
+    eid_b: Optional[str] = None,
+    title_b: Optional[str] = None,
+    year_b: Optional[int] = None,
+    authors_b: Any = None,
+) -> bool:
+    """
+    Canonical publication deduplication matcher:
+    1. Exact normalized DOI match (if both have DOIs, differing DOIs mean distinct works).
+    2. Exact normalized Scopus EID match.
+    3. Fallback normalized title (>= 12 chars or >= 3 words) + year (±1) + shared author token.
+    """
+    n_doi_a = normalize_doi(doi_a)
+    n_doi_b = normalize_doi(doi_b)
+    if n_doi_a and n_doi_b:
+        return n_doi_a == n_doi_b
+
+    n_eid_a = extract_scopus_eid(eid_a)
+    n_eid_b = extract_scopus_eid(eid_b)
+    if n_eid_a and n_eid_b and n_eid_a == n_eid_b:
+        return True
+
+    n_title_a = normalize_pub_title(title_a)
+    n_title_b = normalize_pub_title(title_b)
+    if not n_title_a or not n_title_b or n_title_a != n_title_b:
+        return False
+    # Guard against short generic titles like "Editorial" or "Preface"
+    if len(n_title_a) < 12 and len(n_title_a.split()) < 3:
+        return False
+    if year_a is not None and year_b is not None and abs(int(year_a) - int(year_b)) > 1:
+        return False
+    toks_a = extract_author_tokens(authors_a)
+    toks_b = extract_author_tokens(authors_b)
+    if toks_a and toks_b and toks_a.isdisjoint(toks_b):
+        return False
+    return True
+
+
 def validate_scopus_author_id(raw: Optional[str]) -> str:
     if not raw or not isinstance(raw, str):
         raise PhdValidationError("Scopus Author ID cannot be empty.")
@@ -465,7 +560,7 @@ class AnveshanScopusService:
         if not sc_client.is_configured:
             note = "Elsevier API key is not configured on backend; live Scopus lookup was skipped."
             if dup_same_person:
-                note += " Same individual detected across ANVESHAN directories: saving will share the existing Scopus profile."
+                note += " Same individual detected across SHODHSETU directories: saving will share the existing Scopus profile."
             return ScopusAuthorPreviewOut(
                 scopus_author_id=clean_id,
                 lookup_performed=False,
@@ -728,7 +823,7 @@ class AnveshanScopusService:
         commit: bool = True,
     ) -> ScholarScopusDetailOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers can link or verify Scopus Author IDs.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers can link or verify Scopus Author IDs.")
 
         clean_id = validate_scopus_author_id(payload.scopus_author_id)
         prof = cls._get_or_create_profile_for_target(db, target)
@@ -870,7 +965,7 @@ class AnveshanScopusService:
                 db,
                 user_id=prof.user_id,
                 title="Scopus Author ID Verified",
-                message=f"Your Scopus Author ID ({clean_id}) has been verified by the ANVESHAN Research Manager.",
+                message=f"Your Scopus Author ID ({clean_id}) has been verified by the SHODHSETU Research Manager.",
             )
         if commit:
             db.commit()
@@ -935,7 +1030,7 @@ class AnveshanScopusService:
         client: Optional[ElsevierScopusClient] = None,
     ) -> ScholarScopusDetailOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may verify Scopus IDs.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may verify Scopus IDs.")
 
         prof = cls._find_profile_for_target(db, target)
         if prof is None:
@@ -1099,7 +1194,7 @@ class AnveshanScopusService:
         audit_meta: RequestAuditMeta,
     ) -> ScholarScopusDetailOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may unlink Scopus Author IDs.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may unlink Scopus Author IDs.")
 
         prof = cls._find_profile_for_target(db, target)
         if prof is None:
@@ -1454,10 +1549,11 @@ class AnveshanScopusService:
                 publications_upserted=len(upserted_pubs),
                 api_requests_made=total_requests,
                 retries_attempted=total_retries,
-                http_status=200,
+                http_status=(author_res.http_status or 200) if partial else 200,
                 rate_limit_limit=last_rl.limit if last_rl else None,
                 rate_limit_remaining=last_rl.remaining if last_rl else None,
                 rate_limit_reset_at=last_rl.reset_at if last_rl else None,
+                error_code=(author_res.elsevier_error_code or "SCOPUS_ENTITLEMENT_RESTRICTED") if partial else None,
                 error_message=prof.last_entitlement_note if partial else None,
                 started_at=now,
                 completed_at=datetime.now(timezone.utc),
@@ -1527,7 +1623,7 @@ class AnveshanScopusService:
         client: Optional[ElsevierScopusClient] = None,
     ) -> ScholarScopusDetailOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may trigger Scopus synchronization.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may trigger Scopus synchronization.")
         prof = cls._find_profile_for_target(db, target)
         if prof is None or prof.verification_status != ScopusVerificationStatus.VERIFIED.value:
             raise PhdValidationError("Researcher must have a Manager-verified Scopus Author ID before syncing.")
@@ -1743,6 +1839,85 @@ class AnveshanScopusService:
             for yr in all_years
         ]
         return pub_outs, trends
+
+    @classmethod
+    def compute_researcher_publication_counts(
+        cls,
+        db: Session,
+        *,
+        scopus_prof: Optional[AnveshanScopusProfile],
+        supervisor_id: Optional[uuid.UUID],
+        scopus_permitted: bool = True,
+    ) -> Tuple[Optional[int], int]:
+        """
+        Returns `(scopus_indexed_publications, total_all_publications)`:
+        - `scopus_indexed_publications`: verified Scopus-indexed publication count only
+          (never inflated by manual indexing labels).
+        - `total_all_publications`: distinct Scopus-linked publications + distinct
+          manually added non-Scopus publications (deduplicated by DOI, Scopus EID,
+          and normalized title + year + author fallback).
+        """
+        sc_pubs: List[ScopusPublicationOut] = []
+        scopus_indexed: Optional[int] = None
+        if scopus_prof is not None and scopus_permitted:
+            sc_pubs, _ = cls._get_profile_publications_and_trends(db, scopus_prof)
+            if scopus_prof.total_publications is not None:
+                scopus_indexed = int(scopus_prof.total_publications)
+            elif sc_pubs:
+                scopus_indexed = len(sc_pubs)
+
+        distinct_manual: List[Any] = []
+        if supervisor_id is not None:
+            from app.modules.anveshan.profile_extended_models import (
+                AnveshanSupervisorPublication,
+            )
+
+            manual_rows = list(
+                db.scalars(
+                    select(AnveshanSupervisorPublication).where(
+                        AnveshanSupervisorPublication.supervisor_id == supervisor_id
+                    )
+                ).all()
+            )
+            for mp in manual_rows:
+                mp_eid = extract_scopus_eid(mp.publication_url)
+                is_dup = any(
+                    publications_are_duplicate(
+                        doi_a=mp.doi,
+                        eid_a=mp_eid,
+                        title_a=mp.title,
+                        year_a=mp.publication_year,
+                        authors_a=mp.authors,
+                        doi_b=sp.doi,
+                        eid_b=sp.scopus_eid,
+                        title_b=sp.title,
+                        year_b=sp.publication_year,
+                        authors_b=sp.co_authors,
+                    )
+                    for sp in sc_pubs
+                )
+                if is_dup:
+                    continue
+                if any(
+                    publications_are_duplicate(
+                        doi_a=mp.doi,
+                        eid_a=mp_eid,
+                        title_a=mp.title,
+                        year_a=mp.publication_year,
+                        authors_a=mp.authors,
+                        doi_b=prev.doi,
+                        eid_b=extract_scopus_eid(prev.publication_url),
+                        title_b=prev.title,
+                        year_b=prev.publication_year,
+                        authors_b=prev.authors,
+                    )
+                    for prev in distinct_manual
+                ):
+                    continue
+                distinct_manual.append(mp)
+
+        total_all = (scopus_indexed or 0) + len(distinct_manual)
+        return scopus_indexed, total_all
 
     @classmethod
     def _get_annual_citation_trends(
@@ -2147,6 +2322,12 @@ class AnveshanScopusService:
             ):
                 raise PhdNotFoundError("Verified public researcher profile not found.")
             pubs, _ = cls._get_profile_publications_and_trends(db, sup_prof)
+            scopus_indexed_count, total_all_count = cls.compute_researcher_publication_counts(
+                db,
+                scopus_prof=sup_prof,
+                supervisor_id=sup.id,
+                scopus_permitted=True,
+            )
             trends, annual_cites_ok = cls._get_annual_citation_trends(db, sup_prof, expose_cites=expose_cites)
             snapshots = cls._get_public_metric_snapshots(db, sup_prof, expose_cites=expose_cites)
             rc = _get_row(db, PhdResearchCentre, sup.research_centre_id) if sup.research_centre_id else None
@@ -2168,6 +2349,8 @@ class AnveshanScopusService:
                 scopus_profile_url=sup_prof.scopus_profile_url,
                 orcid=sup_prof.orcid,
                 total_publications=sup_prof.total_publications,
+                scopus_indexed_publications=scopus_indexed_count,
+                total_all_publications=total_all_count,
                 total_citations=sup_prof.total_citations if expose_cites else None,
                 h_index=sup_prof.h_index if expose_cites else None,
                 last_successful_sync_at=sup_prof.last_successful_sync_at,
@@ -2181,6 +2364,7 @@ class AnveshanScopusService:
                 publications=pubs,
                 yearly_trends=trends,
                 metric_snapshots=snapshots,
+                google_scholar_metrics=cls._get_public_google_scholar_metrics(db, sup.id),
             )
 
         prof = cls._find_profile_for_bundle(db, bundle)
@@ -2208,6 +2392,12 @@ class AnveshanScopusService:
             raise PhdNotFoundError("Verified public researcher profile not found.")
 
         pubs, _ = cls._get_profile_publications_and_trends(db, prof)
+        scopus_indexed_count, total_all_count = cls.compute_researcher_publication_counts(
+            db,
+            scopus_prof=prof,
+            supervisor_id=prof.supervisor_id,
+            scopus_permitted=True,
+        )
         trends, annual_cites_ok = cls._get_annual_citation_trends(db, prof, expose_cites=expose_cites)
         snapshots = cls._get_public_metric_snapshots(db, prof, expose_cites=expose_cites)
 
@@ -2230,6 +2420,8 @@ class AnveshanScopusService:
             scopus_profile_url=prof.scopus_profile_url,
             orcid=prof.orcid,
             total_publications=prof.total_publications,
+            scopus_indexed_publications=scopus_indexed_count,
+            total_all_publications=total_all_count,
             total_citations=prof.total_citations if expose_cites else None,
             h_index=prof.h_index if expose_cites else None,
             last_successful_sync_at=prof.last_successful_sync_at,
@@ -2243,6 +2435,19 @@ class AnveshanScopusService:
             publications=pubs,
             yearly_trends=trends,
             metric_snapshots=snapshots,
+            google_scholar_metrics=(
+                cls._get_public_google_scholar_metrics(db, shared_sup.id)
+                if shared_sup
+                else None
+            ),
+        )
+
+    @classmethod
+    def _get_public_google_scholar_metrics(cls, db: Session, supervisor_id: uuid.UUID):
+        from app.modules.anveshan.services.public_repository_service import AnveshanPublicRepositoryService
+
+        return AnveshanPublicRepositoryService._get_public_google_scholar_metrics(
+            db, supervisor_id, is_identifiers_public=True
         )
 
     @classmethod

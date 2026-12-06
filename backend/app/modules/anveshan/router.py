@@ -9,6 +9,7 @@ Reuses existing canonical database models (`sama_phd_research_centres`, `sama_ph
 services (`PhdRegistryService`), and RBAC guards (`require_phd_all_actors`, `require_phd_manager`)
 without duplicating tables, records, or access-control logic.
 """
+from datetime import datetime, timezone
 import math
 from typing import List, Optional
 import uuid
@@ -63,6 +64,8 @@ from app.modules.anveshan.document_models import (
 )
 from app.modules.anveshan.document_schemas import (
     ManagerDocumentReviewQueueItemOut,
+    SupervisorCvCompletenessOut,
+    SupervisorCvPublishGeneratedRequest,
     SupervisorCvVisibilityRequest,
     SupervisorDocumentApproveRequest,
     SupervisorDocumentOut,
@@ -98,6 +101,7 @@ from app.modules.anveshan.profile_extended_models import (
     AnveshanSupervisorMembership,
     AnveshanSupervisorPatent,
     AnveshanSupervisorProject,
+    AnveshanSupervisorTalk,
 )
 from app.modules.anveshan.profile_extended_schemas import (
     EditorAchievementsUpdate,
@@ -105,6 +109,10 @@ from app.modules.anveshan.profile_extended_schemas import (
     EditorCanonicalScholarSearchItemOut,
     EditorIdentifiersUpdate,
     EditorResearchAreasUpdate,
+    GoogleScholarFetchPreviewOut,
+    GoogleScholarFetchRequest,
+    GoogleScholarMetricsOut,
+    GoogleScholarSaveMetricsRequest,
     SupervisorAwardIn,
     SupervisorConsultancyIn,
     SupervisorCopyrightIn,
@@ -115,7 +123,15 @@ from app.modules.anveshan.profile_extended_schemas import (
     SupervisorPatentIn,
     SupervisorProjectIn,
     SupervisorPublicationIn,
+    SupervisorScholarCompletionUpdateIn,
     SupervisorScholarLinkIn,
+    SupervisorTalkIn,
+)
+from app.modules.anveshan.services.supervisor_cv_generator import (
+    SupervisorCvGeneratorService,
+)
+from app.modules.anveshan.services.google_scholar_service import (
+    GoogleScholarMetricsService,
 )
 from app.modules.anveshan.services.supervisor_profile_extended_service import (
     SupervisorProfileExtendedService,
@@ -125,6 +141,7 @@ from app.modules.anveshan.services.supervisor_document_service import (
     PHOTO_MAX_BYTES,
     SupervisorDocumentService,
     read_bounded_upload,
+    validate_pdf_structure,
 )
 from app.modules.anveshan.supervisor_access_schemas import (
     SupervisorAccessActionReasonRequest,
@@ -155,7 +172,7 @@ from app.schemas.response import ApiResponse
 
 router = APIRouter(
     prefix="/modules/anveshan",
-    tags=["Rig Veda: ANVESHAN — Research & Knowledge Creation"],
+    tags=["Rig Veda: SHODHSETU — Research & Knowledge Creation"],
 )
 
 
@@ -175,7 +192,7 @@ def get_anveshan_status():
     """Architectural status endpoint for ANVESHAN (Research & Knowledge Creation)."""
     return ApiResponse(
         success=True,
-        message="ANVESHAN (Research & Knowledge Creation) pillar active.",
+        message="SHODHSETU (Research & Knowledge Creation) pillar active.",
         data={
             "module_key": "anveshan",
             "veda_domain": "Research & Knowledge Creation",
@@ -880,7 +897,7 @@ def get_anveshan_scopus_analytics(
     analytics = AnveshanScopusService.get_university_analytics(db)
     return ApiResponse(
         success=True,
-        message="ANVESHAN Scopus research analytics retrieved successfully.",
+        message="SHODHSETU Scopus research analytics retrieved successfully.",
         data=analytics,
     )
 
@@ -937,7 +954,7 @@ def list_public_anveshan_researchers(
     )
     return ApiResponse(
         success=True,
-        message="Public ANVESHAN researcher profiles retrieved successfully.",
+        message="Public SHODHSETU researcher profiles retrieved successfully.",
         data=items,
     )
 
@@ -951,7 +968,7 @@ def get_public_anveshan_researcher_profile(
     profile = AnveshanScopusService.get_public_researcher_profile(db, scholar_id)
     return ApiResponse(
         success=True,
-        message="Public ANVESHAN researcher profile retrieved successfully.",
+        message="Public SHODHSETU researcher profile retrieved successfully.",
         data=profile,
     )
 
@@ -1100,7 +1117,7 @@ def get_public_anveshan_repository(
     )
     return ApiResponse(
         success=True,
-        message="ANVESHAN Public Repository retrieved successfully.",
+        message="SHODHSETU Public Repository retrieved successfully.",
         data=repo,
     )
 
@@ -1563,6 +1580,90 @@ def get_authenticated_supervisor_cv(
     return ApiResponse(
         success=True,
         message="Academic CV details retrieved successfully.",
+        data=data,
+    )
+
+
+@router.get(
+    "/supervisor/me/cv/completeness",
+    response_model=ApiResponse[SupervisorCvCompletenessOut],
+)
+def get_authenticated_supervisor_cv_completeness(
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Calculates Academic CV data completeness and missing-field guidance for the Supervisor."""
+    data = SupervisorCvGeneratorService.get_completeness_summary(
+        db, supervisor=sup_actor.supervisor
+    )
+    return ApiResponse(
+        success=True,
+        message="Academic CV completeness summary computed successfully.",
+        data=data,
+    )
+
+
+@router.get("/supervisor/me/cv/generated-preview")
+def preview_authenticated_supervisor_generated_cv(
+    download: bool = Query(default=False),
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Generates and streams a draft Academic CV PDF for the authenticated Supervisor (never auto-published)."""
+    sup = sup_actor.supervisor
+    pdf_bytes = SupervisorCvGeneratorService.generate_cv_pdf_bytes(
+        db,
+        supervisor=sup,
+        include_private_contact=False,
+        include_photo=True,
+    )
+    validate_pdf_structure(pdf_bytes, f"{sup.id}-academic-cv.pdf")
+    disp = "attachment" if download else "inline"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'{disp}; filename="{sup.id}-academic-cv.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.post(
+    "/supervisor/me/cv/publish-generated",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ApiResponse[SupervisorDocumentOut],
+)
+def publish_authenticated_supervisor_generated_cv(
+    request: Request,
+    payload: Optional[SupervisorCvPublishGeneratedRequest] = None,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Generates the latest Academic CV PDF, validates it, uploads to Spaces, and publishes it as current CV."""
+    sup = sup_actor.supervisor
+    pdf_bytes = SupervisorCvGeneratorService.generate_cv_pdf_bytes(
+        db,
+        supervisor=sup,
+        include_private_contact=False,
+        include_photo=True,
+    )
+    validate_pdf_structure(pdf_bytes, "generated-academic-cv.pdf")
+    gen_date_label = datetime.now(timezone.utc).strftime("%d %b %Y")
+    notes = (payload.notes if payload else None) or f"AI-generated Academic CV ({gen_date_label})"
+    filename = f"{sup.full_name or 'academic'}-academic-cv.pdf"
+    data = SupervisorDocumentService.upload_cv_version(
+        db,
+        sup_actor,
+        pdf_bytes,
+        filename,
+        notes,
+        get_request_audit_meta(request),
+    )
+    return ApiResponse(
+        success=True,
+        message="Generated Academic CV published as your current public CV.",
         data=data,
     )
 
@@ -2584,6 +2685,7 @@ _register_owned_crud("historical-scholars", AnveshanSupervisorHistoricalScholar,
 _register_owned_crud("awards", AnveshanSupervisorAward, SupervisorAwardIn, "Award", "ANVESHAN_SUPERVISOR_AWARD")
 _register_owned_crud("fellowships", AnveshanSupervisorFellowship, SupervisorFellowshipIn, "Fellowship", "ANVESHAN_SUPERVISOR_FELLOWSHIP")
 _register_owned_crud("memberships", AnveshanSupervisorMembership, SupervisorMembershipIn, "Membership", "ANVESHAN_SUPERVISOR_MEMBERSHIP")
+_register_owned_crud("talks", AnveshanSupervisorTalk, SupervisorTalkIn, "Invited talk / lecture", "ANVESHAN_SUPERVISOR_TALK")
 
 
 @router.get(
@@ -2632,6 +2734,279 @@ def link_public_profile_editor_canonical_scholar(
         )
     )
     return ApiResponse(success=True, message="Research scholar linked.", data=data)
+
+
+@router.patch(
+    "/public/profile-editor/scholar-links/{supervision_id}",
+    response_model=ApiResponse[SupervisorFullEditorWorkspaceOut],
+)
+def update_public_profile_editor_canonical_scholar_completion(
+    supervision_id: uuid.UUID,
+    payload: SupervisorScholarCompletionUpdateIn,
+    request: Request,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Updates Ph.D. completion status (Ongoing / Complete) and optional completion year on a canonical supervision link."""
+    data = _run_editor_call(
+        lambda: SupervisorProfileExtendedService.update_canonical_scholar_completion(
+            db,
+            session_token=edit_session,
+            csrf_header=x_anveshan_edit_csrf,
+            supervision_id=supervision_id,
+            payload=payload,
+            audit_meta=get_request_audit_meta(request),
+        )
+    )
+    return ApiResponse(success=True, message="Scholar completion status updated.", data=data)
+
+
+@router.get("/public/profile-editor/generated-cv")
+def download_public_profile_editor_generated_cv(
+    download: bool = Query(default=False),
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    db: Session = Depends(get_db),
+):
+    """Generates and streams an Academic CV PDF from the Supervisor's latest canonical profile data."""
+    sup, _, _ = _run_editor_call(
+        lambda: SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=edit_session, csrf_header=None, require_csrf=False
+        )
+    )
+    pdf_bytes = _run_editor_call(
+        lambda: SupervisorCvGeneratorService.generate_cv_pdf_bytes(
+            db, supervisor=sup, include_private_contact=False, include_photo=True
+        )
+    )
+    validate_pdf_structure(pdf_bytes, f"{sup.id}-generated-cv.pdf")
+    disp = "attachment" if download else "inline"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'{disp}; filename="{sup.id}-generated-cv.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get(
+    "/public/profile-editor/cv-completeness",
+    response_model=ApiResponse[SupervisorCvCompletenessOut],
+)
+def get_public_profile_editor_cv_completeness(
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    db: Session = Depends(get_db),
+):
+    """Calculates Academic CV data completeness for the Secret Key Editor session."""
+    sup, _, _ = _run_editor_call(
+        lambda: SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=edit_session, csrf_header=None, require_csrf=False
+        )
+    )
+    data = _run_editor_call(
+        lambda: SupervisorCvGeneratorService.get_completeness_summary(db, supervisor=sup)
+    )
+    return ApiResponse(
+        success=True,
+        message="Academic CV completeness summary computed successfully.",
+        data=data,
+    )
+
+
+@router.post(
+    "/public/profile-editor/publish-generated-cv",
+    response_model=ApiResponse[SupervisorFullEditorWorkspaceOut],
+)
+def publish_public_profile_editor_generated_cv(
+    request: Request,
+    payload: Optional[SupervisorCvPublishGeneratedRequest] = None,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Generates and publishes the latest Academic CV PDF from the Secret Key Editor session."""
+    sup, _, _ = _run_editor_call(
+        lambda: SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+        )
+    )
+    pdf_bytes = _run_editor_call(
+        lambda: SupervisorCvGeneratorService.generate_cv_pdf_bytes(
+            db, supervisor=sup, include_private_contact=False, include_photo=True
+        )
+    )
+    validate_pdf_structure(pdf_bytes, "generated-academic-cv.pdf")
+    filename = f"{sup.full_name or 'academic'}-academic-cv.pdf"
+    data = _run_editor_call(
+        lambda: SupervisorProfileExtendedService.upload_editor_cv(
+            db,
+            session_token=edit_session,
+            csrf_header=x_anveshan_edit_csrf,
+            raw_bytes=pdf_bytes,
+            filename=filename,
+            audit_meta=get_request_audit_meta(request),
+        )
+    )
+    return ApiResponse(
+        success=True,
+        message="Generated Academic CV published as your current public CV.",
+        data=data,
+    )
+
+
+@router.post(
+    "/public/profile-editor/google-scholar/fetch",
+    response_model=ApiResponse[GoogleScholarFetchPreviewOut],
+)
+def fetch_editor_google_scholar_metrics(
+    payload: GoogleScholarFetchRequest,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Attempts permitted Google Scholar metric retrieval for the verified Secret Key Editor session."""
+    sup, _, _ = _run_editor_call(
+        lambda: SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+        )
+    )
+    data = _run_editor_call(
+        lambda: GoogleScholarMetricsService.fetch_metrics_preview(
+            db, supervisor=sup, google_scholar_url=payload.google_scholar_url
+        )
+    )
+    return ApiResponse(success=True, message=data.message, data=data)
+
+
+@router.post(
+    "/public/profile-editor/google-scholar/save",
+    response_model=ApiResponse[SupervisorFullEditorWorkspaceOut],
+)
+def save_editor_google_scholar_metrics(
+    payload: GoogleScholarSaveMetricsRequest,
+    request: Request,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Saves a confirmed Google Scholar metric snapshot for the verified Supervisor (no Manager approval)."""
+    sup, _, exp_dt = _run_editor_call(
+        lambda: SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+        )
+    )
+    _run_editor_call(
+        lambda: GoogleScholarMetricsService.save_metrics_snapshot(
+            db,
+            supervisor=sup,
+            payload=payload,
+            actor_user_id=None,
+            audit_meta=get_request_audit_meta(request),
+        )
+    )
+    ws = _run_editor_call(
+        lambda: SupervisorProfileExtendedService._build_workspace(
+            db, sup=sup, session_expires_at=exp_dt
+        )
+    )
+    return ApiResponse(
+        success=True,
+        message="Google Scholar metrics snapshot saved.",
+        data=ws,
+    )
+
+
+@router.post(
+    "/supervisor/me/google-scholar/fetch",
+    response_model=ApiResponse[GoogleScholarFetchPreviewOut],
+)
+def fetch_authenticated_supervisor_google_scholar_metrics(
+    payload: GoogleScholarFetchRequest,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Attempts permitted Google Scholar metric retrieval for the authenticated Supervisor."""
+    data = GoogleScholarMetricsService.fetch_metrics_preview(
+        db, supervisor=sup_actor.supervisor, google_scholar_url=payload.google_scholar_url
+    )
+    return ApiResponse(success=True, message=data.message, data=data)
+
+
+@router.post(
+    "/supervisor/me/google-scholar/save",
+    response_model=ApiResponse[GoogleScholarMetricsOut],
+)
+def save_authenticated_supervisor_google_scholar_metrics(
+    payload: GoogleScholarSaveMetricsRequest,
+    request: Request,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Saves a confirmed Google Scholar metric snapshot for the authenticated Supervisor."""
+    data = GoogleScholarMetricsService.save_metrics_snapshot(
+        db,
+        supervisor=sup_actor.supervisor,
+        payload=payload,
+        actor_user_id=sup_actor.user_id,
+        audit_meta=get_request_audit_meta(request),
+    )
+    return ApiResponse(success=True, message="Google Scholar metrics snapshot saved.", data=data)
+
+
+@router.get(
+    "/supervisor/me/google-scholar/metrics",
+    response_model=ApiResponse[Optional[GoogleScholarMetricsOut]],
+)
+def get_authenticated_supervisor_google_scholar_metrics(
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Returns the latest successful Google Scholar metric snapshot for the authenticated Supervisor."""
+    data = GoogleScholarMetricsService.get_latest_successful_snapshot(
+        db, sup_actor.supervisor_id
+    )
+    return ApiResponse(
+        success=True,
+        message="Google Scholar metrics retrieved successfully.",
+        data=data,
+    )
+
+
+@router.get("/public/supervisors/{supervisor_id_or_slug}/generated-cv")
+def download_public_supervisor_generated_cv(
+    supervisor_id_or_slug: str,
+    download: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    """Publicly generates and streams an Academic CV PDF from the Supervisor's latest public canonical data."""
+    try:
+        pub_prof = AnveshanPublicRepositoryService.get_public_supervisor_profile(
+            db, supervisor_id_or_slug
+        )
+        from sqlalchemy import select
+        from app.modules.sama_veda.phd.models.registry import PhdSupervisor
+
+        sup = db.scalar(select(PhdSupervisor).where(PhdSupervisor.id == uuid.UUID(pub_prof.id)))
+        if sup is None:
+            raise PhdNotFoundError("Public supervisor profile not found.")
+        pdf_bytes = SupervisorCvGeneratorService.generate_cv_pdf_bytes(
+            db, supervisor=sup, include_private_contact=False
+        )
+        disp = "attachment" if download else "inline"
+        slug = pub_prof.slug or pub_prof.id
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'{disp}; filename="{slug}-academic-cv.pdf"',
+                "Cache-Control": "public, max-age=300",
+            },
+        )
+    except PhdNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.delete(

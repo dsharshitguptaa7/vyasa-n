@@ -3,8 +3,12 @@ import { Button, Modal } from '@vyasa/ui';
 import { config } from '../../../config';
 import { anveshanService } from '../services/anveshanService';
 import { ConfirmDialog } from './ConfirmDialog';
+import { GoogleScholarMetricsEditorPanel } from './GoogleScholarMetricsEditorPanel';
 import type {
+  AdministrativeRoleItem,
   EditorCanonicalScholarSearchItem,
+  EducationalQualificationItem,
+  PhdCompletionStatus,
   SupervisionRole,
   SupervisorAwardItem,
   SupervisorConsultancyItem,
@@ -16,7 +20,15 @@ import type {
   SupervisorProjectItem,
   SupervisorPublicationItem,
   SupervisorScholarItem,
+  SupervisorTalkItem,
+  TalkEntryType,
+  TeachingExperienceItem,
 } from '../types/publicRepository';
+import {
+  extractYouTubeVideoId,
+  getTalkEntryTypeLabel,
+  isValidYouTubeUrl,
+} from '../utils/youtube';
 
 type EditorSectionId =
   | 'basic'
@@ -28,6 +40,7 @@ type EditorSectionId =
   | 'scholars'
   | 'awards'
   | 'cv'
+  | 'talks'
   | 'preview';
 
 const SECTIONS: { id: EditorSectionId; label: string; number: string }[] = [
@@ -40,6 +53,7 @@ const SECTIONS: { id: EditorSectionId; label: string; number: string }[] = [
   { id: 'scholars', number: '7', label: 'Ph.D. Scholars & Supervision' },
   { id: 'awards', number: '8', label: 'Awards, Fellowships & Memberships' },
   { id: 'cv', number: '9', label: 'Achievements & CV' },
+  { id: 'talks', number: '10', label: 'Invited Talks & Lectures' },
   { id: 'preview', number: '★', label: 'Final Profile Preview' },
 ];
 
@@ -84,6 +98,42 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
   // Section 1 state
   const [subjectId, setSubjectId] = useState(ws.subject_id || '');
   const [centreId, setCentreId] = useState(ws.research_centre_id || '');
+  const [eduQuals, setEduQuals] = useState<EducationalQualificationItem[]>(
+    ws.educational_qualifications || []
+  );
+  const [editingQualIdx, setEditingQualIdx] = useState<number | null>(null);
+  const [qualForm, setQualForm] = useState({
+    degree: '',
+    specialization: '',
+    institution: '',
+    passing_year: String(new Date().getFullYear()),
+    details: '',
+  });
+  const [teachingExps, setTeachingExps] = useState<TeachingExperienceItem[]>(
+    ws.teaching_experience || []
+  );
+  const [editingTeachIdx, setEditingTeachIdx] = useState<number | null>(null);
+  const [teachForm, setTeachForm] = useState({
+    institution: '',
+    designation: '',
+    department: '',
+    start_year: String(new Date().getFullYear()),
+    end_year: '',
+    is_current: false,
+    description: '',
+  });
+  const [adminRoles, setAdminRoles] = useState<AdministrativeRoleItem[]>(
+    ws.administrative_roles || []
+  );
+  const [editingRoleIdx, setEditingRoleIdx] = useState<number | null>(null);
+  const [roleForm, setRoleForm] = useState({
+    role: '',
+    institution: '',
+    start_year: String(new Date().getFullYear()),
+    end_year: '',
+    is_current: false,
+    description: '',
+  });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoLocalPreview, setPhotoLocalPreview] = useState<string | null>(null);
   const [photoBlobUrl, setPhotoBlobUrl] = useState<string | null>(null);
@@ -101,6 +151,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
   const [scopusId, setScopusId] = useState(ws.scopus_author_id || '');
   const [wosId, setWosId] = useState(ws.wos_researcher_id || '');
   const [gsUrl, setGsUrl] = useState(ws.google_scholar_url || '');
+  const [vidwanId, setVidwanId] = useState(ws.vidwan_id || '');
 
   // Section 9 state
   const [achievements, setAchievements] = useState(ws.research_achievements || '');
@@ -181,7 +232,14 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
     thesis_submission_date: '',
     degree_award_date: '',
     current_status: 'CURRENTLY_ENROLLED',
+    completion_status: 'ONGOING' as PhdCompletionStatus,
+    completion_year: '',
   });
+  const [editingCanonicalSupId, setEditingCanonicalSupId] = useState<string | null>(null);
+  const [canonicalCompForm, setCanonicalCompForm] = useState<{
+    completion_status: PhdCompletionStatus;
+    completion_year: string;
+  }>({ completion_status: 'ONGOING', completion_year: '' });
 
   const [linkSearchQuery, setLinkSearchQuery] = useState('');
   const [linkSearchResults, setLinkSearchResults] = useState<EditorCanonicalScholarSearchItem[]>([]);
@@ -217,6 +275,26 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
     current_status: 'ACTIVE',
   });
 
+  const [editingTalkId, setEditingTalkId] = useState<string | null>(null);
+  const [talkForm, setTalkForm] = useState<{
+    entry_type: TalkEntryType;
+    title: string;
+    event_date: string;
+    youtube_url: string;
+    organizer: string;
+    venue: string;
+    description: string;
+  }>({
+    entry_type: 'INVITED_TALK',
+    title: '',
+    event_date: '',
+    youtube_url: '',
+    organizer: '',
+    venue: '',
+    description: '',
+  });
+  const [talkConfirmed, setTalkConfirmed] = useState(false);
+
   const [pendingDelete, setPendingDelete] = useState<{
     resource:
       | 'publications'
@@ -228,7 +306,8 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
       | 'scholar-links'
       | 'awards'
       | 'fellowships'
-      | 'memberships';
+      | 'memberships'
+      | 'talks';
     id: string;
     label: string;
     itemName: string;
@@ -331,8 +410,11 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
           anveshanService.patchEditorSection(csrfToken, 'basic', {
             subject_id: subjectId || null,
             research_centre_id: centreId || null,
+            educational_qualifications: eduQuals,
+            teaching_experience: teachingExps,
+            administrative_roles: adminRoles,
           }),
-        'Basic profile assignments saved.'
+        'Basic profile and academic background saved.'
       );
     }
     if (activeSection === 'research') {
@@ -363,6 +445,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
             scopus_author_id: scopusId.trim() || null,
             wos_researcher_id: wosId.trim() || null,
             google_scholar_url: gsUrl.trim() || null,
+            vidwan_id: vidwanId.trim() || null,
           }),
         'Researcher identifiers saved.'
       );
@@ -411,6 +494,8 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
         return ws.awards.length + ws.fellowships.length + ws.memberships.length > 0;
       case 'cv':
         return Boolean(ws.has_cv || ws.research_achievements);
+      case 'talks':
+        return (ws.talks?.length ?? 0) > 0;
       default:
         return false;
     }
@@ -510,7 +595,604 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                 </select>
               </div>
             </div>
-            <div>
+
+            {/* 1.B Educational Qualifications */}
+            <div className="border-t border-slate-200 pt-4 space-y-3" data-testid="editor-subsection-qualifications">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  1.B Educational Qualifications ({eduQuals.length})
+                </h5>
+              </div>
+              {eduQuals.length > 0 && (
+                <div className="space-y-1.5">
+                  {eduQuals.map((q, idx) => (
+                    <div
+                      key={q.id || `qual-${idx}`}
+                      className="rounded border border-slate-200 p-2.5 text-xs flex flex-wrap justify-between items-start gap-2"
+                    >
+                      <div>
+                        <strong>{q.degree}</strong>
+                        {q.specialization ? ` (${q.specialization})` : ''} — {q.institution} ({q.passing_year})
+                        {q.details && <div className="text-slate-600 mt-0.5">{q.details}</div>}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() => {
+                            setEditingQualIdx(idx);
+                            setQualForm({
+                              degree: q.degree,
+                              specialization: q.specialization || '',
+                              institution: q.institution,
+                              passing_year: String(q.passing_year),
+                              details: q.details || '',
+                            });
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() => {
+                            setEduQuals((prev) => prev.filter((_, i) => i !== idx));
+                            setDirty(true);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="rounded border border-slate-200 bg-slate-50 p-3 space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-w-0">
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-qual-degree">Qualification / Degree *</label>
+                    <input
+                      id="ed-qual-degree"
+                      aria-label="Qualification / Degree"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. Ph.D., M.Tech., M.Sc."
+                      value={qualForm.degree}
+                      onChange={(e) => setQualForm({ ...qualForm, degree: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-qual-spec">Specialization / Subject</label>
+                    <input
+                      id="ed-qual-spec"
+                      aria-label="Specialization / Subject"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. Physics, Computer Science (optional)"
+                      value={qualForm.specialization}
+                      onChange={(e) => setQualForm({ ...qualForm, specialization: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-qual-inst">University / Institution *</label>
+                    <input
+                      id="ed-qual-inst"
+                      aria-label="University / Institution"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. CSJMU Kanpur"
+                      value={qualForm.institution}
+                      onChange={(e) => setQualForm({ ...qualForm, institution: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-qual-year">Passing Year *</label>
+                    <input
+                      id="ed-qual-year"
+                      aria-label="Passing Year"
+                      type="number"
+                      min={1950}
+                      max={2100}
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. 2018"
+                      value={qualForm.passing_year}
+                      onChange={(e) => setQualForm({ ...qualForm, passing_year: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0" style={{ gridColumn: '1 / -1' }}>
+                    <label htmlFor="ed-qual-details">Additional Details (optional)</label>
+                    <input
+                      id="ed-qual-details"
+                      aria-label="Qualification Additional Details"
+                      className="phd-input w-full min-w-0"
+                      placeholder="Thesis title, distinction, or fellowship (optional)"
+                      value={qualForm.details}
+                      onChange={(e) => setQualForm({ ...qualForm, details: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                    disabled={!qualForm.degree.trim() || !qualForm.institution.trim() || !qualForm.passing_year}
+                    onClick={() => {
+                      const yr = Number(qualForm.passing_year);
+                      if (!Number.isFinite(yr) || yr < 1950 || yr > 2100) {
+                        setErrorMsg('Passing Year must be between 1950 and 2100.');
+                        return;
+                      }
+                      const entry: EducationalQualificationItem = {
+                        id: editingQualIdx !== null ? eduQuals[editingQualIdx]?.id : undefined,
+                        degree: qualForm.degree.trim(),
+                        specialization: qualForm.specialization.trim() || null,
+                        institution: qualForm.institution.trim(),
+                        passing_year: yr,
+                        details: qualForm.details.trim() || null,
+                      };
+                      const next =
+                        editingQualIdx !== null
+                          ? eduQuals.map((item, i) => (i === editingQualIdx ? entry : item))
+                          : [...eduQuals, entry];
+                      next.sort((a, b) => b.passing_year - a.passing_year);
+                      setEduQuals(next);
+                      setEditingQualIdx(null);
+                      setQualForm({
+                        degree: '',
+                        specialization: '',
+                        institution: '',
+                        passing_year: String(new Date().getFullYear()),
+                        details: '',
+                      });
+                      setDirty(true);
+                    }}
+                  >
+                    {editingQualIdx !== null ? 'Update Qualification' : 'Add Qualification'}
+                  </button>
+                  {editingQualIdx !== null && (
+                    <button
+                      type="button"
+                      className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                      onClick={() => {
+                        setEditingQualIdx(null);
+                        setQualForm({
+                          degree: '',
+                          specialization: '',
+                          institution: '',
+                          passing_year: String(new Date().getFullYear()),
+                          details: '',
+                        });
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 1.C Teaching Experience (Optional) */}
+            <div className="border-t border-slate-200 pt-4 space-y-3" data-testid="editor-subsection-teaching">
+              <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                1.C Teaching Experience (Optional • {teachingExps.length})
+              </h5>
+              {teachingExps.length > 0 && (
+                <div className="space-y-1.5">
+                  {teachingExps.map((t, idx) => (
+                    <div
+                      key={t.id || `teach-${idx}`}
+                      className="rounded border border-slate-200 p-2.5 text-xs flex flex-wrap justify-between items-start gap-2"
+                    >
+                      <div>
+                        <strong>{t.designation}</strong> — {t.institution}
+                        {t.department ? ` (${t.department})` : ''} • {t.start_year} –{' '}
+                        {t.is_current ? 'Present' : t.end_year || '—'}
+                        {t.description && <div className="text-slate-600 mt-0.5">{t.description}</div>}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() => {
+                            setEditingTeachIdx(idx);
+                            setTeachForm({
+                              institution: t.institution,
+                              designation: t.designation,
+                              department: t.department || '',
+                              start_year: String(t.start_year),
+                              end_year: t.end_year ? String(t.end_year) : '',
+                              is_current: Boolean(t.is_current),
+                              description: t.description || '',
+                            });
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() => {
+                            setTeachingExps((prev) => prev.filter((_, i) => i !== idx));
+                            setDirty(true);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="rounded border border-slate-200 bg-slate-50 p-3 space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-w-0">
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-teach-inst">Institution / Organization *</label>
+                    <input
+                      id="ed-teach-inst"
+                      aria-label="Teaching Institution / Organization"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. CSJMU Kanpur"
+                      value={teachForm.institution}
+                      onChange={(e) => setTeachForm({ ...teachForm, institution: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-teach-desig">Designation / Position *</label>
+                    <input
+                      id="ed-teach-desig"
+                      aria-label="Teaching Designation / Position"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. Professor, Assistant Professor"
+                      value={teachForm.designation}
+                      onChange={(e) => setTeachForm({ ...teachForm, designation: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-teach-dept">Department / Subject</label>
+                    <input
+                      id="ed-teach-dept"
+                      aria-label="Teaching Department / Subject"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. Department of Physics (optional)"
+                      value={teachForm.department}
+                      onChange={(e) => setTeachForm({ ...teachForm, department: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0 justify-end">
+                    <label className="text-[11px] font-medium text-slate-600">Current Status</label>
+                    <label className="flex items-center gap-2 text-xs text-slate-700 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Currently Working"
+                        checked={teachForm.is_current}
+                        onChange={(e) =>
+                          setTeachForm({
+                            ...teachForm,
+                            is_current: e.target.checked,
+                            end_year: e.target.checked ? '' : teachForm.end_year,
+                          })
+                        }
+                      />
+                      Currently Working
+                    </label>
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-teach-start">Start Year *</label>
+                    <input
+                      id="ed-teach-start"
+                      aria-label="Teaching Start Year"
+                      type="number"
+                      min={1950}
+                      max={2100}
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. 2016"
+                      value={teachForm.start_year}
+                      onChange={(e) => setTeachForm({ ...teachForm, start_year: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-teach-end">
+                      End Year {teachForm.is_current ? '(disabled while current)' : '(optional)'}
+                    </label>
+                    <input
+                      id="ed-teach-end"
+                      aria-label="Teaching End Year"
+                      type="number"
+                      min={1950}
+                      max={2100}
+                      className="phd-input w-full min-w-0"
+                      placeholder={teachForm.is_current ? 'Present' : 'e.g. 2022'}
+                      disabled={teachForm.is_current}
+                      value={teachForm.is_current ? '' : teachForm.end_year}
+                      onChange={(e) => setTeachForm({ ...teachForm, end_year: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0" style={{ gridColumn: '1 / -1' }}>
+                    <label htmlFor="ed-teach-desc">Description / Responsibilities (optional)</label>
+                    <input
+                      id="ed-teach-desc"
+                      aria-label="Teaching Description / Responsibilities"
+                      className="phd-input w-full min-w-0"
+                      placeholder="Courses taught, academic mentoring, or lab supervision (optional)"
+                      value={teachForm.description}
+                      onChange={(e) => setTeachForm({ ...teachForm, description: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                    disabled={!teachForm.institution.trim() || !teachForm.designation.trim() || !teachForm.start_year}
+                    onClick={() => {
+                      const sYr = Number(teachForm.start_year);
+                      const eYr = !teachForm.is_current && teachForm.end_year ? Number(teachForm.end_year) : null;
+                      if (!Number.isFinite(sYr) || sYr < 1950 || sYr > 2100) {
+                        setErrorMsg('Start Year must be between 1950 and 2100.');
+                        return;
+                      }
+                      if (eYr !== null && (eYr < sYr || eYr > 2100)) {
+                        setErrorMsg('End Year cannot be earlier than Start Year.');
+                        return;
+                      }
+                      const entry: TeachingExperienceItem = {
+                        id: editingTeachIdx !== null ? teachingExps[editingTeachIdx]?.id : undefined,
+                        institution: teachForm.institution.trim(),
+                        designation: teachForm.designation.trim(),
+                        department: teachForm.department.trim() || null,
+                        start_year: sYr,
+                        end_year: teachForm.is_current ? null : eYr,
+                        is_current: teachForm.is_current,
+                        description: teachForm.description.trim() || null,
+                      };
+                      const next =
+                        editingTeachIdx !== null
+                          ? teachingExps.map((item, i) => (i === editingTeachIdx ? entry : item))
+                          : [...teachingExps, entry];
+                      next.sort((a, b) => Number(b.is_current) - Number(a.is_current) || (b.end_year || 9999) - (a.end_year || 9999) || b.start_year - a.start_year);
+                      setTeachingExps(next);
+                      setEditingTeachIdx(null);
+                      setTeachForm({
+                        institution: '',
+                        designation: '',
+                        department: '',
+                        start_year: String(new Date().getFullYear()),
+                        end_year: '',
+                        is_current: false,
+                        description: '',
+                      });
+                      setDirty(true);
+                    }}
+                  >
+                    {editingTeachIdx !== null ? 'Update Teaching Experience' : 'Add Teaching Experience'}
+                  </button>
+                  {editingTeachIdx !== null && (
+                    <button
+                      type="button"
+                      className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                      onClick={() => {
+                        setEditingTeachIdx(null);
+                        setTeachForm({
+                          institution: '',
+                          designation: '',
+                          department: '',
+                          start_year: String(new Date().getFullYear()),
+                          end_year: '',
+                          is_current: false,
+                          description: '',
+                        });
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 1.D Administrative Roles (Optional) */}
+            <div className="border-t border-slate-200 pt-4 space-y-3" data-testid="editor-subsection-admin-roles">
+              <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                1.D Administrative Roles (Optional • {adminRoles.length})
+              </h5>
+              {adminRoles.length > 0 && (
+                <div className="space-y-1.5">
+                  {adminRoles.map((r, idx) => (
+                    <div
+                      key={r.id || `role-${idx}`}
+                      className="rounded border border-slate-200 p-2.5 text-xs flex flex-wrap justify-between items-start gap-2"
+                    >
+                      <div>
+                        <strong>{r.role}</strong> — {r.institution} • {r.start_year} –{' '}
+                        {r.is_current ? 'Present' : r.end_year || '—'}
+                        {r.description && <div className="text-slate-600 mt-0.5">{r.description}</div>}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() => {
+                            setEditingRoleIdx(idx);
+                            setRoleForm({
+                              role: r.role,
+                              institution: r.institution,
+                              start_year: String(r.start_year),
+                              end_year: r.end_year ? String(r.end_year) : '',
+                              is_current: Boolean(r.is_current),
+                              description: r.description || '',
+                            });
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() => {
+                            setAdminRoles((prev) => prev.filter((_, i) => i !== idx));
+                            setDirty(true);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="rounded border border-slate-200 bg-slate-50 p-3 space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-w-0">
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-role-title">Role / Position *</label>
+                    <input
+                      id="ed-role-title"
+                      aria-label="Administrative Role / Position"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. Head of Department, Dean"
+                      value={roleForm.role}
+                      onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-role-inst">Institution / Organization *</label>
+                    <input
+                      id="ed-role-inst"
+                      aria-label="Administrative Institution / Organization"
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. CSJMU Kanpur"
+                      value={roleForm.institution}
+                      onChange={(e) => setRoleForm({ ...roleForm, institution: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-role-start">Start Year *</label>
+                    <input
+                      id="ed-role-start"
+                      aria-label="Administrative Start Year"
+                      type="number"
+                      min={1950}
+                      max={2100}
+                      className="phd-input w-full min-w-0"
+                      placeholder="e.g. 2022"
+                      value={roleForm.start_year}
+                      onChange={(e) => setRoleForm({ ...roleForm, start_year: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0">
+                    <label htmlFor="ed-role-end">
+                      End Year {roleForm.is_current ? '(disabled while current)' : '(optional)'}
+                    </label>
+                    <input
+                      id="ed-role-end"
+                      aria-label="Administrative End Year"
+                      type="number"
+                      min={1950}
+                      max={2100}
+                      className="phd-input w-full min-w-0"
+                      placeholder={roleForm.is_current ? 'Present' : 'e.g. 2025'}
+                      disabled={roleForm.is_current}
+                      value={roleForm.is_current ? '' : roleForm.end_year}
+                      onChange={(e) => setRoleForm({ ...roleForm, end_year: e.target.value })}
+                    />
+                  </div>
+                  <div className="phd-field min-w-0" style={{ gridColumn: '1 / -1' }}>
+                    <label className="flex items-center gap-2 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        aria-label="Currently Holding Role"
+                        checked={roleForm.is_current}
+                        onChange={(e) =>
+                          setRoleForm({
+                            ...roleForm,
+                            is_current: e.target.checked,
+                            end_year: e.target.checked ? '' : roleForm.end_year,
+                          })
+                        }
+                      />
+                      Currently Holding Role
+                    </label>
+                  </div>
+                  <div className="phd-field min-w-0" style={{ gridColumn: '1 / -1' }}>
+                    <label htmlFor="ed-role-desc">Description / Responsibilities (optional)</label>
+                    <input
+                      id="ed-role-desc"
+                      aria-label="Administrative Description / Responsibilities"
+                      className="phd-input w-full min-w-0"
+                      placeholder="Key governance or administrative responsibilities (optional)"
+                      value={roleForm.description}
+                      onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                    disabled={!roleForm.role.trim() || !roleForm.institution.trim() || !roleForm.start_year}
+                    onClick={() => {
+                      const sYr = Number(roleForm.start_year);
+                      const eYr = !roleForm.is_current && roleForm.end_year ? Number(roleForm.end_year) : null;
+                      if (!Number.isFinite(sYr) || sYr < 1950 || sYr > 2100) {
+                        setErrorMsg('Start Year must be between 1950 and 2100.');
+                        return;
+                      }
+                      if (eYr !== null && (eYr < sYr || eYr > 2100)) {
+                        setErrorMsg('End Year cannot be earlier than Start Year.');
+                        return;
+                      }
+                      const entry: AdministrativeRoleItem = {
+                        id: editingRoleIdx !== null ? adminRoles[editingRoleIdx]?.id : undefined,
+                        role: roleForm.role.trim(),
+                        institution: roleForm.institution.trim(),
+                        start_year: sYr,
+                        end_year: roleForm.is_current ? null : eYr,
+                        is_current: roleForm.is_current,
+                        description: roleForm.description.trim() || null,
+                      };
+                      const next =
+                        editingRoleIdx !== null
+                          ? adminRoles.map((item, i) => (i === editingRoleIdx ? entry : item))
+                          : [...adminRoles, entry];
+                      next.sort((a, b) => Number(b.is_current) - Number(a.is_current) || (b.end_year || 9999) - (a.end_year || 9999) || b.start_year - a.start_year);
+                      setAdminRoles(next);
+                      setEditingRoleIdx(null);
+                      setRoleForm({
+                        role: '',
+                        institution: '',
+                        start_year: String(new Date().getFullYear()),
+                        end_year: '',
+                        is_current: false,
+                        description: '',
+                      });
+                      setDirty(true);
+                    }}
+                  >
+                    {editingRoleIdx !== null ? 'Update Administrative Role' : 'Add Administrative Role'}
+                  </button>
+                  {editingRoleIdx !== null && (
+                    <button
+                      type="button"
+                      className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                      onClick={() => {
+                        setEditingRoleIdx(null);
+                        setRoleForm({
+                          role: '',
+                          institution: '',
+                          start_year: String(new Date().getFullYear()),
+                          end_year: '',
+                          is_current: false,
+                          description: '',
+                        });
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-200 pt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-slate-600">
+                Save to persist Department, Research Centre, Qualifications, Teaching Experience &amp; Administrative Roles.
+              </span>
               <button
                 type="button"
                 className="vyasa-btn vyasa-btn--primary vyasa-btn--sm"
@@ -521,8 +1203,11 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                       anveshanService.patchEditorSection(csrfToken, 'basic', {
                         subject_id: subjectId || null,
                         research_centre_id: centreId || null,
+                        educational_qualifications: eduQuals,
+                        teaching_experience: teachingExps,
+                        administrative_roles: adminRoles,
                       }),
-                    'Basic profile assignments saved.'
+                    'Basic profile and academic background saved.'
                   )
                 }
               >
@@ -780,6 +1465,19 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                   }}
                 />
               </div>
+              <div className="phd-field">
+                <label htmlFor="ed-vidwan">VIDWAN ID</label>
+                <input
+                  id="ed-vidwan"
+                  className="phd-input"
+                  placeholder="e.g. 123456"
+                  value={vidwanId}
+                  onChange={(e) => {
+                    setVidwanId(e.target.value);
+                    setDirty(true);
+                  }}
+                />
+              </div>
             </div>
             <button
               type="button"
@@ -793,6 +1491,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                       scopus_author_id: scopusId.trim() || null,
                       wos_researcher_id: wosId.trim() || null,
                       google_scholar_url: gsUrl.trim() || null,
+                      vidwan_id: vidwanId.trim() || null,
                     }),
                   'Researcher identifiers saved.'
                 )
@@ -800,6 +1499,17 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
             >
               {busy ? 'Saving...' : 'Save Section'}
             </button>
+
+            <GoogleScholarMetricsEditorPanel
+              csrfToken={csrfToken}
+              gsUrl={gsUrl}
+              savedMetrics={ws.google_scholar_metrics}
+              latestAttempt={ws.google_scholar_latest_attempt}
+              onWorkspaceUpdated={(next) => {
+                syncFromWorkspace(next);
+                onWorkspaceUpdated();
+              }}
+            />
           </div>
         );
 
@@ -1434,7 +2144,9 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                   {s.is_editable ? 'Historical (Self-Reported)' : 'Institutional Record (Read-Only)'}
                 </span>
                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700">
-                  {s.status_group.replace(/_/g, ' ')}
+                  {s.completion_status === 'COMPLETE'
+                    ? `Complete${s.completion_year ? ` (${s.completion_year})` : ''}`
+                    : 'Ongoing'}
                 </span>
                 {s.source === 'INSTITUTIONAL_CANONICAL' && s.is_current === false && (
                   <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600">
@@ -1443,10 +2155,92 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                 )}
               </div>
               <div className="mt-1 text-slate-600">
-                Reg: {s.registration_number || '—'} • {s.department || '—'} • {s.research_topic || '—'}
+                Reg: {s.registration_number || '—'}
+                {s.batch ? ` • Batch: ${s.batch}` : ''} • {s.department || '—'} • {s.research_topic || '—'}
               </div>
+              {!s.is_editable && s.supervision_id && editingCanonicalSupId === s.supervision_id && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded bg-slate-50 p-2">
+                  <select
+                    aria-label="Canonical Scholar Completion Status"
+                    className="phd-input"
+                    value={canonicalCompForm.completion_status}
+                    onChange={(e) => {
+                      const nextSt = e.target.value as PhdCompletionStatus;
+                      setCanonicalCompForm({
+                        completion_status: nextSt,
+                        completion_year: nextSt === 'ONGOING' ? '' : canonicalCompForm.completion_year,
+                      });
+                    }}
+                  >
+                    <option value="ONGOING">Ongoing</option>
+                    <option value="COMPLETE">Complete</option>
+                  </select>
+                  {canonicalCompForm.completion_status === 'COMPLETE' && (
+                    <input
+                      aria-label="Canonical Scholar Completion Year"
+                      type="number"
+                      min={1950}
+                      max={2100}
+                      className="phd-input"
+                      placeholder="Completion Year (optional)"
+                      value={canonicalCompForm.completion_year}
+                      onChange={(e) =>
+                        setCanonicalCompForm({ ...canonicalCompForm, completion_year: e.target.value })
+                      }
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="vyasa-btn vyasa-btn--primary vyasa-btn--sm"
+                    disabled={busy}
+                    onClick={() => {
+                      const supId = s.supervision_id!;
+                      const yr =
+                        canonicalCompForm.completion_status === 'COMPLETE' && canonicalCompForm.completion_year
+                          ? Number(canonicalCompForm.completion_year)
+                          : null;
+                      void runAction(async () => {
+                        const next = await anveshanService.updateEditorCanonicalScholarCompletion(
+                          csrfToken,
+                          supId,
+                          {
+                            completion_status: canonicalCompForm.completion_status,
+                            completion_year: yr,
+                          }
+                        );
+                        setEditingCanonicalSupId(null);
+                        return next;
+                      }, 'Scholar completion status updated.');
+                    }}
+                  >
+                    Save Status
+                  </button>
+                  <button
+                    type="button"
+                    className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                    onClick={() => setEditingCanonicalSupId(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
             </div>
             <div className="flex gap-1.5 items-start">
+              {!s.is_editable && s.supervision_id && (
+                <button
+                  type="button"
+                  className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                  onClick={() => {
+                    setEditingCanonicalSupId(s.supervision_id!);
+                    setCanonicalCompForm({
+                      completion_status: s.completion_status === 'COMPLETE' ? 'COMPLETE' : 'ONGOING',
+                      completion_year: s.completion_year ? String(s.completion_year) : '',
+                    });
+                  }}
+                >
+                  Status
+                </button>
+              )}
               {!s.is_editable && s.supervision_id && s.is_current !== false && (
                 <button
                   type="button"
@@ -1484,6 +2278,8 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                         thesis_submission_date: s.thesis_submission_date || '',
                         degree_award_date: s.degree_award_date || '',
                         current_status: s.status_group,
+                        completion_status: s.completion_status === 'COMPLETE' ? 'COMPLETE' : 'ONGOING',
+                        completion_year: s.completion_year ? String(s.completion_year) : '',
                       });
                     }}
                   >
@@ -1535,7 +2331,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
               Section 7: Ph.D. Scholars &amp; Research Supervision ({ws.scholars.length})
             </h4>
             <div className="rounded border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
-              Official institutional scholar fields are read-only here. Link existing ANVESHAN Research Scholars under Supervisor or Co-Supervisor roles, or add external/historical records separately below.
+              Official institutional scholar fields are read-only here. Link existing SHODHSETU Research Scholars under Supervisor or Co-Supervisor roles, or add external/historical records separately below.
             </div>
 
             <div className="space-y-2">
@@ -1560,10 +2356,10 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
               )}
             </div>
 
-            {/* Workflow A: Link Existing ANVESHAN Research Scholar */}
+            {/* Workflow A: Link Existing SHODHSETU Research Scholar */}
             <div className="rounded border border-slate-200 bg-white p-3 space-y-2.5">
               <div className="text-xs font-semibold text-slate-900">
-                A. Link Existing Research Scholar (ANVESHAN Repository)
+                A. Link Existing Research Scholar (SHODHSETU Repository)
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <select
@@ -1723,13 +2519,34 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                 <select
                   aria-label="Historical Scholar Status"
                   className="phd-input"
-                  value={histScholarForm.current_status}
-                  onChange={(e) => setHistScholarForm({ ...histScholarForm, current_status: e.target.value })}
+                  value={histScholarForm.completion_status}
+                  onChange={(e) => {
+                    const nextComp = e.target.value as PhdCompletionStatus;
+                    setHistScholarForm({
+                      ...histScholarForm,
+                      completion_status: nextComp,
+                      current_status: nextComp === 'COMPLETE' ? 'DEGREE_AWARDED' : 'CURRENTLY_ENROLLED',
+                      completion_year: nextComp === 'ONGOING' ? '' : histScholarForm.completion_year,
+                    });
+                  }}
                 >
-                  <option value="CURRENTLY_ENROLLED">Currently Enrolled</option>
-                  <option value="THESIS_SUBMITTED">Thesis Submitted</option>
-                  <option value="DEGREE_AWARDED">Degree Awarded</option>
+                  <option value="ONGOING">Ongoing</option>
+                  <option value="COMPLETE">Complete</option>
                 </select>
+                {histScholarForm.completion_status === 'COMPLETE' && (
+                  <input
+                    aria-label="Historical Completion Year"
+                    type="number"
+                    min={1950}
+                    max={2100}
+                    className="phd-input"
+                    placeholder="Completion Year (optional)"
+                    value={histScholarForm.completion_year}
+                    onChange={(e) =>
+                      setHistScholarForm({ ...histScholarForm, completion_year: e.target.value })
+                    }
+                  />
+                )}
                 <input
                   aria-label="Historical Research Topic"
                   className="phd-input"
@@ -1744,13 +2561,23 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                 disabled={busy || !histScholarForm.scholar_name.trim()}
                 onClick={() => {
                   const payload = {
-                    ...histScholarForm,
+                    scholar_name: histScholarForm.scholar_name.trim(),
                     registration_number: histScholarForm.registration_number.trim() || null,
                     department: histScholarForm.department.trim() || null,
                     research_topic: histScholarForm.research_topic.trim() || null,
+                    supervision_role: histScholarForm.supervision_role,
                     registration_date: histScholarForm.registration_date || null,
                     thesis_submission_date: histScholarForm.thesis_submission_date || null,
                     degree_award_date: histScholarForm.degree_award_date || null,
+                    current_status:
+                      histScholarForm.completion_status === 'COMPLETE'
+                        ? 'DEGREE_AWARDED'
+                        : 'CURRENTLY_ENROLLED',
+                    completion_status: histScholarForm.completion_status,
+                    completion_year:
+                      histScholarForm.completion_status === 'COMPLETE' && histScholarForm.completion_year
+                        ? Number(histScholarForm.completion_year)
+                        : null,
                   };
                   void runAction(async () => {
                     const next = editingHistScholarId
@@ -1776,6 +2603,8 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                       thesis_submission_date: '',
                       degree_award_date: '',
                       current_status: 'CURRENTLY_ENROLLED',
+                      completion_status: 'ONGOING',
+                      completion_year: '',
                     });
                     return next;
                   }, 'Historical supervision record saved.');
@@ -1999,10 +2828,296 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                     Preview CV
                   </button>
                 )}
+                <a
+                  href={`${config.apiBaseUrl}/modules/anveshan/public/profile-editor/generated-cv?download=true`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                >
+                  Download Generated Academic CV (PDF)
+                </a>
               </div>
             </div>
           </div>
         );
+
+      case 'talks': {
+        const sortedTalks = [...(ws.talks || [])].sort((a, b) =>
+          (b.event_date || '').localeCompare(a.event_date || '')
+        );
+        const ytTrimmed = talkForm.youtube_url.trim();
+        const ytInvalid = Boolean(ytTrimmed) && !isValidYouTubeUrl(ytTrimmed);
+        const canSubmitTalk =
+          !busy &&
+          Boolean(talkForm.title.trim()) &&
+          Boolean(talkForm.event_date) &&
+          !ytInvalid &&
+          talkConfirmed;
+
+        const resetTalkForm = () => {
+          setEditingTalkId(null);
+          setTalkForm({
+            entry_type: 'INVITED_TALK',
+            title: '',
+            event_date: '',
+            youtube_url: '',
+            organizer: '',
+            venue: '',
+            description: '',
+          });
+          setTalkConfirmed(false);
+        };
+
+        const handleSaveTalk = () => {
+          if (!talkConfirmed) {
+            setErrorMsg('Please confirm the accuracy checkbox before saving this entry.');
+            return;
+          }
+          if (ytInvalid) {
+            setErrorMsg(
+              'YouTube URL must be a valid youtube.com/watch?v=..., youtu.be/..., youtube.com/embed/..., or youtube.com/shorts/... URL.'
+            );
+            return;
+          }
+          const payload = {
+            entry_type: talkForm.entry_type,
+            title: talkForm.title.trim(),
+            event_date: talkForm.event_date,
+            youtube_url: ytTrimmed || null,
+            organizer: talkForm.organizer.trim() || null,
+            venue: talkForm.venue.trim() || null,
+            description: talkForm.description.trim() || null,
+          };
+          void runAction(async () => {
+            const next = editingTalkId
+              ? await anveshanService.updateEditorRecord(csrfToken, 'talks', editingTalkId, payload)
+              : await anveshanService.createEditorRecord(csrfToken, 'talks', payload);
+            resetTalkForm();
+            return next;
+          }, editingTalkId ? 'Invited talk / lecture updated.' : 'Invited talk / lecture added.');
+        };
+
+        return (
+          <div className="space-y-4" data-testid="editor-talks-section">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">
+                  Section 10: Invited Talks &amp; Lectures ({sortedTalks.length})
+                </h4>
+                <p className="text-xs text-slate-600">
+                  Record keynote addresses, invited talks, and academic lectures. Optionally link a YouTube recording.
+                </p>
+              </div>
+            </div>
+
+            {sortedTalks.length > 0 ? (
+              <div className="space-y-2">
+                {sortedTalks.map((tk: SupervisorTalkItem) => {
+                  const vid = tk.youtube_video_id || extractYouTubeVideoId(tk.youtube_url);
+                  return (
+                    <div
+                      key={tk.id}
+                      className="rounded border border-slate-200 p-3 text-xs flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              tk.entry_type === 'INVITED_TALK'
+                                ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                                : 'bg-teal-50 text-teal-800 border border-teal-200'
+                            }`}
+                          >
+                            {getTalkEntryTypeLabel(tk.entry_type)}
+                          </span>
+                          <strong className="text-slate-900">{tk.title}</strong>
+                        </div>
+                        <div className="text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+                          <span>Date: {tk.event_date}</span>
+                          {tk.organizer && <span>• {tk.organizer}</span>}
+                          {tk.venue && <span>• {tk.venue}</span>}
+                          {vid && <span className="text-emerald-700 font-medium">• YouTube Video Linked</span>}
+                        </div>
+                        {tk.description && <p className="text-slate-600 m-0">{tk.description}</p>}
+                      </div>
+                      <div className="flex gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() => {
+                            setEditingTalkId(tk.id);
+                            setTalkForm({
+                              entry_type: tk.entry_type,
+                              title: tk.title,
+                              event_date: tk.event_date,
+                              youtube_url: tk.youtube_url || '',
+                              organizer: tk.organizer || '',
+                              venue: tk.venue || '',
+                              description: tk.description || '',
+                            });
+                            setTalkConfirmed(false);
+                          }}
+                        >
+                          Edit Entry
+                        </button>
+                        <button
+                          type="button"
+                          className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                          onClick={() =>
+                            setPendingDelete({
+                              resource: 'talks',
+                              id: tk.id,
+                              label: getTalkEntryTypeLabel(tk.entry_type),
+                              itemName: tk.title,
+                              okText: 'Invited talk / lecture removed.',
+                            })
+                          }
+                        >
+                          Remove Entry
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600">
+                No invited talks or lectures added yet. Use the form below to add your first entry.
+              </div>
+            )}
+
+            <div className="rounded border border-slate-200 bg-slate-50 p-3 space-y-3">
+              <div className="text-xs font-semibold text-slate-800">
+                {editingTalkId ? 'Edit Invited Talk / Lecture' : 'Add Invited Talk / Lecture'}
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="phd-field">
+                  <label htmlFor="ed-talk-type">Type *</label>
+                  <select
+                    id="ed-talk-type"
+                    className="phd-select"
+                    value={talkForm.entry_type}
+                    onChange={(e) =>
+                      setTalkForm({ ...talkForm, entry_type: e.target.value as TalkEntryType })
+                    }
+                  >
+                    <option value="INVITED_TALK">Invited Talk</option>
+                    <option value="LECTURE">Lecture</option>
+                  </select>
+                </div>
+                <div className="phd-field">
+                  <label htmlFor="ed-talk-date">Date *</label>
+                  <input
+                    id="ed-talk-date"
+                    type="date"
+                    className="phd-input"
+                    value={talkForm.event_date}
+                    onChange={(e) => setTalkForm({ ...talkForm, event_date: e.target.value })}
+                  />
+                </div>
+                <div className="phd-field sm:col-span-2">
+                  <label htmlFor="ed-talk-title">Title / Topic *</label>
+                  <input
+                    id="ed-talk-title"
+                    className="phd-input"
+                    placeholder="e.g., Keynote on Foundation Models for Scientific Discovery"
+                    value={talkForm.title}
+                    onChange={(e) => setTalkForm({ ...talkForm, title: e.target.value })}
+                  />
+                </div>
+                <div className="phd-field">
+                  <label htmlFor="ed-talk-organizer">Organizer / Institution</label>
+                  <input
+                    id="ed-talk-organizer"
+                    className="phd-input"
+                    placeholder="e.g., IIT Delhi / IEEE India"
+                    value={talkForm.organizer}
+                    onChange={(e) => setTalkForm({ ...talkForm, organizer: e.target.value })}
+                  />
+                </div>
+                <div className="phd-field">
+                  <label htmlFor="ed-talk-venue">Event / Venue</label>
+                  <input
+                    id="ed-talk-venue"
+                    className="phd-input"
+                    placeholder="e.g., National AI Symposium, New Delhi"
+                    value={talkForm.venue}
+                    onChange={(e) => setTalkForm({ ...talkForm, venue: e.target.value })}
+                  />
+                </div>
+                <div className="phd-field sm:col-span-2">
+                  <label htmlFor="ed-talk-youtube">YouTube Video URL (optional)</label>
+                  <input
+                    id="ed-talk-youtube"
+                    type="url"
+                    className="phd-input"
+                    placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                    value={talkForm.youtube_url}
+                    onChange={(e) => setTalkForm({ ...talkForm, youtube_url: e.target.value })}
+                  />
+                  {ytInvalid && (
+                    <span className="text-[11px] text-red-600 mt-0.5 block" role="alert">
+                      Enter a valid YouTube URL (youtube.com/watch?v=..., youtu.be/..., youtube.com/embed/..., or youtube.com/shorts/...).
+                    </span>
+                  )}
+                </div>
+                <div className="phd-field sm:col-span-2">
+                  <label htmlFor="ed-talk-desc">Short Description (optional)</label>
+                  <textarea
+                    id="ed-talk-desc"
+                    className="phd-textarea"
+                    rows={2}
+                    placeholder="Brief summary of the talk or lecture..."
+                    value={talkForm.description}
+                    onChange={(e) => setTalkForm({ ...talkForm, description: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <label
+                htmlFor="ed-talk-confirm"
+                className="flex items-start gap-2 rounded border border-slate-200 bg-white p-2.5 text-xs text-slate-700 cursor-pointer"
+              >
+                <input
+                  id="ed-talk-confirm"
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={talkConfirmed}
+                  onChange={(e) => setTalkConfirmed(e.target.checked)}
+                />
+                <span>
+                  I confirm that the above Invited Talk / Lecture details are accurate and ready to publish to my public portfolio.
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="vyasa-btn vyasa-btn--primary vyasa-btn--sm"
+                  disabled={!canSubmitTalk}
+                  onClick={handleSaveTalk}
+                >
+                  {busy
+                    ? 'Saving...'
+                    : editingTalkId
+                      ? 'Save Section'
+                      : 'Add Entry'}
+                </button>
+                {editingTalkId && (
+                  <button
+                    type="button"
+                    className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                    disabled={busy}
+                    onClick={resetTalkForm}
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      }
 
       case 'preview':
         return (
@@ -2025,6 +3140,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
               <div className="rounded border border-slate-200 p-2">Awards: <strong>{ws.awards.length}</strong></div>
               <div className="rounded border border-slate-200 p-2">Fellowships: <strong>{ws.fellowships.length}</strong></div>
               <div className="rounded border border-slate-200 p-2">Memberships: <strong>{ws.memberships.length}</strong></div>
+              <div className="rounded border border-slate-200 p-2">Invited Talks &amp; Lectures: <strong>{(ws.talks || []).length}</strong></div>
             </div>
           </div>
         );

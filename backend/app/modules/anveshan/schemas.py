@@ -66,6 +66,7 @@ class ResearchScholarItemOut(BaseModel):
     supervisor_name: Optional[str] = None
     supervisor_designation: Optional[str] = None
     co_supervisor_name: Optional[str] = None
+    batch: Optional[str] = None
     registration_date: Optional[date] = None
     registration_year: Optional[int] = None
     research_title: Optional[str] = None
@@ -130,6 +131,7 @@ class ResearchScholarUpdateRequest(BaseModel):
     research_centre_id: Optional[uuid.UUID] = None
     campus_or_college: Optional[str] = Field(default=None, max_length=200)
     co_supervisor_name: Optional[str] = Field(default=None, max_length=200)
+    batch: Optional[str] = Field(default=None, max_length=60)
     registration_date: Optional[date] = None
     research_title: Optional[str] = Field(default=None, max_length=2000)
     research_area: Optional[str] = Field(default=None, max_length=2000)
@@ -148,6 +150,7 @@ class ResearchScholarUpdateRequest(BaseModel):
         "department",
         "campus_or_college",
         "co_supervisor_name",
+        "batch",
         "research_title",
         "research_area",
         "profile_photo_url",
@@ -180,6 +183,7 @@ class ResearchScholarCreateRequest(BaseModel):
     campus_or_college: Optional[str] = Field(default=None, max_length=200)
     supervisor_id: Optional[uuid.UUID] = None
     co_supervisor_name: Optional[str] = Field(default=None, max_length=200)
+    batch: Optional[str] = Field(default=None, max_length=60)
     registration_date: Optional[date] = None
     research_title: Optional[str] = Field(default=None, max_length=2000)
     research_area: Optional[str] = Field(default=None, max_length=2000)
@@ -199,6 +203,7 @@ class ResearchScholarCreateRequest(BaseModel):
         "department",
         "campus_or_college",
         "co_supervisor_name",
+        "batch",
         "research_title",
         "research_area",
         "profile_photo_url",

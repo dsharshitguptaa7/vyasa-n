@@ -96,7 +96,7 @@ export const AnveshanScholarDetailPage: React.FC = () => {
               &larr; Back to Research Scholars Directory
             </Link>
             <SectionHeading
-              eyebrow="ANVESHAN | RESEARCH SCHOLAR PROFILE"
+              eyebrow="SHODHSETU | RESEARCH SCHOLAR PROFILE"
               title={detail?.scholar_name || 'Research Scholar Profile'}
               description="Official university research scholar profile, academic affiliation, and supervision history."
             />

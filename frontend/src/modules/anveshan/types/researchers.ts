@@ -140,8 +140,11 @@ export interface ResearcherProfileFull {
   publications: ScopusPublicationItem[];
   research_metrics: {
     total_publications?: number | null;
+    scopus_indexed_publications?: number | null;
+    total_all_publications?: number | null;
     total_citations?: number | null;
     h_index?: number | null;
+    last_successful_sync_at?: string | null;
     citation_count_by_year?: Record<string, number>;
     metrics_entitlement_status?: string;
     attribution?: string | null;
@@ -341,4 +344,29 @@ export interface ManagerDocumentReviewQueueItem {
   archived_at?: string | null;
   archive_reason?: string | null;
   created_at: string;
+}
+
+export interface SupervisorCvCompletenessSection {
+  key: string;
+  label: string;
+  available: boolean;
+  count?: number | null;
+  status_text: string;
+  guidance?: string | null;
+}
+
+export interface SupervisorCvCompleteness {
+  supervisor_id: string;
+  supervisor_name: string;
+  generated_at: string;
+  data_coverage_date: string;
+  has_existing_cv: boolean;
+  current_cv_filename?: string | null;
+  current_cv_version_number?: number | null;
+  current_cv_updated_at?: string | null;
+  completeness_percentage: number;
+  available_sections_count: number;
+  total_sections_count: number;
+  sections: SupervisorCvCompletenessSection[];
+  missing_guidance: string[];
 }

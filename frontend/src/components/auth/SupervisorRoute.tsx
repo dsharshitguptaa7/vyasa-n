@@ -27,14 +27,14 @@ export const SupervisorRoute: React.FC<SupervisorRouteProps> = ({ children }) =>
     return (
       <PageContainer narrow style={{ paddingTop: '60px', paddingBottom: '60px' }}>
         <SectionHeading
-          eyebrow="ANVESHAN | SUPERVISOR SELF-SERVICE"
+          eyebrow="SHODHSETU | SUPERVISOR SELF-SERVICE"
           title="Access Restricted"
-          description="This portal is reserved for authenticated ANVESHAN Supervisors with Manager-enabled self-service access."
+          description="This portal is reserved for authenticated SHODHSETU Supervisors with Manager-enabled self-service access."
         />
         <Card>
           <p style={{ margin: 0, color: '#475569' }}>
             {isSuperAdmin
-              ? 'Super Admin platform accounts are excluded from ANVESHAN Supervisor self-service.'
+              ? 'Super Admin platform accounts are excluded from SHODHSETU Supervisor self-service.'
               : 'Your account does not carry the Supervisor self-service role.'}
           </p>
         </Card>

@@ -11,6 +11,7 @@ import {
 } from '../components/AnveshanPublicProfileWorkspace';
 import { PublicProfileUpdateModal, readStoredEditorCsrf } from '../components/PublicProfileUpdateModal';
 import { PdfDocumentViewer } from '../components/PdfDocumentViewer';
+import { SupervisorTalksSection } from '../components/SupervisorTalksSection';
 import { anveshanService } from '../services/anveshanService';
 import { PublicSupervisorProfile } from '../types/publicRepository';
 import { SCHOLAR_STATUS_LABELS } from '../types/scholars';
@@ -28,6 +29,7 @@ type PortfolioSectionId =
   | 'ip'
   | 'supervision'
   | 'awards'
+  | 'talks'
   | 'cv';
 
 function getSupervisionRoleBadge(role?: string | null): {
@@ -98,6 +100,7 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
       (profile.awards?.length ?? 0) +
       (profile.fellowships?.length ?? 0) +
       (profile.memberships?.length ?? 0);
+    const talksCount = profile.talks?.length ?? 0;
 
     return [
       {
@@ -111,9 +114,15 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
         id: 'background',
         label: 'Academic Background',
         icon: 'background',
-        description: 'Approved academic qualifications and institutional appointment.',
+        description:
+          'Educational qualifications, teaching experience, administrative roles, and institutional appointment.',
         available: Boolean(
-          profile.academic_qualifications || profile.designation || profile.department_or_subject
+          profile.academic_qualifications ||
+            profile.designation ||
+            profile.department_or_subject ||
+            (profile.educational_qualifications?.length ?? 0) > 0 ||
+            (profile.teaching_experience?.length ?? 0) > 0 ||
+            (profile.administrative_roles?.length ?? 0) > 0
         ),
       },
       {
@@ -188,6 +197,14 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
         available: awardsCount > 0 || Boolean(profile.professional_recognitions),
       },
       {
+        id: 'talks',
+        label: 'Invited Talks & Lectures',
+        icon: 'talks',
+        count: talksCount,
+        description: 'Keynote addresses, invited talks, and academic lectures.',
+        available: talksCount > 0,
+      },
+      {
         id: 'cv',
         label: 'CV & Documents',
         icon: 'cv',
@@ -219,7 +236,7 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
       breadcrumbs={
         breadcrumbs || [
           { label: 'Home', to: '/' },
-          { label: 'ANVESHAN', to: '/anveshan' },
+          { label: 'SHODHSETU', to: '/anveshan' },
           { label: 'Supervisor Directory', to: '/anveshan/supervisors' },
           { label: profile?.full_name || 'Academic Profile' },
         ]
@@ -247,11 +264,18 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
               orcid: profile.orcid,
               wosResearcherId: profile.wos_researcher_id,
               googleScholarUrl: profile.google_scholar_url,
+              vidwanId: profile.vidwan_id,
+              vidwanUrl: profile.vidwan_url,
               totalPublications: profile.total_publications,
+              scopusIndexedPublications: profile.scopus_indexed_publications ?? profile.total_publications,
+              totalAllPublications: profile.total_all_publications ?? profile.total_publications,
               totalCitations: profile.total_citations,
-              hIndex: profile.h_index,
+              hIndex: profile.google_scholar_metrics?.h_index_all ?? null,
               lastSyncedAt: profile.last_scopus_sync_at,
-              attribution: profile.attribution,
+              attribution:
+                profile.attribution || profile.google_scholar_metrics
+                  ? 'Publications and Citations: Scopus (Elsevier) • H-Index: Google Scholar'
+                  : null,
               headerAction: allowSelfUpdate ? (
                 <Button
                   type="button"
@@ -313,14 +337,6 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                           <div className="anveshan-portfolio-kv-label">Campus / College</div>
                           <div className="anveshan-portfolio-kv-value">
                             {profile.campus_or_college}
-                          </div>
-                        </div>
-                      )}
-                      {profile.academic_qualifications && (
-                        <div>
-                          <div className="anveshan-portfolio-kv-label">Academic Qualifications</div>
-                          <div className="anveshan-portfolio-kv-value">
-                            {profile.academic_qualifications}
                           </div>
                         </div>
                       )}
@@ -406,51 +422,190 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
               )}
 
               {activeSection === 'background' && (
-                <section className="anveshan-portfolio-section-card">
-                  {profile.academic_qualifications ||
-                  profile.designation ||
-                  profile.department_or_subject ||
-                  profile.research_centre_name ? (
-                    <div className="anveshan-portfolio-kv-grid">
-                      {profile.academic_qualifications && (
-                        <div>
-                          <div className="anveshan-portfolio-kv-label">Academic Qualifications</div>
-                          <div className="anveshan-portfolio-kv-value">
-                            {profile.academic_qualifications}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  {(profile.educational_qualifications?.length ?? 0) > 0 && (
+                    <section className="anveshan-portfolio-section-card" data-testid="public-edu-qualifications">
+                      <div className="anveshan-portfolio-section-head">
+                        <h3 className="anveshan-portfolio-section-title">Educational Qualifications</h3>
+                      </div>
+                      <div className="space-y-3">
+                        {profile.educational_qualifications!.map((q, idx) => (
+                          <div
+                            key={q.id || `pub-qual-${idx}`}
+                            className="border-b border-slate-100 pb-3 last:border-b-0 last:pb-0"
+                          >
+                            <div className="anveshan-portfolio-kv-grid">
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Qualification / Degree</div>
+                                <div className="anveshan-portfolio-kv-value font-semibold text-slate-900">
+                                  {q.degree}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Specialization</div>
+                                <div className="anveshan-portfolio-kv-value">
+                                  {q.specialization || '—'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">University / Institution</div>
+                                <div className="anveshan-portfolio-kv-value">{q.institution}</div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Passing Year</div>
+                                <div className="anveshan-portfolio-kv-value">{q.passing_year}</div>
+                              </div>
+                            </div>
+                            {q.details && (
+                              <div className="mt-2 text-xs text-slate-600">{q.details}</div>
+                            )}
                           </div>
-                        </div>
-                      )}
-                      {profile.designation && (
-                        <div>
-                          <div className="anveshan-portfolio-kv-label">Designation</div>
-                          <div className="anveshan-portfolio-kv-value">{profile.designation}</div>
-                        </div>
-                      )}
-                      {profile.department_or_subject && (
-                        <div>
-                          <div className="anveshan-portfolio-kv-label">Department / Subject</div>
-                          <div className="anveshan-portfolio-kv-value">
-                            {profile.department_or_subject}
-                          </div>
-                        </div>
-                      )}
-                      {profile.research_centre_name && (
-                        <div>
-                          <div className="anveshan-portfolio-kv-label">Research Centre</div>
-                          <div className="anveshan-portfolio-kv-value">
-                            {profile.research_centre_name}
-                            {profile.campus_or_college ? ` (${profile.campus_or_college})` : ''}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      title="No public academic background details"
-                      description="Approved academic qualifications and institutional background appear here once published."
-                    />
+                        ))}
+                      </div>
+                    </section>
                   )}
-                </section>
+
+                  {(profile.teaching_experience?.length ?? 0) > 0 && (
+                    <section className="anveshan-portfolio-section-card" data-testid="public-teaching-experience">
+                      <div className="anveshan-portfolio-section-head">
+                        <h3 className="anveshan-portfolio-section-title">Teaching Experience</h3>
+                      </div>
+                      <div className="space-y-3">
+                        {profile.teaching_experience!.map((t, idx) => (
+                          <div
+                            key={t.id || `pub-teach-${idx}`}
+                            className="border-b border-slate-100 pb-3 last:border-b-0 last:pb-0"
+                          >
+                            <div className="anveshan-portfolio-kv-grid">
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Designation / Position</div>
+                                <div className="anveshan-portfolio-kv-value font-semibold text-slate-900">
+                                  {t.designation}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Institution / Organization</div>
+                                <div className="anveshan-portfolio-kv-value">{t.institution}</div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Department / Subject</div>
+                                <div className="anveshan-portfolio-kv-value">
+                                  {t.department || '—'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Duration</div>
+                                <div className="anveshan-portfolio-kv-value">
+                                  {t.start_year} – {t.is_current ? 'Present' : t.end_year || '—'}
+                                </div>
+                              </div>
+                            </div>
+                            {t.description && (
+                              <div className="mt-2 text-xs text-slate-600">{t.description}</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {(profile.administrative_roles?.length ?? 0) > 0 && (
+                    <section className="anveshan-portfolio-section-card" data-testid="public-admin-roles">
+                      <div className="anveshan-portfolio-section-head">
+                        <h3 className="anveshan-portfolio-section-title">Administrative Roles</h3>
+                      </div>
+                      <div className="space-y-3">
+                        {profile.administrative_roles!.map((r, idx) => (
+                          <div
+                            key={r.id || `pub-role-${idx}`}
+                            className="border-b border-slate-100 pb-3 last:border-b-0 last:pb-0"
+                          >
+                            <div className="anveshan-portfolio-kv-grid">
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Role / Position</div>
+                                <div className="anveshan-portfolio-kv-value font-semibold text-slate-900">
+                                  {r.role}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Institution / Organization</div>
+                                <div className="anveshan-portfolio-kv-value">{r.institution}</div>
+                              </div>
+                              <div>
+                                <div className="anveshan-portfolio-kv-label">Duration</div>
+                                <div className="anveshan-portfolio-kv-value">
+                                  {r.start_year} – {r.is_current ? 'Present' : r.end_year || '—'}
+                                </div>
+                              </div>
+                            </div>
+                            {r.description && (
+                              <div className="mt-2 text-xs text-slate-600">{r.description}</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {(profile.academic_qualifications ||
+                    profile.designation ||
+                    profile.department_or_subject ||
+                    profile.research_centre_name) && (
+                    <section className="anveshan-portfolio-section-card" data-testid="public-academic-appointment">
+                      <div className="anveshan-portfolio-section-head">
+                        <h3 className="anveshan-portfolio-section-title">Institutional Appointment</h3>
+                      </div>
+                      <div className="anveshan-portfolio-kv-grid">
+                        {profile.academic_qualifications && (
+                          <div>
+                            <div className="anveshan-portfolio-kv-label">Academic Qualifications</div>
+                            <div className="anveshan-portfolio-kv-value">
+                              {profile.academic_qualifications}
+                            </div>
+                          </div>
+                        )}
+                        {profile.designation && (
+                          <div>
+                            <div className="anveshan-portfolio-kv-label">Designation</div>
+                            <div className="anveshan-portfolio-kv-value">{profile.designation}</div>
+                          </div>
+                        )}
+                        {profile.department_or_subject && (
+                          <div>
+                            <div className="anveshan-portfolio-kv-label">Department / Subject</div>
+                            <div className="anveshan-portfolio-kv-value">
+                              {profile.department_or_subject}
+                            </div>
+                          </div>
+                        )}
+                        {profile.research_centre_name && (
+                          <div>
+                            <div className="anveshan-portfolio-kv-label">Research Centre</div>
+                            <div className="anveshan-portfolio-kv-value">
+                              {profile.research_centre_name}
+                              {profile.campus_or_college ? ` (${profile.campus_or_college})` : ''}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  {!profile.academic_qualifications &&
+                    !profile.designation &&
+                    !profile.department_or_subject &&
+                    !profile.research_centre_name &&
+                    (profile.educational_qualifications?.length ?? 0) === 0 &&
+                    (profile.teaching_experience?.length ?? 0) === 0 &&
+                    (profile.administrative_roles?.length ?? 0) === 0 && (
+                      <section className="anveshan-portfolio-section-card">
+                        <EmptyState
+                          title="No public academic background details"
+                          description="Academic qualifications, teaching experience, and administrative roles appear here once published."
+                        />
+                      </section>
+                    )}
+                </div>
               )}
 
               {activeSection === 'research' && (
@@ -725,19 +880,26 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                     <div className="space-y-4">
                       {(
                         [
-                          ['CURRENTLY_ENROLLED', 'Currently Enrolled Scholars'],
-                          ['THESIS_SUBMITTED', 'Thesis Submitted Scholars'],
-                          ['DEGREE_AWARDED', 'Degree Awarded Scholars'],
+                          ['ONGOING', 'Ongoing Ph.D. Supervision'],
+                          ['COMPLETE', 'Completed Ph.D. Supervision'],
                         ] as const
                       ).map(([grpKey, grpTitle]) => {
-                        const canon = profile.associated_scholars.filter((s) => {
-                          const st = (s.research_status || '').toUpperCase();
-                          if (grpKey === 'DEGREE_AWARDED') return st === 'AWARDED' || st === 'COMPLETED';
-                          if (grpKey === 'THESIS_SUBMITTED') return st === 'THESIS_SUBMITTED';
-                          return st !== 'AWARDED' && st !== 'COMPLETED' && st !== 'THESIS_SUBMITTED';
-                        });
-                        const hist = (profile.historical_scholars || []).filter(
-                          (h) => h.current_status === grpKey
+                        const isComp = (rawStatus?: string, compStatus?: string) => {
+                          if (compStatus === 'COMPLETE' || compStatus === 'ONGOING') {
+                            return compStatus === 'COMPLETE';
+                          }
+                          const st = (rawStatus || '').toUpperCase();
+                          return st === 'AWARDED' || st === 'COMPLETED' || st === 'COMPLETE' || st === 'DEGREE_AWARDED';
+                        };
+                        const canon = profile.associated_scholars.filter((s) =>
+                          grpKey === 'COMPLETE'
+                            ? isComp(s.research_status, s.completion_status)
+                            : !isComp(s.research_status, s.completion_status)
+                        );
+                        const hist = (profile.historical_scholars || []).filter((h) =>
+                          grpKey === 'COMPLETE'
+                            ? isComp(h.current_status, h.completion_status)
+                            : !isComp(h.current_status, h.completion_status)
                         );
                         if (canon.length + hist.length === 0) return null;
                         return (
@@ -767,15 +929,22 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                                       </div>
                                       <div className="text-slate-600">
                                         {sc.research_area || '—'}
-                                        {sc.registration_year ? ` • Registered ${sc.registration_year}` : ''}
+                                        {sc.batch ? ` • Batch: ${sc.batch}` : ''}
+                                        {grpKey === 'COMPLETE' && sc.completion_year
+                                          ? ` • Completed ${sc.completion_year}`
+                                          : ''}
                                       </div>
                                     </div>
                                     <div className="flex items-center gap-1.5">
                                       <Badge variant="neutral" size="sm">
                                         Institutional Record
                                       </Badge>
-                                      <Badge variant={sc.is_current ? 'info' : 'success'} size="sm">
-                                        {SCHOLAR_STATUS_LABELS[sc.research_status] || sc.research_status}
+                                      <Badge variant={grpKey === 'COMPLETE' ? 'success' : 'info'} size="sm">
+                                        {grpKey === 'COMPLETE'
+                                          ? sc.completion_year
+                                            ? `Completed (${sc.completion_year})`
+                                            : 'Completed'
+                                          : SCHOLAR_STATUS_LABELS[sc.research_status] || 'Ongoing'}
                                       </Badge>
                                     </div>
                                   </div>
@@ -798,11 +967,21 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                                       <div className="text-slate-600">
                                         {hs.department || '—'}
                                         {hs.research_topic ? ` • ${hs.research_topic}` : ''}
+                                        {grpKey === 'COMPLETE' && hs.completion_year
+                                          ? ` • Completed ${hs.completion_year}`
+                                          : ''}
                                       </div>
                                     </div>
                                     <div className="flex items-center gap-1.5">
                                       <Badge variant="neutral" size="sm">
                                         Historical / External
+                                      </Badge>
+                                      <Badge variant={grpKey === 'COMPLETE' ? 'success' : 'info'} size="sm">
+                                        {grpKey === 'COMPLETE'
+                                          ? hs.completion_year
+                                            ? `Completed (${hs.completion_year})`
+                                            : 'Completed'
+                                          : 'Ongoing'}
                                       </Badge>
                                     </div>
                                   </div>
@@ -904,23 +1083,99 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
               )}
 
               {activeSection === 'trends' && (
-                <section className="anveshan-portfolio-section-card">
-                  <AnveshanScopusCitationAnalytics
-                    scopusVerified={profile.scopus_verified}
-                    verifiedScopusId={profile.verified_scopus_id}
-                    scopusProfileUrl={profile.scopus_profile_url}
-                    totalPublications={profile.total_publications}
-                    totalCitations={profile.total_citations}
-                    hIndex={profile.h_index}
-                    trends={profile.yearly_trends}
-                    annualCitationsAvailable={profile.annual_citations_available}
-                    citationsEntitlementStatus={profile.citations_entitlement_status}
-                    metricSnapshots={profile.metric_snapshots}
-                    publications={profile.publications}
-                    attribution={profile.attribution}
-                    lastSyncedAt={profile.last_scopus_sync_at}
-                  />
-                </section>
+                <div className="space-y-4">
+                  <section className="anveshan-portfolio-section-card">
+                    <AnveshanScopusCitationAnalytics
+                      scopusVerified={profile.scopus_verified}
+                      verifiedScopusId={profile.verified_scopus_id}
+                      scopusProfileUrl={profile.scopus_profile_url}
+                      totalPublications={profile.total_publications}
+                      totalCitations={profile.total_citations}
+                      hIndex={profile.h_index}
+                      trends={profile.yearly_trends}
+                      annualCitationsAvailable={profile.annual_citations_available}
+                      citationsEntitlementStatus={profile.citations_entitlement_status}
+                      metricSnapshots={profile.metric_snapshots}
+                      publications={profile.publications}
+                      attribution={profile.attribution}
+                      lastSyncedAt={profile.last_scopus_sync_at}
+                    />
+                  </section>
+
+                  {profile.google_scholar_metrics && (
+                    <section
+                      aria-label="Google Scholar Metrics"
+                      className="anveshan-portfolio-section-card space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Google Scholar Metrics
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Source: Google Scholar (
+                            {profile.google_scholar_metrics.retrieval_method === 'AUTOMATICALLY_FETCHED'
+                              ? 'Automatically Fetched'
+                              : 'Self-Reported'}
+                            ) • Last Updated:{' '}
+                            {new Date(profile.google_scholar_metrics.fetched_at).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <a
+                          href={profile.google_scholar_metrics.profile_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-medium text-indigo-700 underline"
+                        >
+                          View Google Scholar Profile ↗
+                        </a>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                          <div className="text-slate-500">Google Scholar H-index</div>
+                          <div className="mt-1 text-base font-bold text-slate-900">
+                            {profile.google_scholar_metrics.h_index_all ?? '—'}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                          <div className="text-slate-500">Google Scholar H-index (Since 2021)</div>
+                          <div className="mt-1 text-base font-bold text-slate-900">
+                            {profile.google_scholar_metrics.h_index_since_2021 ?? '—'}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                          <div className="text-slate-500">Total Citations (All)</div>
+                          <div className="mt-1 text-base font-bold text-slate-900">
+                            {profile.google_scholar_metrics.citations_all ?? '—'}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                          <div className="text-slate-500">Total Citations (Since 2021)</div>
+                          <div className="mt-1 text-base font-bold text-slate-900">
+                            {profile.google_scholar_metrics.citations_since_2021 ?? '—'}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                          <div className="text-slate-500">i10-index (All)</div>
+                          <div className="mt-1 text-base font-bold text-slate-900">
+                            {profile.google_scholar_metrics.i10_index_all ?? '—'}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                          <div className="text-slate-500">i10-index (Since 2021)</div>
+                          <div className="mt-1 text-base font-bold text-slate-900">
+                            {profile.google_scholar_metrics.i10_index_since_2021 ?? '—'}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {activeSection === 'talks' && (
+                <SupervisorTalksSection talks={profile.talks || []} />
               )}
 
               {activeSection === 'cv' && (
@@ -949,6 +1204,16 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                       description="This supervisor has not uploaded an Academic CV yet."
                     />
                   )}
+                  <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'flex-end' }}>
+                    <a
+                      href={`${config.apiBaseUrl}/modules/anveshan/public/supervisors/${encodeURIComponent(profile.slug || profile.id)}/generated-cv?download=true`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                    >
+                      Download Generated Academic CV (PDF)
+                    </a>
+                  </div>
                 </section>
               )}
         </>

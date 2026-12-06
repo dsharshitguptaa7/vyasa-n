@@ -149,7 +149,7 @@ export const AnveshanPublicScholarsPage: React.FC = () => {
           description="Public directory of approved university research scholars, research topics, supervisors, research status, and verified Scopus profiles."
           breadcrumbs={[
             { label: 'Home', to: '/' },
-            { label: 'ANVESHAN', to: '/anveshan' },
+            { label: 'SHODHSETU', to: '/anveshan' },
             { label: 'Research Scholars' },
           ]}
         />

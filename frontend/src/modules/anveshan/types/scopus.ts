@@ -163,6 +163,8 @@ export interface PublicResearcherSummary {
 }
 
 export interface PublicResearcherProfile extends PublicResearcherSummary {
+  scopus_indexed_publications?: number | null;
+  total_all_publications?: number | null;
   scopus_subject_areas: string[];
   scopus_affiliation_name?: string | null;
   metrics_entitlement_status: string;
@@ -176,6 +178,19 @@ export interface PublicResearcherProfile extends PublicResearcherSummary {
     total_citations?: number | null;
     h_index?: number | null;
   }>;
+  google_scholar_metrics?: {
+    google_scholar_user_id: string;
+    profile_url: string;
+    h_index_all?: number | null;
+    h_index_since_2021?: number | null;
+    citations_all?: number | null;
+    citations_since_2021?: number | null;
+    i10_index_all?: number | null;
+    i10_index_since_2021?: number | null;
+    source: string;
+    retrieval_method: string;
+    fetched_at: string;
+  } | null;
 }
 
 export interface AnveshanScopusAnalytics {

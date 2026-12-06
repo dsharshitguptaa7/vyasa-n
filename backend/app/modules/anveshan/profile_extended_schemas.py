@@ -8,7 +8,8 @@ import re
 from typing import List, Literal, Optional
 import uuid
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from urllib.parse import parse_qs, urlparse
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def _clean_opt(v: Optional[str]) -> Optional[str]:
@@ -56,11 +57,109 @@ def _clean_str_list(items: Optional[List[str]], max_item_len: int = 120) -> List
 # Section 1–3 & 9 Scalar Updates
 # ---------------------------------------------------------------------------
 
+def build_vidwan_url(vidwan_id: Optional[str]) -> Optional[str]:
+    cleaned = _clean_opt(vidwan_id)
+    if not cleaned or not re.match(r"^\d{4,15}$", cleaned):
+        return None
+    return f"https://vidwan.inflibnet.ac.in/profile/{cleaned}"
+
+
+class EducationalQualificationItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[str] = Field(default=None, max_length=64)
+    degree: str = Field(..., min_length=1, max_length=200)
+    specialization: Optional[str] = Field(default=None, max_length=255)
+    institution: str = Field(..., min_length=1, max_length=255)
+    passing_year: int = Field(..., ge=1950, le=2100)
+    details: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("degree", "institution")
+    @classmethod
+    def _req(cls, v: str) -> str:
+        return _clean_req(v, "Qualification field")
+
+    @field_validator("id", "specialization", "details")
+    @classmethod
+    def _opt(cls, v: Optional[str]) -> Optional[str]:
+        return _clean_opt(v)
+
+
+class TeachingExperienceItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[str] = Field(default=None, max_length=64)
+    institution: str = Field(..., min_length=1, max_length=255)
+    designation: str = Field(..., min_length=1, max_length=200)
+    department: Optional[str] = Field(default=None, max_length=200)
+    start_year: int = Field(..., ge=1950, le=2100)
+    end_year: Optional[int] = Field(default=None, ge=1950, le=2100)
+    is_current: bool = False
+    description: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("institution", "designation")
+    @classmethod
+    def _req(cls, v: str) -> str:
+        return _clean_req(v, "Teaching experience field")
+
+    @field_validator("id", "department", "description")
+    @classmethod
+    def _opt(cls, v: Optional[str]) -> Optional[str]:
+        return _clean_opt(v)
+
+    @model_validator(mode="after")
+    def _check_years(self) -> "TeachingExperienceItem":
+        if self.is_current:
+            self.end_year = None
+        elif self.end_year is not None and self.end_year < self.start_year:
+            raise ValueError("End Year cannot be earlier than Start Year.")
+        return self
+
+
+class AdministrativeRoleItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Optional[str] = Field(default=None, max_length=64)
+    role: str = Field(..., min_length=1, max_length=200)
+    institution: str = Field(..., min_length=1, max_length=255)
+    start_year: int = Field(..., ge=1950, le=2100)
+    end_year: Optional[int] = Field(default=None, ge=1950, le=2100)
+    is_current: bool = False
+    description: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("role", "institution")
+    @classmethod
+    def _req(cls, v: str) -> str:
+        return _clean_req(v, "Administrative role field")
+
+    @field_validator("id", "description")
+    @classmethod
+    def _opt(cls, v: Optional[str]) -> Optional[str]:
+        return _clean_opt(v)
+
+    @model_validator(mode="after")
+    def _check_years(self) -> "AdministrativeRoleItem":
+        if self.is_current:
+            self.end_year = None
+        elif self.end_year is not None and self.end_year < self.start_year:
+            raise ValueError("End Year cannot be earlier than Start Year.")
+        return self
+
+
 class EditorBasicProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     subject_id: Optional[uuid.UUID] = None
     research_centre_id: Optional[uuid.UUID] = None
+    educational_qualifications: Optional[List[EducationalQualificationItem]] = Field(
+        default=None, max_length=40
+    )
+    teaching_experience: Optional[List[TeachingExperienceItem]] = Field(
+        default=None, max_length=40
+    )
+    administrative_roles: Optional[List[AdministrativeRoleItem]] = Field(
+        default=None, max_length=40
+    )
 
 
 class EditorResearchAreasUpdate(BaseModel):
@@ -91,6 +190,7 @@ class EditorIdentifiersUpdate(BaseModel):
     scopus_author_id: Optional[str] = Field(default=None, max_length=64)
     wos_researcher_id: Optional[str] = Field(default=None, max_length=64)
     google_scholar_url: Optional[str] = Field(default=None, max_length=500)
+    vidwan_id: Optional[str] = Field(default=None, max_length=64)
 
     @field_validator("orcid")
     @classmethod
@@ -128,6 +228,25 @@ class EditorIdentifiersUpdate(BaseModel):
         cleaned = _validate_http_url(v, "Google Scholar Profile URL")
         if cleaned and "scholar.google." not in cleaned.lower():
             raise ValueError("Google Scholar Profile URL must be a scholar.google.* URL.")
+        return cleaned
+
+    @field_validator("vidwan_id")
+    @classmethod
+    def _val_vidwan(cls, v: Optional[str]) -> Optional[str]:
+        cleaned = _clean_opt(v)
+        if cleaned is None:
+            return None
+        m = re.match(
+            r"^https?://vidwan\.inflibnet\.ac\.in/profile/(\d{4,15})/?$",
+            cleaned,
+            re.IGNORECASE,
+        )
+        if m:
+            return m.group(1)
+        if not re.match(r"^\d{4,15}$", cleaned):
+            raise ValueError(
+                "VIDWAN ID must be a 4–15 digit numeric identifier (or official vidwan.inflibnet.ac.in/profile/{id} URL)."
+            )
         return cleaned
 
 
@@ -361,6 +480,9 @@ ScholarStatusGroupLit = Literal["CURRENTLY_ENROLLED", "THESIS_SUBMITTED", "DEGRE
 SupervisionRoleLit = Literal["SUPERVISOR", "CO_SUPERVISOR"]
 
 
+CompletionStatusLit = Literal["ONGOING", "COMPLETE"]
+
+
 class SupervisorHistoricalScholarIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -372,7 +494,9 @@ class SupervisorHistoricalScholarIn(BaseModel):
     registration_date: Optional[date] = None
     thesis_submission_date: Optional[date] = None
     degree_award_date: Optional[date] = None
-    current_status: ScholarStatusGroupLit
+    current_status: Optional[ScholarStatusGroupLit] = None
+    completion_status: Optional[CompletionStatusLit] = None
+    completion_year: Optional[int] = Field(default=None, ge=1950, le=2100)
 
     @field_validator("scholar_name")
     @classmethod
@@ -383,6 +507,34 @@ class SupervisorHistoricalScholarIn(BaseModel):
     @classmethod
     def _opt(cls, v: Optional[str]) -> Optional[str]:
         return _clean_opt(v)
+
+    @model_validator(mode="after")
+    def _sync_completion_status(self) -> "SupervisorHistoricalScholarIn":
+        if self.completion_status is None:
+            if self.current_status == "DEGREE_AWARDED":
+                self.completion_status = "COMPLETE"
+            else:
+                self.completion_status = "ONGOING"
+        if self.current_status is None:
+            self.current_status = (
+                "DEGREE_AWARDED" if self.completion_status == "COMPLETE" else "CURRENTLY_ENROLLED"
+            )
+        if self.completion_status == "ONGOING":
+            self.completion_year = None
+        return self
+
+
+class SupervisorScholarCompletionUpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    completion_status: CompletionStatusLit
+    completion_year: Optional[int] = Field(default=None, ge=1950, le=2100)
+
+    @model_validator(mode="after")
+    def _clear_year_if_ongoing(self) -> "SupervisorScholarCompletionUpdateIn":
+        if self.completion_status == "ONGOING":
+            self.completion_year = None
+        return self
 
 
 class SupervisorScholarLinkIn(BaseModel):
@@ -432,11 +584,14 @@ class SupervisorScholarItemOut(BaseModel):
     department: Optional[str] = None
     research_topic: Optional[str] = None
     supervision_role: str
+    batch: Optional[str] = None
     registration_date: Optional[date] = None
     thesis_submission_date: Optional[date] = None
     degree_award_date: Optional[date] = None
+    completion_year: Optional[int] = None
     current_status: str
     status_group: ScholarStatusGroupLit
+    completion_status: CompletionStatusLit = "ONGOING"
 
 
 # ---------------------------------------------------------------------------
@@ -531,6 +686,111 @@ class SupervisorMembershipOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Section 10: Invited Talks & Lectures + YouTube URL Normalization
+# ---------------------------------------------------------------------------
+
+TalkEntryTypeLit = Literal["INVITED_TALK", "LECTURE"]
+_YOUTUBE_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_YOUTUBE_ALLOWED_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
+
+
+def extract_youtube_video_id(url: Optional[str]) -> Optional[str]:
+    """
+    Extract a validated 11-character YouTube video ID from supported URL formats:
+    - youtube.com/watch?v=VIDEO_ID
+    - youtu.be/VIDEO_ID
+    - youtube.com/embed/VIDEO_ID
+    - youtube.com/shorts/VIDEO_ID
+    Returns None if url is empty or not a supported YouTube URL.
+    """
+    cleaned = _clean_opt(url)
+    if cleaned is None:
+        return None
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return None
+
+    if parsed.scheme.lower() not in {"http", "https"}:
+        return None
+    host = (parsed.hostname or "").lower()
+    if host not in _YOUTUBE_ALLOWED_HOSTS:
+        return None
+
+    path_parts = [p for p in (parsed.path or "").split("/") if p]
+    video_id: Optional[str] = None
+
+    if host == "youtu.be":
+        if len(path_parts) == 1:
+            video_id = path_parts[0]
+    else:
+        if len(path_parts) == 1 and path_parts[0] == "watch":
+            qs = parse_qs(parsed.query)
+            v_vals = qs.get("v") or []
+            if len(v_vals) == 1:
+                video_id = v_vals[0]
+        elif len(path_parts) == 2 and path_parts[0] in {"embed", "shorts"}:
+            video_id = path_parts[1]
+
+    if video_id and _YOUTUBE_VIDEO_ID_RE.match(video_id):
+        return video_id
+    return None
+
+
+def normalize_youtube_url(url: Optional[str]) -> Optional[str]:
+    """Validate and normalize supported YouTube URLs to canonical watch format."""
+    cleaned = _clean_opt(url)
+    if cleaned is None:
+        return None
+    video_id = extract_youtube_video_id(cleaned)
+    if not video_id:
+        raise ValueError(
+            "YouTube URL must be a valid youtube.com/watch?v=..., youtu.be/..., "
+            "youtube.com/embed/..., or youtube.com/shorts/... URL."
+        )
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+class SupervisorTalkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entry_type: TalkEntryTypeLit
+    title: str = Field(..., min_length=2, max_length=500)
+    event_date: date
+    youtube_url: Optional[str] = Field(default=None, max_length=500)
+    organizer: Optional[str] = Field(default=None, max_length=255)
+    venue: Optional[str] = Field(default=None, max_length=255)
+    description: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("title")
+    @classmethod
+    def _req_title(cls, v: str) -> str:
+        return _clean_req(v, "Title / Topic")
+
+    @field_validator("youtube_url")
+    @classmethod
+    def _val_youtube(cls, v: Optional[str]) -> Optional[str]:
+        return normalize_youtube_url(v)
+
+    @field_validator("organizer", "venue", "description")
+    @classmethod
+    def _opt(cls, v: Optional[str]) -> Optional[str]:
+        return _clean_opt(v)
+
+
+class SupervisorTalkOut(BaseModel):
+    id: uuid.UUID
+    entry_type: TalkEntryTypeLit
+    title: str
+    event_date: date
+    youtube_url: Optional[str] = None
+    youtube_video_id: Optional[str] = None
+    organizer: Optional[str] = None
+    venue: Optional[str] = None
+    description: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
 # Full 9-Section Workspace Aggregate Response
 # ---------------------------------------------------------------------------
 
@@ -560,6 +820,9 @@ class SupervisorFullEditorWorkspaceOut(BaseModel):
     photo_preview_url: Optional[str] = None
     subjects: List[EditorOptionItemOut] = Field(default_factory=list)
     research_centres: List[EditorOptionItemOut] = Field(default_factory=list)
+    educational_qualifications: List[EducationalQualificationItem] = Field(default_factory=list)
+    teaching_experience: List[TeachingExperienceItem] = Field(default_factory=list)
+    administrative_roles: List[AdministrativeRoleItem] = Field(default_factory=list)
 
     # Section 2: Research Areas & Specialization
     primary_research_area: Optional[str] = None
@@ -577,6 +840,11 @@ class SupervisorFullEditorWorkspaceOut(BaseModel):
     scopus_verification_status: str = "UNLINKED"
     wos_researcher_id: Optional[str] = None
     google_scholar_url: Optional[str] = None
+    vidwan_id: Optional[str] = None
+    vidwan_url: Optional[str] = None
+    google_scholar_metrics: Optional["GoogleScholarMetricsOut"] = None
+    google_scholar_latest_attempt: Optional["GoogleScholarMetricsOut"] = None
+    google_scholar_history: List["GoogleScholarMetricsOut"] = Field(default_factory=list)
 
     # Section 4: Publications
     publications: List[SupervisorPublicationOut] = Field(default_factory=list)
@@ -596,6 +864,9 @@ class SupervisorFullEditorWorkspaceOut(BaseModel):
     awards: List[SupervisorAwardOut] = Field(default_factory=list)
     fellowships: List[SupervisorFellowshipOut] = Field(default_factory=list)
     memberships: List[SupervisorMembershipOut] = Field(default_factory=list)
+
+    # Section 10: Invited Talks & Lectures
+    talks: List[SupervisorTalkOut] = Field(default_factory=list)
 
     # Section 9: Academic Achievements & CV
     research_achievements: Optional[str] = None
@@ -620,3 +891,88 @@ class SupervisorFullEditorWorkspaceOut(BaseModel):
     is_ip_public: bool = False
     is_awards_public: bool = False
     is_historical_scholars_public: bool = False
+
+
+class GoogleScholarFetchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    google_scholar_url: str = Field(..., min_length=10, max_length=500)
+
+    @field_validator("google_scholar_url")
+    @classmethod
+    def _clean_url(cls, v: str) -> str:
+        return _clean_req(v, "Google Scholar Profile URL")
+
+
+class GoogleScholarSaveMetricsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    google_scholar_url: str = Field(..., min_length=10, max_length=500)
+    h_index_all: Optional[int] = Field(default=None, ge=0, le=500)
+    h_index_since_2021: Optional[int] = Field(default=None, ge=0, le=500)
+    citations_all: Optional[int] = Field(default=None, ge=0, le=10_000_000)
+    citations_since_2021: Optional[int] = Field(default=None, ge=0, le=10_000_000)
+    i10_index_all: Optional[int] = Field(default=None, ge=0, le=50000)
+    i10_index_since_2021: Optional[int] = Field(default=None, ge=0, le=50000)
+    retrieval_method: Literal["AUTOMATICALLY_FETCHED", "SELF_REPORTED"] = "SELF_REPORTED"
+    confirmed_by_supervisor: bool = False
+
+    @field_validator("google_scholar_url")
+    @classmethod
+    def _clean_url(cls, v: str) -> str:
+        return _clean_req(v, "Google Scholar Profile URL")
+
+    @model_validator(mode="after")
+    def _check_confirmation_and_values(self) -> "GoogleScholarSaveMetricsRequest":
+        if not self.confirmed_by_supervisor:
+            raise ValueError(
+                "Please confirm that the Google Scholar metrics have been verified against your profile."
+            )
+        if all(
+            v is None
+            for v in (
+                self.h_index_all,
+                self.h_index_since_2021,
+                self.citations_all,
+                self.citations_since_2021,
+                self.i10_index_all,
+                self.i10_index_since_2021,
+            )
+        ):
+            raise ValueError("Provide at least one Google Scholar metric value to save.")
+        return self
+
+
+class GoogleScholarMetricsOut(BaseModel):
+    id: uuid.UUID
+    google_scholar_user_id: str
+    profile_url: str
+    h_index_all: Optional[int] = None
+    h_index_since_2021: Optional[int] = None
+    citations_all: Optional[int] = None
+    citations_since_2021: Optional[int] = None
+    i10_index_all: Optional[int] = None
+    i10_index_since_2021: Optional[int] = None
+    source: str = "GOOGLE_SCHOLAR"
+    retrieval_method: str
+    status: str
+    error_message: Optional[str] = None
+    confirmed_by_supervisor: bool = True
+    fetched_at: datetime
+
+
+class GoogleScholarFetchPreviewOut(BaseModel):
+    status: Literal["SUCCESS", "PROVIDER_UNAVAILABLE", "ACCESS_RESTRICTED", "FAILED"]
+    retrieval_method: Literal["AUTOMATICALLY_FETCHED", "SELF_REPORTED"]
+    manual_fallback_required: bool = False
+    message: str
+    google_scholar_user_id: str
+    canonical_profile_url: str
+    h_index_all: Optional[int] = None
+    h_index_since_2021: Optional[int] = None
+    citations_all: Optional[int] = None
+    citations_since_2021: Optional[int] = None
+    i10_index_all: Optional[int] = None
+    i10_index_since_2021: Optional[int] = None
+    source: str = "GOOGLE_SCHOLAR"
+    fetched_at: datetime

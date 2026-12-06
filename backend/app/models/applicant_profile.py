@@ -75,6 +75,10 @@ class ApplicantProfile(Base):
         String(200),
         nullable=True,
     )
+    batch: Mapped[Optional[str]] = mapped_column(
+        String(60),
+        nullable=True,
+    )
     registration_date: Mapped[Optional[date]] = mapped_column(
         Date,
         nullable=True,

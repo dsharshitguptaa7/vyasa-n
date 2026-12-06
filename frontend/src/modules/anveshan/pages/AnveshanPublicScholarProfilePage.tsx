@@ -137,7 +137,7 @@ export const AnveshanPublicScholarProfilePage: React.FC = () => {
       bannerDescription="Official approved university scholar profile. Personal contact numbers, private emails, roll numbers, and administrative records are excluded."
       breadcrumbs={[
         { label: 'Home', to: '/' },
-        { label: 'ANVESHAN', to: '/anveshan' },
+        { label: 'SHODHSETU', to: '/anveshan' },
         { label: 'Research Scholars', to: '/anveshan/scholars' },
         { label: profile?.full_name || 'Scholar Profile' },
       ]}
@@ -153,7 +153,11 @@ export const AnveshanPublicScholarProfilePage: React.FC = () => {
               fullName: profile.full_name,
               photoUrl: profile.photo_url,
               roleLine: `${profile.subject_name || profile.department || 'Ph.D. Research Scholar'}${
-                profile.registration_year ? ` • Registered ${profile.registration_year}` : ''
+                profile.batch
+                  ? ` • Batch: ${profile.batch}`
+                  : profile.registration_year
+                    ? ` • Registered ${profile.registration_year}`
+                    : ''
               }`,
               affiliationLine: `${profile.research_centre_name || 'University Research Centre'}${
                 profile.campus_or_college ? ` • ${profile.campus_or_college}` : ''
@@ -175,10 +179,15 @@ export const AnveshanPublicScholarProfilePage: React.FC = () => {
               scopusProfileUrl: profile.scopus_profile_url,
               orcid: profile.orcid,
               totalPublications: profile.total_publications,
+              scopusIndexedPublications: profile.scopus_indexed_publications ?? profile.total_publications,
+              totalAllPublications: profile.total_all_publications ?? profile.total_publications,
               totalCitations: profile.total_citations,
-              hIndex: profile.h_index,
+              hIndex: profile.google_scholar_metrics?.h_index_all ?? null,
               lastSyncedAt: profile.last_scopus_sync_at,
-              attribution: profile.attribution,
+              attribution:
+                profile.attribution || profile.google_scholar_metrics
+                  ? 'Publications and Citations: Scopus (Elsevier) • H-Index: Google Scholar'
+                  : null,
             }
           : undefined
       }
@@ -254,6 +263,8 @@ export const AnveshanPublicScholarProfilePage: React.FC = () => {
             scopusProfileUrl={profile.scopus_profile_url}
             orcid={profile.orcid}
             totalPublications={profile.total_publications}
+            scopusIndexedPublications={profile.scopus_indexed_publications ?? profile.total_publications}
+            totalAllPublications={profile.total_all_publications ?? profile.total_publications}
             totalCitations={profile.total_citations}
             hIndex={profile.h_index}
             subjectAreas={profile.scopus_subject_areas}

@@ -56,8 +56,8 @@ export const ApplicantAcademicProfile: React.FC<ApplicantAcademicProfileProps> =
       setScopusData(updated);
       setScopusMsg(
         updated?.verification_status === 'VERIFIED'
-          ? 'Your submission has been recorded for ANVESHAN Manager review. Your currently verified institutional Scopus Author ID remains intact.'
-          : 'Scopus Author ID submitted for ANVESHAN Research Manager verification.'
+          ? 'Your submission has been recorded for SHODHSETU Manager review. Your currently verified institutional Scopus Author ID remains intact.'
+          : 'Scopus Author ID submitted for SHODHSETU Research Manager verification.'
       );
     } catch (err: unknown) {
       setScopusErr(err instanceof Error ? err.message : 'Unable to submit Scopus Author ID.');
@@ -177,7 +177,7 @@ export const ApplicantAcademicProfile: React.FC<ApplicantAcademicProfileProps> =
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
             <div>
               <strong style={{ color: 'var(--vyasa-navy)', fontSize: '15px' }}>
-                Scopus Author Profile (ANVESHAN)
+                Scopus Author Profile (SHODHSETU)
               </strong>
               <div style={{ fontSize: '12px', color: 'var(--vyasa-text-secondary)' }}>
                 Optional Scopus Author ID linking. Manager verification is required before public display.

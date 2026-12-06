@@ -8,7 +8,7 @@ import type { PublicAnveshanRepository } from '../types/publicRepository';
 
 const baseRepo: PublicAnveshanRepository = {
   overview: {
-    title: 'ANVESHAN — Research & Knowledge Creation',
+    title: 'SHODHSETU — Research & Knowledge Creation',
     subtitle: 'CSJMU Kanpur',
     public_supervisors_count: 1,
     public_faculty_researchers_count: 0,
@@ -104,7 +104,7 @@ describe('ANVESHAN Public Repository Inline Search', () => {
       </MemoryRouter>
     );
 
-    const input = await screen.findByLabelText('Search ANVESHAN Repository');
+    const input = await screen.findByLabelText('Search SHODHSETU Repository');
     expect(screen.queryByTestId('inline-search-results')).not.toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'Federated' } });
@@ -148,7 +148,7 @@ describe('ANVESHAN Public Repository Inline Search', () => {
       </MemoryRouter>
     );
 
-    const input = await screen.findByLabelText('Search ANVESHAN Repository');
+    const input = await screen.findByLabelText('Search SHODHSETU Repository');
     fireEvent.change(input, { target: { value: 'NonexistentQueryXYZ' } });
     fireEvent.submit(input.closest('form')!);
 

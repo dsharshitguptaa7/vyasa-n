@@ -60,7 +60,7 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
     } catch (err: any) {
       if (reqSeq !== requestSeqRef.current) return;
       setErrMsg(
-        err?.response?.data?.message || err?.message || 'Unable to load ANVESHAN public repository.'
+        err?.response?.data?.message || err?.message || 'Unable to load SHODHSETU public repository.'
       );
     } finally {
       if (reqSeq === requestSeqRef.current) {
@@ -145,15 +145,15 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
   return (
     <PageContainer style={{ paddingTop: '24px', paddingBottom: '64px' }}>
       <div className="anveshan-repo-wrap">
-        {/* A. Unified ANVESHAN Repository Navigation */}
-        <nav className="anveshan-context-bar" aria-label="ANVESHAN Repository Navigation">
+        {/* A. Unified SHODHSETU Repository Navigation */}
+        <nav className="anveshan-context-bar" aria-label="SHODHSETU Repository Navigation">
           <div className="anveshan-context-nav">
             <Link
               to="/anveshan"
               className="anveshan-context-link anveshan-context-link--active"
               aria-current="page"
             >
-              ANVESHAN Repository
+              SHODHSETU Repository
             </Link>
             <Link to="/anveshan/supervisors" className="anveshan-context-link">
               Public Supervisor Directory
@@ -179,7 +179,7 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
         </nav>
 
         {/* B & C. Institutional Hero + Unified Research Discovery */}
-        <header className="anveshan-central-hero" aria-label="अन्वेषण केंद्रीय शोध भंडार">
+        <header className="anveshan-central-hero" aria-label="शोधसेतु केंद्रीय शोध भंडार">
           <div className="anveshan-hero-inner">
             <div className="anveshan-hero-top">
               <div>
@@ -190,12 +190,12 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
                 </div>
 
                 <div className="anveshan-brand-lockup">
-                  <h1 className="anveshan-brand-hindi">अन्वेषण</h1>
+                  <h1 className="anveshan-brand-hindi">शोधसेतु</h1>
                   <span className="anveshan-brand-badge">केंद्रीय शोध एवं ज्ञान संग्रहालय</span>
                 </div>
 
                 <p className="anveshan-brand-title-en">
-                  {data?.overview.title || 'ANVESHAN — Research & Knowledge Creation'}
+                  {data?.overview.title || 'SHODHSETU — Research & Knowledge Creation'}
                 </p>
 
                 <p className="anveshan-brand-institution">
@@ -214,7 +214,7 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
               <form onSubmit={handleApplySearch}>
                 <div className="anveshan-hero-search-row">
                   <div className="anveshan-hero-search-input-wrap">
-                    <label htmlFor="anveshan-repo-search">Search ANVESHAN Repository</label>
+                    <label htmlFor="anveshan-repo-search">Search SHODHSETU Repository</label>
                     <input
                       id="anveshan-repo-search"
                       className="phd-input"
@@ -394,7 +394,7 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
         {loading && !data ? (
           <Card>
             <div style={{ padding: '2.25rem', textAlign: 'center', color: '#475569' }}>
-              अन्वेषण केंद्रीय शोध भंडार लोड हो रहा है... (Loading ANVESHAN Central Research Repository...)
+              शोधसेतु केंद्रीय शोध भंडार लोड हो रहा है... (Loading SHODHSETU Central Research Repository...)
             </div>
           </Card>
         ) : (
@@ -409,7 +409,7 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
                       <span className="anveshan-section-hi">शोध अवलोकन</span>
                     </div>
                     <p className="anveshan-section-sub">
-                      Live verified institutional metrics from the CSJMU ANVESHAN repository
+                      Live verified institutional metrics from the CSJMU SHODHSETU repository
                     </p>
                   </div>
                 </div>
@@ -637,7 +637,7 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
               <section id="centres" aria-label="Research Centres">
                 <TableCard
                   title={`4. Research Centres (${data?.research_centres.length ?? 0})`}
-                  subtitle="शोध केंद्र · Active university research centres participating in ANVESHAN research governance"
+                  subtitle="शोध केंद्र · Active university research centres participating in SHODHSETU research governance"
                   loading={loading}
                   isEmpty={!loading && !(data?.research_centres.length)}
                   emptyTitle="No active research centres"
@@ -697,7 +697,7 @@ export const AnveshanPublicRepositoryPage: React.FC = () => {
                   loading={loading}
                   isEmpty={!loading && !(data?.scopus_profiles.length)}
                   emptyTitle="No verified Scopus profiles published"
-                  emptyDescription="Researcher Scopus IDs appear here only after ANVESHAN Manager verification."
+                  emptyDescription="Researcher Scopus IDs appear here only after SHODHSETU Manager verification."
                   headerActions={
                     <Link to="/anveshan/researchers">
                       <Button variant="outline" size="sm">

@@ -362,6 +362,7 @@ describe('ANVESHAN 10-Section Public Supervisor Portfolio', () => {
           full_name: 'Primary Supervised Scholar',
           research_area: 'NLP',
           research_status: 'ENROLLED',
+          batch: '2025–2027',
           registration_year: 2024,
           is_current: true,
           supervision_role: 'SUPERVISOR',
@@ -372,6 +373,7 @@ describe('ANVESHAN 10-Section Public Supervisor Portfolio', () => {
           full_name: 'Co-Supervised Scholar',
           research_area: 'Quantum Computing',
           research_status: 'ENROLLED',
+          batch: '2024–2026',
           registration_year: 2025,
           is_current: true,
           supervision_role: 'CO_SUPERVISOR',
@@ -382,6 +384,7 @@ describe('ANVESHAN 10-Section Public Supervisor Portfolio', () => {
           full_name: 'Legacy Unrecorded Scholar',
           research_area: 'Algebra',
           research_status: 'THESIS_SUBMITTED',
+          batch: null,
           registration_year: 2020,
           is_current: true,
           supervision_role: null,
@@ -428,5 +431,11 @@ describe('ANVESHAN 10-Section Public Supervisor Portfolio', () => {
     expect(screen.getAllByText('Supervisor')).toHaveLength(1);
     expect(screen.getAllByText('Co-Supervisor')).toHaveLength(2);
     expect(screen.getAllByText('Role not recorded')).toHaveLength(2);
+
+    expect(screen.getByText(/Batch: 2025–2027/)).toBeInTheDocument();
+    expect(screen.getByText(/Batch: 2024–2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/Registered 2024/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Registered 2025/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Registered 2020/)).not.toBeInTheDocument();
   });
 });

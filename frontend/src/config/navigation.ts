@@ -617,7 +617,7 @@ export function getVedaPortalsNavItems(): NavItemConfig[] {
     },
     {
       id: 'rig-veda',
-      label: 'Rig Veda (अन्वेषण)',
+      label: 'Rig Veda (शोधसेतु)',
       path: '/modules/rig-veda',
       icon: 'file-text',
     },

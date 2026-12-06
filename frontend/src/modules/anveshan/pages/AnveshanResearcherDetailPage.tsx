@@ -290,7 +290,7 @@ export const AnveshanResearcherDetailPage: React.FC = () => {
         <div className="phd-hero-row">
           <div>
             <SectionHeading
-              eyebrow={`अन्वेषण (ANVESHAN) • ${RESEARCHER_CATEGORY_LABELS[profile.category].toUpperCase()} PROFILE`}
+              eyebrow={`शोधसेतु (SHODHSETU) • ${RESEARCHER_CATEGORY_LABELS[profile.category].toUpperCase()} PROFILE`}
               title={profile.full_name}
               description={`${profile.overview.department_or_subject || 'Department Unassigned'} • ${
                 profile.overview.research_centre_name || 'Research Centre Unassigned'
@@ -712,22 +712,61 @@ export const AnveshanResearcherDetailPage: React.FC = () => {
             <div className="phd-kpi-grid">
               <div className="phd-kpi-card">
                 <div className="phd-kpi-label">Total Publications</div>
-                <div className="phd-kpi-value">{profile.research_metrics.total_publications ?? '—'}</div>
+                <div className="phd-kpi-value">
+                  {profile.research_metrics.total_all_publications ??
+                    profile.research_metrics.total_publications ??
+                    '—'}
+                </div>
+              </div>
+              <div className="phd-kpi-card">
+                <div className="phd-kpi-label">Scopus Indexed Publications</div>
+                <div className="phd-kpi-value">
+                  {profile.research_metrics.scopus_indexed_publications ??
+                    profile.research_metrics.total_publications ??
+                    '—'}
+                </div>
               </div>
               <div className="phd-kpi-card phd-kpi-card--teal">
                 <div className="phd-kpi-label">Total Citations</div>
                 <div className="phd-kpi-value">{profile.research_metrics.total_citations ?? '—'}</div>
               </div>
               <div className="phd-kpi-card phd-kpi-card--gold">
-                <div className="phd-kpi-label">h-index</div>
+                <div className="phd-kpi-label">H-Index</div>
                 <div className="phd-kpi-value">
-                  {profile.research_metrics.h_index ?? 'Unavailable (Entitlement)'}
+                  {profile.research_metrics.h_index !== null && profile.research_metrics.h_index !== undefined
+                    ? profile.research_metrics.h_index
+                    : profile.research_metrics.metrics_entitlement_status === 'ENTITLEMENT_RESTRICTED'
+                    ? 'Unavailable (Entitlement)'
+                    : 'Unavailable'}
+                </div>
+              </div>
+              <div className="phd-kpi-card phd-kpi-card--success">
+                <div className="phd-kpi-label">Last Synced</div>
+                <div className="phd-kpi-value" style={{ fontSize: '0.92rem' }}>
+                  {(profile.research_metrics.last_successful_sync_at ||
+                    (profile.scopus_profile?.last_successful_sync_at as string | undefined))
+                    ? new Date(
+                        (profile.research_metrics.last_successful_sync_at ||
+                          profile.scopus_profile?.last_successful_sync_at) as string
+                      ).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : '—'}
                 </div>
               </div>
             </div>
-            {profile.research_metrics.attribution && (
+            {(profile.research_metrics.attribution || profile.scopus_profile?.last_successful_sync_at) && (
               <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.75rem' }}>
-                {profile.research_metrics.attribution}
+                {profile.research_metrics.attribution || 'Source: Scopus (Elsevier)'}
+                {profile.scopus_profile?.last_successful_sync_at
+                  ? ` • Last synchronized: ${new Date(profile.scopus_profile.last_successful_sync_at).toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}`
+                  : ''}
               </p>
             )}
           </Card>

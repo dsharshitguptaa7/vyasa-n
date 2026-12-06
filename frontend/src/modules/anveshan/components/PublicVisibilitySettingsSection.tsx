@@ -263,7 +263,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
           <h4 className="phd-form-section__title" style={{ margin: 0 }}>
-            ANVESHAN Public Directory &amp; Privacy Controls
+            SHODHSETU Public Directory &amp; Privacy Controls
           </h4>
           <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
             <Badge variant={form.is_public_visible ? 'success' : 'neutral'} size="sm">
@@ -278,7 +278,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
         </div>
 
         <p style={{ fontSize: '0.78rem', color: '#475569', margin: '0 0 0.6rem' }}>
-          New or unreviewed profiles remain hidden from public ANVESHAN pages by default. Private mobile numbers, personal emails, DOB, roll/employee codes, and unverified Scopus IDs are never exposed publicly.
+          New or unreviewed profiles remain hidden from public SHODHSETU pages by default. Private mobile numbers, personal emails, DOB, roll/employee codes, and unverified Scopus IDs are never exposed publicly.
         </p>
 
         {loading ? (
@@ -296,7 +296,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
                   disabled={!canManage || saving}
                   onChange={(e) => setForm({ ...form, is_public_visible: e.target.checked })}
                 />
-                <span>Enable public visibility in ANVESHAN Research Directory</span>
+                <span>Enable public visibility in SHODHSETU Research Directory</span>
               </label>
 
               <div className="phd-form-grid">
@@ -452,7 +452,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
               disabled={!canManage || saving}
               onChange={(e) => setForm({ ...form, is_public_visible: e.target.checked })}
             />
-            <span>Enable public visibility in ANVESHAN Research Directory</span>
+            <span>Enable public visibility in SHODHSETU Research Directory</span>
           </label>
 
           {canManage && (
@@ -790,7 +790,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
 
                 <div className="anveshan-portfolio-kv-grid">
                   <div>
-                    <div className="anveshan-portfolio-kv-label">Scopus Publications</div>
+                    <div className="anveshan-portfolio-kv-label">Scopus Indexed Publications</div>
                     <div className="anveshan-portfolio-kv-value">
                       {governance?.publications_counts?.scopus ?? 0} synced ({scopusPermitted ? 'Publicly Permitted' : 'Hidden unless Scopus Verified & Public'})
                     </div>

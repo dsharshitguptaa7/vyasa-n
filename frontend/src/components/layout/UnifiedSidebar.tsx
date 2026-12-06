@@ -701,7 +701,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
               >
                 <AppIcon name="book-open" size={16} color="var(--vyasa-primary, #0f2b48)" />
                 <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                  <span>अन्वेषण (ANVESHAN)</span>
+                  <span>शोधसेतु (SHODHSETU)</span>
                   <span style={{ fontSize: '10.5px', fontWeight: 500, color: 'var(--vyasa-text-muted, #64748b)' }}>
                     Research &amp; Knowledge Creation
                   </span>
@@ -710,7 +710,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
               <button
                 type="button"
                 data-testid="sidebar-anveshan-toggle"
-                aria-label="Toggle ANVESHAN अन्वेषण sections"
+                aria-label="Toggle SHODHSETU शोधसेतु sections"
                 aria-expanded={isAnveshanOpen}
                 onClick={handleAnveshanToggle}
                 style={{

@@ -22,7 +22,11 @@ export interface AnveshanPublicAcademicProfileIdentityProps {
   orcid?: string | null;
   wosResearcherId?: string | null;
   googleScholarUrl?: string | null;
+  vidwanId?: string | null;
+  vidwanUrl?: string | null;
   totalPublications?: number | null;
+  scopusIndexedPublications?: number | null;
+  totalAllPublications?: number | null;
   totalCitations?: number | null;
   hIndex?: number | null;
   lastSyncedAt?: string | null;

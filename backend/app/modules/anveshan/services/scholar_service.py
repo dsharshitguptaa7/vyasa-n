@@ -591,6 +591,10 @@ class AnveshanScholarService:
                 or _to_date(cand.created_at if cand else None)
             )
             reg_year = reg_date.year if reg_date else (_parse_year(cand.admission_batch) if cand else None)
+            batch_val = (
+                ((getattr(ap, "batch", None) or "").strip() or None)
+                or (((cand.admission_batch or "").strip() or None) if cand else None)
+            )
 
             research_area = (
                 (ap.research_area if ap else None)
@@ -699,6 +703,7 @@ class AnveshanScholarService:
                 supervisor_name=sup_name,
                 supervisor_designation=sup_desig,
                 co_supervisor_name=co_sup,
+                batch=batch_val,
                 registration_date=reg_date,
                 registration_year=reg_year,
                 research_title=research_title,
@@ -1003,7 +1008,7 @@ class AnveshanScholarService:
         audit_meta: RequestAuditMeta,
     ) -> ResearchScholarDetailOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may update Research Scholar records.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may update Research Scholar records.")
 
         fields = payload.model_fields_set - {"edit_reason"}
         if not fields:
@@ -1084,10 +1089,10 @@ class AnveshanScholarService:
                 cand.anveshan_campus_or_college = payload.campus_or_college
             if "co_supervisor_name" in fields:
                 cand.co_supervisor_name = payload.co_supervisor_name
+            if "batch" in fields and payload.batch:
+                cand.admission_batch = payload.batch
             if "registration_date" in fields:
                 cand.admission_date = payload.registration_date
-                if payload.registration_date is not None:
-                    cand.admission_batch = str(payload.registration_date.year)
             if "research_title" in fields:
                 cand.thesis_title = payload.research_title
             if "research_area" in fields:
@@ -1187,6 +1192,8 @@ class AnveshanScholarService:
             ap.campus_or_college = payload.campus_or_college
         if "co_supervisor_name" in fields:
             ap.co_supervisor_name = payload.co_supervisor_name
+        if "batch" in fields:
+            ap.batch = payload.batch
         if "registration_date" in fields:
             ap.registration_date = payload.registration_date
         if "research_title" in fields:
@@ -1271,7 +1278,7 @@ class AnveshanScholarService:
         supervision assignments in `anveshan_scholar_supervisions`.
         """
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may assign supervisors.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may assign supervisors.")
 
         sup = db.scalar(select(PhdSupervisor).where(PhdSupervisor.id == payload.supervisor_id))
         if sup is None:
@@ -1411,7 +1418,7 @@ class AnveshanScholarService:
                     actor_authority_id=actor.authority_id,
                     actor_role_snapshot=actor.actor_role,
                     actor_name_snapshot=actor.display_name,
-                    remarks=payload.change_reason or "Supervisor updated via ANVESHAN Research Scholars Directory",
+                    remarks=payload.change_reason or "Supervisor updated via SHODHSETU Research Scholars Directory",
                     metadata_json={
                         "previous_supervisor_id": str(previous_sup_id) if previous_sup_id else None,
                         "previous_supervisor_name": prev_cand_sup_name,
@@ -1470,7 +1477,7 @@ class AnveshanScholarService:
     ) -> ResearchScholarDetailOut:
         """Manually registers a Research Scholar without merging into any Faculty identity."""
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may register Research Scholars.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may register Research Scholars.")
 
         subj: Optional[Subject] = None
         if payload.subject_id is not None:
@@ -1515,6 +1522,7 @@ class AnveshanScholarService:
             research_centre_id=rc.id if rc else (sup.research_centre_id if sup else None),
             campus_or_college=payload.campus_or_college or (rc.city_or_campus if rc else None),
             co_supervisor_name=payload.co_supervisor_name,
+            batch=payload.batch,
             registration_date=payload.registration_date,
             research_title=payload.research_title,
             research_area=payload.research_area or payload.research_title,
@@ -1620,7 +1628,7 @@ class AnveshanScholarService:
     ) -> ResearchScholarDetailOut:
         """Ends active supervision while preserving full history & auto-updating faculty category."""
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may end scholar supervision.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may end scholar supervision.")
 
         bundle = cls._find_bundle(db, scholar_id)
         ap = bundle.profile

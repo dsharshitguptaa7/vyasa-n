@@ -176,7 +176,7 @@ export const AnveshanInlineSearchResults: React.FC<AnveshanInlineSearchResultsPr
           </h2>
           <p className="anveshan-inline-results-sub">
             {loading
-              ? 'Searching public ANVESHAN repository records...'
+              ? 'Searching public SHODHSETU repository records...'
               : `${filteredItems.length} matching ${filteredItems.length === 1 ? 'record' : 'records'} found`}
           </p>
         </div>

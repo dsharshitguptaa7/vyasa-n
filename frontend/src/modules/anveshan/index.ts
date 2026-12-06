@@ -13,6 +13,7 @@ export * from './components/PublicVisibilitySettingsSection';
 export * from './components/AnveshanPublicCards';
 export * from './components/SupervisorSelfServiceAccessPanel';
 export * from './components/SupervisorDocumentsWorkspace';
+export * from './components/GenerateAcademicCvPanel';
 export * from './pages/AnveshanDirectoriesPage';
 export * from './pages/AnveshanResearcherRepositoryPage';
 export * from './pages/AnveshanResearcherDetailPage';

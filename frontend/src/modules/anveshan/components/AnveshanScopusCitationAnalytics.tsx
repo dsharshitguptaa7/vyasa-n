@@ -282,7 +282,7 @@ export const AnveshanScopusCitationAnalytics: React.FC<
                 )}
             </div>
             <div className="phd-kpi-card">
-              <div className="phd-kpi-label">Scopus Publications</div>
+              <div className="phd-kpi-label">Scopus Indexed Publications</div>
               <div
                 className="phd-kpi-value"
                 data-testid="scopus-total-publications"
@@ -589,7 +589,7 @@ export const AnveshanScopusCitationAnalytics: React.FC<
               ))}
             </div>
             <div style={{ marginTop: '0.45rem', fontSize: '0.72rem', color: '#64748b', textAlign: 'right' }}>
-              Y-axis: Scopus Publications • X-axis: Publication Year
+              Y-axis: Scopus Indexed Publications • X-axis: Publication Year
             </div>
           </div>
         </div>

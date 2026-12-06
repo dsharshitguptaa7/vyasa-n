@@ -27,13 +27,13 @@ export const RigVedaPlaceholder: React.FC = () => {
   return (
     <Card
       variant="scholarly"
-      title="Rig Veda: अन्वेषण (ANVESHAN) — Research & Knowledge Creation"
+      title="Rig Veda: शोधसेतु (SHODHSETU) — Research & Knowledge Creation"
       subtitle="First Institutional Pillar — Research Centres & Ph.D. Supervisor Directories"
       headerAction={<Badge variant="teal">Active Pillar</Badge>}
     >
       <div style={{ padding: '12px 0', color: 'var(--vyasa-text-secondary)', lineHeight: 1.6 }}>
         <p style={{ margin: '0 0 16px', fontSize: '14px' }}>
-          ANVESHAN governs foundational research &amp; knowledge creation under Rig Veda, housing the
+          SHODHSETU governs foundational research &amp; knowledge creation under Rig Veda, housing the
           central Supervisor Directory and Research Centre Directory used across VYASAⁿ doctoral governance.
           Access to internal directory profiles is restricted to authorized university officials.
         </p>

@@ -294,7 +294,7 @@ export const ScholarScopusSection: React.FC<ScholarScopusSectionProps> = ({
               </div>
               <div>
                 <dt>Public Profile Visibility</dt>
-                <dd>{scopus.is_public_visible ? 'Visible on Public ANVESHAN Profile' : 'Internal Only (Unverified or Disabled)'}</dd>
+                <dd>{scopus.is_public_visible ? 'Visible on Public SHODHSETU Profile' : 'Internal Only (Unverified or Disabled)'}</dd>
               </div>
               <div>
                 <dt>Attribution</dt>

@@ -42,7 +42,12 @@ from app.modules.anveshan.profile_extended_models import (
     AnveshanSupervisorProfileDetail,
     AnveshanSupervisorProject,
     AnveshanSupervisorPublication,
+    AnveshanSupervisorTalk,
 )
+from app.modules.anveshan.profile_extended_schemas import (
+    extract_youtube_video_id,
+)
+from app.modules.anveshan.profile_extended_schemas import build_vidwan_url
 from app.modules.anveshan.public_schemas import (
     ManagerGovernanceDocumentSummaryOut,
     ManagerPublicSettingsOut,
@@ -66,7 +71,12 @@ from app.modules.anveshan.scopus_models import (
     ScopusVerificationStatus,
 )
 from app.modules.anveshan.services.scholar_service import AnveshanScholarService
-from app.modules.anveshan.services.scopus_service import SCOPUS_ATTRIBUTION, AnveshanScopusService
+from app.modules.anveshan.services.scopus_service import (
+    SCOPUS_ATTRIBUTION,
+    AnveshanScopusService,
+    extract_scopus_eid,
+    publications_are_duplicate,
+)
 from app.modules.atharva_veda.nivaran.models.taxonomy import Subject
 from app.modules.sama_veda.models.author import ResearchAuthor
 from app.modules.sama_veda.models.bulletin import ResearchBulletin
@@ -302,7 +312,7 @@ class AnveshanPublicRepositoryService:
     ) -> ManagerPublicSettingsOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may configure public directory visibility."
+                "Only SHODHSETU Research Managers may configure public directory visibility."
             )
 
         row, display_name = cls._get_or_create_public_row(
@@ -781,6 +791,26 @@ class AnveshanPublicRepositoryService:
                     if norm_role in seen_roles:
                         continue
                     seen_roles.add(norm_role)
+                    ov_status = getattr(row, "completion_status_override", None)
+                    ov_year = getattr(row, "completion_year_override", None)
+                    if ov_status in ("ONGOING", "COMPLETE"):
+                        comp_status = ov_status
+                    elif (it.research_status or "").strip().upper() in (
+                        "AWARDED",
+                        "COMPLETED",
+                        "COMPLETE",
+                        "DEGREE_AWARDED",
+                    ):
+                        comp_status = "COMPLETE"
+                    else:
+                        comp_status = "ONGOING"
+                    comp_year = (
+                        ov_year
+                        if ov_year is not None
+                        else (it.award_or_completion_date.year if getattr(it, "award_or_completion_date", None) else None)
+                    )
+                    if comp_status != "COMPLETE":
+                        comp_year = None
                     assoc_scholars.append(
                         PublicAssociatedScholarOut(
                             id=it.scholar_id,
@@ -788,12 +818,26 @@ class AnveshanPublicRepositoryService:
                             full_name=it.scholar_name,
                             research_area=it.research_area,
                             research_status=it.research_status,
+                            batch=it.batch,
                             registration_year=it.registration_year,
+                            completion_status=comp_status,  # type: ignore[arg-type]
+                            completion_year=comp_year,
                             is_current=bool(row.is_current),
                             supervision_role=norm_role,
                         )
                     )
             else:
+                comp_status = (
+                    "COMPLETE"
+                    if (it.research_status or "").strip().upper()
+                    in ("AWARDED", "COMPLETED", "COMPLETE", "DEGREE_AWARDED")
+                    else "ONGOING"
+                )
+                comp_year = (
+                    it.award_or_completion_date.year
+                    if comp_status == "COMPLETE" and getattr(it, "award_or_completion_date", None)
+                    else None
+                )
                 assoc_scholars.append(
                     PublicAssociatedScholarOut(
                         id=it.scholar_id,
@@ -801,7 +845,10 @@ class AnveshanPublicRepositoryService:
                         full_name=it.scholar_name,
                         research_area=it.research_area,
                         research_status=it.research_status,
+                        batch=it.batch,
                         registration_year=it.registration_year,
+                        completion_status=comp_status,  # type: ignore[arg-type]
+                        completion_year=comp_year,
                         is_current=True,
                         supervision_role=None,
                     )
@@ -815,18 +862,28 @@ class AnveshanPublicRepositoryService:
         )
 
         # Merge manual supervisor publications (deduplicated against Scopus & SAMIKSHA)
-        seen_pub_keys = {
-            (p.doi or p.title).strip().lower() for p in pubs if (p.doi or p.title)
-        }
         for mp in db.scalars(
             select(AnveshanSupervisorPublication)
             .where(AnveshanSupervisorPublication.supervisor_id == sup.id)
             .order_by(AnveshanSupervisorPublication.publication_year.desc())
         ).all():
-            k = (mp.doi or mp.title).strip().lower()
-            if k in seen_pub_keys:
+            mp_eid = extract_scopus_eid(mp.publication_url)
+            if any(
+                publications_are_duplicate(
+                    doi_a=mp.doi,
+                    eid_a=mp_eid,
+                    title_a=mp.title,
+                    year_a=mp.publication_year,
+                    authors_a=mp.authors,
+                    doi_b=p.doi,
+                    eid_b=extract_scopus_eid(p.external_url),
+                    title_b=p.title,
+                    year_b=p.year,
+                    authors_b=p.authors_display,
+                )
+                for p in pubs
+            ):
                 continue
-            seen_pub_keys.add(k)
             pubs.append(
                 PublicAssociatedPublicationOut(
                     id=f"manual:{mp.id}",
@@ -980,6 +1037,27 @@ class AnveshanPublicRepositoryService:
             if allow_awards
             else []
         )
+        pub_talks = [
+            {
+                "id": str(tk.id),
+                "entry_type": tk.entry_type,
+                "title": tk.title,
+                "event_date": tk.event_date.isoformat(),
+                "youtube_url": tk.youtube_url,
+                "youtube_video_id": extract_youtube_video_id(tk.youtube_url),
+                "organizer": tk.organizer,
+                "venue": tk.venue,
+                "description": tk.description,
+            }
+            for tk in db.scalars(
+                select(AnveshanSupervisorTalk)
+                .where(AnveshanSupervisorTalk.supervisor_id == sup.id)
+                .order_by(
+                    AnveshanSupervisorTalk.event_date.desc(),
+                    AnveshanSupervisorTalk.created_at.desc(),
+                )
+            ).all()
+        ]
         pub_hist_scholars = (
             [
                 {
@@ -989,6 +1067,13 @@ class AnveshanPublicRepositoryService:
                     "research_topic": hs.research_topic,
                     "supervision_role": hs.supervision_role,
                     "current_status": hs.current_status,
+                    "registration_year": hs.registration_date.year if hs.registration_date else None,
+                    "completion_status": "COMPLETE" if hs.current_status == "DEGREE_AWARDED" else "ONGOING",
+                    "completion_year": (
+                        (hs.completion_year if hs.completion_year is not None else (hs.degree_award_date.year if hs.degree_award_date else None))
+                        if hs.current_status == "DEGREE_AWARDED"
+                        else None
+                    ),
                 }
                 for hs in db.scalars(
                     select(AnveshanSupervisorHistoricalScholar).where(
@@ -1034,6 +1119,13 @@ class AnveshanPublicRepositoryService:
                 db, sc_prof, expose_cites=expose_cites
             )
 
+        scopus_indexed_count, total_all_count = AnveshanScopusService.compute_researcher_publication_counts(
+            db,
+            scopus_prof=sc_prof,
+            supervisor_id=sup.id,
+            scopus_permitted=scopus_ok,
+        )
+
         return PublicSupervisorProfileOut(
             id=str(sup.id),
             slug=matched_pub.public_slug or build_public_slug(sup.full_name, sup.id),
@@ -1069,6 +1161,8 @@ class AnveshanPublicRepositoryService:
             verified_scopus_id=sc_prof.verified_scopus_id if scopus_ok and sc_prof else None,
             scopus_profile_url=sc_prof.scopus_profile_url if scopus_ok and sc_prof else None,
             total_publications=sc_prof.total_publications if scopus_ok and sc_prof else None,
+            scopus_indexed_publications=scopus_indexed_count,
+            total_all_publications=total_all_count,
             total_citations=(
                 sc_prof.total_citations if scopus_ok and sc_prof and expose_cites else None
             ),
@@ -1085,6 +1179,37 @@ class AnveshanPublicRepositoryService:
             ),
             wos_researcher_id=detail.wos_researcher_id if (detail and allow_ids) else None,
             google_scholar_url=detail.google_scholar_url if (detail and allow_ids) else None,
+            vidwan_id=detail.vidwan_id if (detail and allow_ids) else None,
+            vidwan_url=build_vidwan_url(detail.vidwan_id) if (detail and allow_ids) else None,
+            educational_qualifications=sorted(
+                list(detail.educational_qualifications_json or []),
+                key=lambda x: int(x.get("passing_year") or 0),
+                reverse=True,
+            )
+            if detail
+            else [],
+            teaching_experience=sorted(
+                list(detail.teaching_experience_json or []),
+                key=lambda x: (
+                    1 if x.get("is_current") else 0,
+                    int(x.get("end_year") or 9999) if x.get("is_current") else int(x.get("end_year") or x.get("start_year") or 0),
+                    int(x.get("start_year") or 0),
+                ),
+                reverse=True,
+            )
+            if detail
+            else [],
+            administrative_roles=sorted(
+                list(detail.administrative_roles_json or []),
+                key=lambda x: (
+                    1 if x.get("is_current") else 0,
+                    int(x.get("end_year") or 9999) if x.get("is_current") else int(x.get("end_year") or x.get("start_year") or 0),
+                    int(x.get("start_year") or 0),
+                ),
+                reverse=True,
+            )
+            if detail
+            else [],
             professional_recognitions=detail.professional_recognitions if detail else None,
             scopus_subject_areas=list(sc_prof.scopus_subject_areas or []) if scopus_ok and sc_prof else [],
             last_scopus_sync_at=sc_prof.last_successful_sync_at if scopus_ok and sc_prof else None,
@@ -1097,6 +1222,7 @@ class AnveshanPublicRepositoryService:
             awards=pub_awards,
             fellowships=pub_fellowships,
             memberships=pub_memberships,
+            talks=pub_talks,
             historical_scholars=pub_hist_scholars,
             has_public_cv=bool(cv_approved_ver),
             public_cv_updated_at=cv_approved_ver.created_at if cv_approved_ver else None,
@@ -1104,6 +1230,35 @@ class AnveshanPublicRepositoryService:
             citations_entitlement_status=sc_prof.citations_entitlement_status if scopus_ok and sc_prof else None,
             annual_citations_available=annual_cites_ok,
             metric_snapshots=metric_snapshots,
+            google_scholar_metrics=cls._get_public_google_scholar_metrics(
+                db, sup.id, is_identifiers_public=bool(detail.is_identifiers_public if detail else True)
+            ),
+        )
+
+    @classmethod
+    def _get_public_google_scholar_metrics(
+        cls, db: Session, supervisor_id: uuid.UUID, *, is_identifiers_public: bool = True
+    ):
+        if not is_identifiers_public:
+            return None
+        from app.modules.anveshan.scopus_schemas import PublicGoogleScholarMetricsOut
+        from app.modules.anveshan.services.google_scholar_service import GoogleScholarMetricsService
+
+        snap = GoogleScholarMetricsService.get_latest_successful_snapshot(db, supervisor_id)
+        if snap is None:
+            return None
+        return PublicGoogleScholarMetricsOut(
+            google_scholar_user_id=snap.google_scholar_user_id,
+            profile_url=snap.profile_url,
+            h_index_all=snap.h_index_all,
+            h_index_since_2021=snap.h_index_since_2021,
+            citations_all=snap.citations_all,
+            citations_since_2021=snap.citations_since_2021,
+            i10_index_all=snap.i10_index_all,
+            i10_index_since_2021=snap.i10_index_since_2021,
+            source=snap.source,
+            retrieval_method=snap.retrieval_method,
+            fetched_at=snap.fetched_at,
         )
 
     @classmethod
@@ -1116,7 +1271,7 @@ class AnveshanPublicRepositoryService:
     ) -> ManagerSupervisorGovernanceOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may access supervisor public governance."
+                "Only SHODHSETU Research Managers may access supervisor public governance."
             )
 
         sup = next(
@@ -1433,6 +1588,7 @@ class AnveshanPublicRepositoryService:
                     supervisor_public_slug=sup_pub.public_slug if sup_pub else None,
                     co_supervisor_name=it.co_supervisor_name if pub.is_co_supervisor_public else None,
                     research_area=it.research_area,
+                    batch=it.batch,
                     registration_year=it.registration_year,
                     research_status=it.research_status,
                     award_year=it.award_or_completion_date.year if it.award_or_completion_date else None,
@@ -1517,11 +1673,20 @@ class AnveshanPublicRepositoryService:
                 db, sc_prof, expose_cites=bool(settings.SCOPUS_PUBLIC_EXPOSE_CITATIONS)
             )
 
+        sch_scopus_indexed, sch_total_all = AnveshanScopusService.compute_researcher_publication_counts(
+            db,
+            scopus_prof=sc_prof,
+            supervisor_id=sc_prof.supervisor_id if sc_prof else None,
+            scopus_permitted=scopus_ok,
+        )
+
         return PublicScholarProfileOut(
             **matched_card.model_dump(),
             public_bio=matched_pub.public_bio,
             orcid=sc_prof.orcid if scopus_ok and sc_prof else None,
             scopus_subject_areas=list(sc_prof.scopus_subject_areas or []) if scopus_ok and sc_prof else [],
+            scopus_indexed_publications=sch_scopus_indexed,
+            total_all_publications=sch_total_all,
             last_scopus_sync_at=sc_prof.last_successful_sync_at if scopus_ok and sc_prof else None,
             publications=pubs,
             yearly_trends=sch_yearly_trends,

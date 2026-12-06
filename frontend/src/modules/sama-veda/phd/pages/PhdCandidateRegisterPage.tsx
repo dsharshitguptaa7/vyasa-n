@@ -179,7 +179,7 @@ export const PhdCandidateRegisterPage: React.FC = () => {
               Process Overview
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate('/modules/anveshan/supervisors')}>
-              ANVESHAN Directories
+              SHODHSETU Directories
             </Button>
             {isManager && (
               <Button variant="primary" size="sm" onClick={() => setIsCreateOpen(true)}>

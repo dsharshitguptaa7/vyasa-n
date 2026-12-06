@@ -17,6 +17,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     func,
@@ -114,6 +115,14 @@ class AnveshanScholarSupervision(Base):
     )
     change_reason: Mapped[Optional[str]] = mapped_column(
         Text,
+        nullable=True,
+    )
+    completion_status_override: Mapped[Optional[str]] = mapped_column(
+        String(16),
+        nullable=True,
+    )
+    completion_year_override: Mapped[Optional[int]] = mapped_column(
+        Integer,
         nullable=True,
     )
     assigned_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(

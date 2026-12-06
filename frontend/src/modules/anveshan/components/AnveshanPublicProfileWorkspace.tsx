@@ -21,6 +21,7 @@ export type ProfileWorkspaceSectionIcon =
   | 'projects'
   | 'ip'
   | 'awards'
+  | 'talks'
   | 'cv'
   | 'trends'
   | 'achievements';
@@ -134,6 +135,13 @@ function renderSectionIcon(icon?: ProfileWorkspaceSectionIcon) {
         <svg {...props}>
           <circle cx="12" cy="8" r="6" />
           <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11" />
+        </svg>
+      );
+    case 'talks':
+      return (
+        <svg {...props}>
+          <rect x="2" y="5" width="15" height="14" rx="2" />
+          <path d="M17 10l5-3v10l-5-3z" />
         </svg>
       );
     case 'cv':

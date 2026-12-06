@@ -36,7 +36,7 @@ export const SupervisorSelfServicePage: React.FC = () => {
         if (status === 401 || status === 403) {
           setSessionRevokedOrExpired(true);
           setError(
-            'Your session has expired or your Supervisor self-service access has been suspended or revoked. Please sign in again or contact the ANVESHAN Research Manager.',
+            'Your session has expired or your Supervisor self-service access has been suspended or revoked. Please sign in again or contact the SHODHSETU Research Manager.',
           );
         } else {
           setError('Unable to load your Supervisor self-service profile.');
@@ -86,7 +86,7 @@ export const SupervisorSelfServicePage: React.FC = () => {
     <PageContainer>
       <div className="space-y-6">
         <SectionHeading
-          eyebrow="1ST PILLAR • RIG VEDA • अन्वेषण (ANVESHAN)"
+          eyebrow="1ST PILLAR • RIG VEDA • शोधसेतु (SHODHSETU)"
           title={profile.full_name}
           description="Supervisor Self-Service Portal"
         />
@@ -94,7 +94,7 @@ export const SupervisorSelfServicePage: React.FC = () => {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-                ANVESHAN Supervisor Self-Service Portal
+                SHODHSETU Supervisor Self-Service Portal
               </div>
               <p className="text-sm text-slate-600">
               {profile.designation || 'Faculty Supervisor'}

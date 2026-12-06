@@ -9,11 +9,13 @@ internal stage histories, verification notes, and unverified Scopus submissions)
 from datetime import datetime
 import re
 from typing import List, Literal, Optional
+from app.modules.anveshan.branding import SHODHSETU_NAME_EN, SHODHSETU_NAME_HI
 import uuid
 
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.anveshan.scopus_schemas import (
+    PublicGoogleScholarMetricsOut,
     PublicScopusMetricSnapshotOut,
     ScopusYearCountOut,
 )
@@ -131,6 +133,11 @@ class ManagerSupervisorGovernanceOut(BaseModel):
     orcid: Optional[str] = None
     wos_researcher_id: Optional[str] = None
     google_scholar_url: Optional[str] = None
+    vidwan_id: Optional[str] = None
+    vidwan_url: Optional[str] = None
+    educational_qualifications: List[dict] = Field(default_factory=list)
+    teaching_experience: List[dict] = Field(default_factory=list)
+    administrative_roles: List[dict] = Field(default_factory=list)
     professional_recognitions: Optional[str] = None
     publications_counts: dict = Field(default_factory=dict)
     supervision_counts: dict = Field(default_factory=dict)
@@ -154,7 +161,10 @@ class PublicAssociatedScholarOut(BaseModel):
     full_name: str
     research_area: Optional[str] = None
     research_status: str
+    batch: Optional[str] = None
     registration_year: Optional[int] = None
+    completion_status: Literal["ONGOING", "COMPLETE"] = "ONGOING"
+    completion_year: Optional[int] = None
     is_current: bool = True
     supervision_role: Optional[str] = None
 
@@ -216,8 +226,15 @@ class PublicSupervisorProfileOut(PublicSupervisorCardOut):
     orcid: Optional[str] = None
     wos_researcher_id: Optional[str] = None
     google_scholar_url: Optional[str] = None
+    vidwan_id: Optional[str] = None
+    vidwan_url: Optional[str] = None
+    educational_qualifications: List[dict] = Field(default_factory=list)
+    teaching_experience: List[dict] = Field(default_factory=list)
+    administrative_roles: List[dict] = Field(default_factory=list)
     professional_recognitions: Optional[str] = None
     scopus_subject_areas: List[str] = Field(default_factory=list)
+    scopus_indexed_publications: Optional[int] = None
+    total_all_publications: Optional[int] = None
     last_scopus_sync_at: Optional[datetime] = None
     publications: List[PublicAssociatedPublicationOut] = Field(default_factory=list)
     associated_scholars: List[PublicAssociatedScholarOut] = Field(default_factory=list)
@@ -228,6 +245,7 @@ class PublicSupervisorProfileOut(PublicSupervisorCardOut):
     awards: List[dict] = Field(default_factory=list)
     fellowships: List[dict] = Field(default_factory=list)
     memberships: List[dict] = Field(default_factory=list)
+    talks: List[dict] = Field(default_factory=list)
     historical_scholars: List[dict] = Field(default_factory=list)
     has_public_cv: bool = False
     public_cv_updated_at: Optional[datetime] = None
@@ -235,6 +253,7 @@ class PublicSupervisorProfileOut(PublicSupervisorCardOut):
     citations_entitlement_status: Optional[str] = None
     annual_citations_available: bool = False
     metric_snapshots: List[PublicScopusMetricSnapshotOut] = Field(default_factory=list)
+    google_scholar_metrics: Optional[PublicGoogleScholarMetricsOut] = None
 
 
 class PublicScholarCardOut(BaseModel):
@@ -252,6 +271,7 @@ class PublicScholarCardOut(BaseModel):
     supervisor_public_slug: Optional[str] = None
     co_supervisor_name: Optional[str] = None
     research_area: Optional[str] = None
+    batch: Optional[str] = None
     registration_year: Optional[int] = None
     research_status: str
     award_year: Optional[int] = None
@@ -269,12 +289,15 @@ class PublicScholarProfileOut(PublicScholarCardOut):
     public_bio: Optional[str] = None
     orcid: Optional[str] = None
     scopus_subject_areas: List[str] = Field(default_factory=list)
+    scopus_indexed_publications: Optional[int] = None
+    total_all_publications: Optional[int] = None
     last_scopus_sync_at: Optional[datetime] = None
     publications: List[PublicAssociatedPublicationOut] = Field(default_factory=list)
     yearly_trends: List[ScopusYearCountOut] = Field(default_factory=list)
     citations_entitlement_status: Optional[str] = None
     annual_citations_available: bool = False
     metric_snapshots: List[PublicScopusMetricSnapshotOut] = Field(default_factory=list)
+    google_scholar_metrics: Optional[PublicGoogleScholarMetricsOut] = None
 
 
 class PublicResearchHighlightOut(BaseModel):
@@ -289,7 +312,7 @@ class PublicResearchHighlightOut(BaseModel):
 
 
 class PublicAnveshanOverviewOut(BaseModel):
-    title: str = "ANVESHAN — Research & Knowledge Creation"
+    title: str = f"{SHODHSETU_NAME_EN} — Research & Knowledge Creation"
     subtitle: str = "Rig Veda Pillar • Chhatrapati Shahu Ji Maharaj University, Kanpur"
     public_supervisors_count: int = 0
     public_faculty_researchers_count: int = 0

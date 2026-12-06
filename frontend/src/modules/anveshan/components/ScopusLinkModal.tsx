@@ -234,7 +234,7 @@ export const ScopusLinkModal: React.FC<ScopusLinkModalProps> = ({
               disabled={!verifyImmediately && currentScopus?.verification_status !== 'VERIFIED'}
               onChange={(e) => setIsPublicEnabled(e.target.checked)}
             />
-            <span>Display verified summary on public ANVESHAN profile</span>
+            <span>Display verified summary on public SHODHSETU profile</span>
           </label>
         </div>
 

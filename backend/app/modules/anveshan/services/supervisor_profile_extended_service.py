@@ -39,14 +39,18 @@ from app.modules.anveshan.profile_extended_models import (
     AnveshanSupervisorProfileDetail,
     AnveshanSupervisorProject,
     AnveshanSupervisorPublication,
+    AnveshanSupervisorTalk,
 )
 from app.modules.anveshan.profile_extended_schemas import (
+    AdministrativeRoleItem,
+    CompletionStatusLit,
     EditorAchievementsUpdate,
     EditorBasicProfileUpdate,
     EditorCanonicalScholarSearchItemOut,
     EditorIdentifiersUpdate,
     EditorOptionItemOut,
     EditorResearchAreasUpdate,
+    EducationalQualificationItem,
     ScholarStatusGroupLit,
     SupervisorAwardIn,
     SupervisorAwardOut,
@@ -66,8 +70,13 @@ from app.modules.anveshan.profile_extended_schemas import (
     SupervisorProjectOut,
     SupervisorPublicationIn,
     SupervisorPublicationOut,
+    SupervisorScholarCompletionUpdateIn,
     SupervisorScholarItemOut,
     SupervisorScholarLinkIn,
+    SupervisorTalkOut,
+    TeachingExperienceItem,
+    build_vidwan_url,
+    extract_youtube_video_id,
 )
 from app.modules.anveshan.scopus_models import (
     AnveshanScopusProfile,
@@ -120,11 +129,38 @@ def normalize_title(raw_title: Optional[str]) -> str:
 
 def _map_scholar_status_group(status_val: Optional[str]) -> ScholarStatusGroupLit:
     norm = (status_val or "").strip().upper()
-    if norm in ("AWARDED", "COMPLETED", "DEGREE_AWARDED"):
+    if norm in ("AWARDED", "COMPLETED", "COMPLETE", "DEGREE_AWARDED"):
         return "DEGREE_AWARDED"
     if norm in ("THESIS_SUBMITTED",):
         return "THESIS_SUBMITTED"
     return "CURRENTLY_ENROLLED"
+
+
+def _map_completion_status(
+    status_val: Optional[str], override_val: Optional[str] = None
+) -> CompletionStatusLit:
+    if override_val in ("ONGOING", "COMPLETE"):
+        return override_val  # type: ignore[return-value]
+    norm = (status_val or "").strip().upper()
+    if norm in ("AWARDED", "COMPLETED", "COMPLETE", "DEGREE_AWARDED"):
+        return "COMPLETE"
+    return "ONGOING"
+
+
+def _sort_qualifications(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return sorted(items, key=lambda x: int(x.get("passing_year") or 0), reverse=True)
+
+
+def _sort_experiences(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return sorted(
+        items,
+        key=lambda x: (
+            1 if x.get("is_current") else 0,
+            int(x.get("end_year") or 9999) if x.get("is_current") else int(x.get("end_year") or x.get("start_year") or 0),
+            int(x.get("start_year") or 0),
+        ),
+        reverse=True,
+    )
 
 
 class SupervisorProfileExtendedService:
@@ -363,6 +399,10 @@ class SupervisorProfileExtendedService:
             reg_date = (ap.registration_date if ap else None) or (
                 cand.admission_date if cand else None
             )
+            batch_val = (
+                ((getattr(ap, "batch", None) or "").strip() or None)
+                or (((cand.admission_batch or "").strip() or None) if cand else None)
+            )
             thesis_date = cand.thesis_sent_date if cand else None
             raw_status = (
                 (ap.research_status if ap else None)
@@ -372,6 +412,15 @@ class SupervisorProfileExtendedService:
             award_date = ap.award_or_completion_date if ap else None
             if award_date is None and cand and cand.closed_at and raw_status in ("AWARDED", "COMPLETED"):
                 award_date = cand.closed_at.date()
+
+            comp_status = _map_completion_status(raw_status, getattr(sv, "completion_status_override", None))
+            comp_year = (
+                getattr(sv, "completion_year_override", None)
+                if getattr(sv, "completion_year_override", None) is not None
+                else (award_date.year if award_date else None)
+            )
+            if comp_status != "COMPLETE":
+                comp_year = None
 
             out.append(
                 SupervisorScholarItemOut(
@@ -385,11 +434,14 @@ class SupervisorProfileExtendedService:
                     department=dept,
                     research_topic=topic,
                     supervision_role=sv.supervision_role or "SUPERVISOR",
+                    batch=batch_val,
                     registration_date=reg_date,
                     thesis_submission_date=thesis_date,
                     degree_award_date=award_date,
+                    completion_year=comp_year,
                     current_status=raw_status,
                     status_group=_map_scholar_status_group(raw_status),
+                    completion_status=comp_status,
                 )
             )
 
@@ -399,6 +451,14 @@ class SupervisorProfileExtendedService:
             .order_by(AnveshanSupervisorHistoricalScholar.created_at.desc())
         ).all()
         for hr in hist_rows:
+            hr_comp_status = _map_completion_status(hr.current_status)
+            hr_comp_year = (
+                hr.completion_year
+                if hr.completion_year is not None
+                else (hr.degree_award_date.year if hr.degree_award_date else None)
+            )
+            if hr_comp_status != "COMPLETE":
+                hr_comp_year = None
             out.append(
                 SupervisorScholarItemOut(
                     id=str(hr.id),
@@ -412,8 +472,10 @@ class SupervisorProfileExtendedService:
                     registration_date=hr.registration_date,
                     thesis_submission_date=hr.thesis_submission_date,
                     degree_award_date=hr.degree_award_date,
+                    completion_year=hr_comp_year,
                     current_status=hr.current_status,
                     status_group=_map_scholar_status_group(hr.current_status),
+                    completion_status=hr_comp_status,
                 )
             )
         return out
@@ -430,6 +492,24 @@ class SupervisorProfileExtendedService:
             db, session_token=session_token, csrf_header=csrf_header
         )
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def _get_google_scholar_latest(cls, db: Session, supervisor_id: uuid.UUID):
+        from app.modules.anveshan.services.google_scholar_service import GoogleScholarMetricsService
+
+        return GoogleScholarMetricsService.get_latest_successful_snapshot(db, supervisor_id)
+
+    @classmethod
+    def _get_google_scholar_attempt(cls, db: Session, supervisor_id: uuid.UUID):
+        from app.modules.anveshan.services.google_scholar_service import GoogleScholarMetricsService
+
+        return GoogleScholarMetricsService.get_latest_attempt(db, supervisor_id)
+
+    @classmethod
+    def _get_google_scholar_history(cls, db: Session, supervisor_id: uuid.UUID):
+        from app.modules.anveshan.services.google_scholar_service import GoogleScholarMetricsService
+
+        return GoogleScholarMetricsService.get_history(db, supervisor_id)
 
     @classmethod
     def _build_workspace(
@@ -547,6 +627,11 @@ class SupervisorProfileExtendedService:
             .where(AnveshanSupervisorMembership.supervisor_id == sup.id)
             .order_by(AnveshanSupervisorMembership.created_at.desc())
         ).all()
+        talks = db.scalars(
+            select(AnveshanSupervisorTalk)
+            .where(AnveshanSupervisorTalk.supervisor_id == sup.id)
+            .order_by(AnveshanSupervisorTalk.event_date.desc(), AnveshanSupervisorTalk.created_at.desc())
+        ).all()
 
         return SupervisorFullEditorWorkspaceOut(
             supervisor_id=sup.id,
@@ -580,6 +665,24 @@ class SupervisorProfileExtendedService:
                 )
                 for c in active_centres
             ],
+            educational_qualifications=[
+                EducationalQualificationItem.model_validate(q)
+                for q in _sort_qualifications(list(detail.educational_qualifications_json or []))
+            ]
+            if detail
+            else [],
+            teaching_experience=[
+                TeachingExperienceItem.model_validate(t)
+                for t in _sort_experiences(list(detail.teaching_experience_json or []))
+            ]
+            if detail
+            else [],
+            administrative_roles=[
+                AdministrativeRoleItem.model_validate(r)
+                for r in _sort_experiences(list(detail.administrative_roles_json or []))
+            ]
+            if detail
+            else [],
             primary_research_area=detail.primary_research_area if detail else None,
             research_areas=list(detail.research_areas_list or []) if detail else [],
             academic_qualifications=(
@@ -607,6 +710,11 @@ class SupervisorProfileExtendedService:
             ),
             wos_researcher_id=detail.wos_researcher_id if detail else None,
             google_scholar_url=detail.google_scholar_url if detail else None,
+            vidwan_id=detail.vidwan_id if detail else None,
+            vidwan_url=build_vidwan_url(detail.vidwan_id) if detail else None,
+            google_scholar_metrics=cls._get_google_scholar_latest(db, sup.id),
+            google_scholar_latest_attempt=cls._get_google_scholar_attempt(db, sup.id),
+            google_scholar_history=cls._get_google_scholar_history(db, sup.id),
             publications=cls._collect_publications(db, sup),
             projects=[
                 SupervisorProjectOut(
@@ -695,6 +803,20 @@ class SupervisorProfileExtendedService:
                 )
                 for m in memberships
             ],
+            talks=[
+                SupervisorTalkOut(
+                    id=t.id,
+                    entry_type=t.entry_type,  # type: ignore[arg-type]
+                    title=t.title,
+                    event_date=t.event_date,
+                    youtube_url=t.youtube_url,
+                    youtube_video_id=extract_youtube_video_id(t.youtube_url),
+                    organizer=t.organizer,
+                    venue=t.venue,
+                    description=t.description,
+                )
+                for t in talks
+            ],
             research_achievements=pub.research_achievements if pub else None,
             professional_recognitions=detail.professional_recognitions if detail else None,
             has_cv=bool(cv_doc and cv_latest_ver),
@@ -759,7 +881,28 @@ class SupervisorProfileExtendedService:
             locked_sup.subject_id = payload.subject_id
         if "research_centre_id" in fields:
             locked_sup.research_centre_id = payload.research_centre_id
-        cls._ensure_supervisor_self_published(db, locked_sup)
+        _, detail = cls._ensure_supervisor_self_published(db, locked_sup)
+        if "educational_qualifications" in fields and payload.educational_qualifications is not None:
+            qual_dicts = []
+            for q in payload.educational_qualifications:
+                qd = q.model_dump()
+                qd["id"] = qd.get("id") or str(uuid.uuid4())
+                qual_dicts.append(qd)
+            detail.educational_qualifications_json = _sort_qualifications(qual_dicts)
+        if "teaching_experience" in fields and payload.teaching_experience is not None:
+            exp_dicts = []
+            for t in payload.teaching_experience:
+                td = t.model_dump()
+                td["id"] = td.get("id") or str(uuid.uuid4())
+                exp_dicts.append(td)
+            detail.teaching_experience_json = _sort_experiences(exp_dicts)
+        if "administrative_roles" in fields and payload.administrative_roles is not None:
+            role_dicts = []
+            for r in payload.administrative_roles:
+                rd = r.model_dump()
+                rd["id"] = rd.get("id") or str(uuid.uuid4())
+                role_dicts.append(rd)
+            detail.administrative_roles_json = _sort_experiences(role_dicts)
 
         _audit_profile_key_event(
             db,
@@ -842,6 +985,8 @@ class SupervisorProfileExtendedService:
             detail.wos_researcher_id = payload.wos_researcher_id
         if "google_scholar_url" in fields:
             detail.google_scholar_url = payload.google_scholar_url
+        if "vidwan_id" in fields:
+            detail.vidwan_id = payload.vidwan_id
 
         _audit_profile_key_event(
             db,
@@ -850,6 +995,48 @@ class SupervisorProfileExtendedService:
             entity_id=sup.id,
             audit_meta=audit_meta,
             details={"fields": sorted(fields)},
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
         )
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
@@ -881,6 +1068,48 @@ class SupervisorProfileExtendedService:
             entity_id=sup.id,
             audit_meta=audit_meta,
             details={"fields": sorted(fields)},
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
         )
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
@@ -1064,6 +1293,48 @@ class SupervisorProfileExtendedService:
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
 
     @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
     def upload_editor_cv(
         cls,
         db: Session,
@@ -1222,6 +1493,48 @@ class SupervisorProfileExtendedService:
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
 
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
     # -----------------------------------------------------------------------
     # M4: Publications (with Scopus/Manual Deduplication), Projects, IP
     # -----------------------------------------------------------------------
@@ -1314,6 +1627,48 @@ class SupervisorProfileExtendedService:
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
 
     @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
     def update_publication(
         cls,
         db: Session,
@@ -1346,6 +1701,48 @@ class SupervisorProfileExtendedService:
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
 
     @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
     def delete_publication(
         cls,
         db: Session,
@@ -1371,6 +1768,48 @@ class SupervisorProfileExtendedService:
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
 
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
     # Generic CRUD helper for repeatable relational entities owned by Supervisor
     @classmethod
     def _create_owned(
@@ -1387,7 +1826,8 @@ class SupervisorProfileExtendedService:
         sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
             db, session_token=session_token, csrf_header=csrf_header
         )
-        row = model_cls(supervisor_id=sup.id, **data)  # type: ignore[call-arg]
+        clean_data = {k: v for k, v in data.items() if hasattr(model_cls, k)}
+        row = model_cls(supervisor_id=sup.id, **clean_data)  # type: ignore[call-arg]
         db.add(row)
         db.flush()
         cls._ensure_supervisor_self_published(db, sup)
@@ -1398,6 +1838,48 @@ class SupervisorProfileExtendedService:
             entity_id=getattr(row, "id"),
             audit_meta=audit_meta,
             details={"supervisor_id": str(sup.id)},
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
         )
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
@@ -1421,7 +1903,8 @@ class SupervisorProfileExtendedService:
         )
         row = cls._get_owned_record(db, model_cls, record_id, sup.id, label)
         for k, v in data.items():
-            setattr(row, k, v)
+            if hasattr(model_cls, k):
+                setattr(row, k, v)
         cls._ensure_supervisor_self_published(db, sup)
         _audit_profile_key_event(
             db,
@@ -1430,6 +1913,48 @@ class SupervisorProfileExtendedService:
             entity_id=record_id,
             audit_meta=audit_meta,
             details={"supervisor_id": str(sup.id)},
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
         )
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
@@ -1459,6 +1984,48 @@ class SupervisorProfileExtendedService:
             entity_id=record_id,
             audit_meta=audit_meta,
             details={"supervisor_id": str(sup.id)},
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
+            },
         )
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
@@ -1502,6 +2069,48 @@ class SupervisorProfileExtendedService:
             details={
                 "supervisor_id": str(sup.id),
                 "supervision_role": row.supervision_role,
+            },
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
             },
         )
         db.commit()
@@ -1827,6 +2436,48 @@ class SupervisorProfileExtendedService:
                 "supervisor_id": str(sup.id),
                 "scholar_key": payload.scholar_key,
                 "supervision_role": payload.supervision_role,
+            },
+        )
+        db.commit()
+        return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
+
+    @classmethod
+    def update_canonical_scholar_completion(
+        cls,
+        db: Session,
+        *,
+        session_token: Optional[str],
+        csrf_header: Optional[str],
+        supervision_id: uuid.UUID,
+        payload: SupervisorScholarCompletionUpdateIn,
+        audit_meta: RequestAuditMeta,
+    ) -> SupervisorFullEditorWorkspaceOut:
+        sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
+            db, session_token=session_token, csrf_header=csrf_header
+        )
+        sv = db.scalar(
+            select(AnveshanScholarSupervision).where(
+                AnveshanScholarSupervision.id == supervision_id,
+                AnveshanScholarSupervision.supervisor_id == sup.id,
+            )
+        )
+        if sv is None:
+            raise PhdNotFoundError("Supervision link not found for this supervisor.")
+        sv.completion_status_override = payload.completion_status
+        sv.completion_year_override = (
+            payload.completion_year if payload.completion_status == "COMPLETE" else None
+        )
+        cls._ensure_supervisor_self_published(db, sup)
+        _audit_profile_key_event(
+            db,
+            action="ANVESHAN_SCHOLAR_COMPLETION_UPDATED",
+            actor_user_id=None,
+            entity_id=sv.id,
+            audit_meta=audit_meta,
+            details={
+                "supervisor_id": str(sup.id),
+                "completion_status": sv.completion_status_override,
+                "completion_year": sv.completion_year_override,
             },
         )
         db.commit()

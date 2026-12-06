@@ -116,7 +116,7 @@ INITIAL_ROLES: List[Dict[str, str]] = [
     },
     {
         "name": "supervisor",
-        "description": "ANVESHAN Ph.D. Supervisor / Faculty Researcher accessing self-service research profile",
+        "description": "SHODHSETU Ph.D. Supervisor / Faculty Researcher accessing self-service research profile",
         "is_system": True,
     },
 ]

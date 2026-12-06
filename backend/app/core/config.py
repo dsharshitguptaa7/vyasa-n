@@ -365,6 +365,28 @@ class Settings(BaseSettings):
         description="Allow displaying verified total citations and h-index on public ANVESHAN profiles where licensed",
     )
 
+    # SerpApi Google Scholar Author API (backend-only, never exposed to clients or logs)
+    SERPAPI_API_KEY: Optional[str] = Field(
+        default=None,
+        description="Backend-only SerpApi API key for Google Scholar Author API",
+    )
+    GOOGLE_SCHOLAR_PROVIDER_API_KEY: Optional[str] = Field(
+        default=None,
+        description="Legacy alias for backend-only SerpApi Google Scholar Author API key",
+    )
+    GOOGLE_SCHOLAR_PROVIDER_BASE_URL: str = Field(
+        default="https://serpapi.com/search.json",
+        description="Fixed base URL for SerpApi Google Scholar Author API",
+    )
+    GOOGLE_SCHOLAR_REQUEST_TIMEOUT_SECONDS: float = Field(
+        default=12.0,
+        description="HTTP read timeout in seconds for SerpApi Google Scholar Author API requests",
+    )
+    SERPAPI_FETCH_MAX_PER_MINUTE: int = Field(
+        default=5,
+        description="Maximum SerpApi Google Scholar fetch requests per supervisor per minute",
+    )
+
     @property
     def is_production(self) -> bool:
         """

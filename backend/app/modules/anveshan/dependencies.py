@@ -43,13 +43,13 @@ def get_phd_supervisor(
     if "super_admin" in role_names:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Super Admin platform accounts are excluded from ANVESHAN Supervisor self-service.",
+            detail="Super Admin platform accounts are excluded from SHODHSETU Supervisor self-service.",
         )
 
     if "supervisor" not in role_names:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access restricted to authenticated ANVESHAN Supervisors.",
+            detail="Access restricted to authenticated SHODHSETU Supervisors.",
         )
 
     sup = db.scalar(
@@ -58,7 +58,7 @@ def get_phd_supervisor(
     if sup is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="No Supervisor profile is linked to this account. Contact the ANVESHAN Research Manager.",
+            detail="No Supervisor profile is linked to this account. Contact the SHODHSETU Research Manager.",
         )
 
     return SupervisorActorContext(

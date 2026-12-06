@@ -1278,7 +1278,7 @@ class SupervisorDocumentService:
         audit_meta: RequestAuditMeta,
     ) -> ManagerDocumentReviewQueueItemOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may approve Supervisor documents.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may approve Supervisor documents.")
 
         ver_stmt = select(AnveshanSupervisorDocumentVersion).where(
             AnveshanSupervisorDocumentVersion.id == version_id,
@@ -1366,7 +1366,7 @@ class SupervisorDocumentService:
         target_status: str,
     ) -> ManagerDocumentReviewQueueItemOut:
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may review Supervisor documents.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may review Supervisor documents.")
 
         ver_stmt = select(AnveshanSupervisorDocumentVersion).where(
             AnveshanSupervisorDocumentVersion.id == version_id,
@@ -1441,7 +1441,7 @@ class SupervisorDocumentService:
     ) -> ManagerDocumentReviewQueueItemOut:
         """D5 policy: Only an authorized Manager may archive approved document versions."""
         if not actor.is_manager:
-            raise PhdPermissionError("Only ANVESHAN Research Managers may archive approved document versions.")
+            raise PhdPermissionError("Only SHODHSETU Research Managers may archive approved document versions.")
 
         ver_stmt = select(AnveshanSupervisorDocumentVersion).where(
             AnveshanSupervisorDocumentVersion.id == version_id,

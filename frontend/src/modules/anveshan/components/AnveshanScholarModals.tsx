@@ -230,6 +230,7 @@ export const AddScholarModal: React.FC<AddScholarModalProps> = ({
     campus_or_college: '',
     supervisor_id: '',
     co_supervisor_name: '',
+    batch: '',
     registration_date: '',
     research_title: '',
     research_area: '',
@@ -261,6 +262,7 @@ export const AddScholarModal: React.FC<AddScholarModalProps> = ({
       campus_or_college: '',
       supervisor_id: '',
       co_supervisor_name: '',
+      batch: '',
       registration_date: '',
       research_title: '',
       research_area: '',
@@ -306,6 +308,7 @@ export const AddScholarModal: React.FC<AddScholarModalProps> = ({
         campus_or_college: form.campus_or_college.trim() || null,
         supervisor_id: form.supervisor_id || null,
         co_supervisor_name: form.co_supervisor_name.trim() || null,
+        batch: form.batch.trim() || null,
         registration_date: form.registration_date || null,
         research_title: form.research_title.trim() || null,
         research_area: form.research_area.trim() || null,
@@ -471,6 +474,15 @@ export const AddScholarModal: React.FC<AddScholarModalProps> = ({
               value={form.co_supervisor_name}
               onChange={(e) => setForm({ ...form, co_supervisor_name: e.target.value })}
               placeholder="Co-supervisor name"
+            />
+          </label>
+          <label className="phd-field">
+            <span>Batch (Optional)</span>
+            <input
+              type="text"
+              value={form.batch}
+              onChange={(e) => setForm({ ...form, batch: e.target.value })}
+              placeholder="e.g., 2025–2027"
             />
           </label>
           <label className="phd-field">
@@ -654,6 +666,7 @@ export const EditScholarModal: React.FC<EditScholarModalProps> = ({
     research_centre_id: '',
     campus_or_college: '',
     co_supervisor_name: '',
+    batch: '',
     registration_date: '',
     research_title: '',
     research_area: '',
@@ -694,6 +707,7 @@ export const EditScholarModal: React.FC<EditScholarModalProps> = ({
       research_centre_id: scholar.research_centre_id || '',
       campus_or_college: scholar.campus_or_college || '',
       co_supervisor_name: scholar.co_supervisor_name || '',
+      batch: scholar.batch || '',
       registration_date: scholar.registration_date || '',
       research_title: scholar.research_title || scholar.research_area || '',
       research_area: scholar.research_area || '',
@@ -758,6 +772,7 @@ export const EditScholarModal: React.FC<EditScholarModalProps> = ({
         research_centre_id: form.research_centre_id || null,
         campus_or_college: form.campus_or_college.trim() || null,
         co_supervisor_name: form.co_supervisor_name.trim() || null,
+        batch: form.batch.trim() || null,
         registration_date: form.registration_date || null,
         research_title: form.research_title.trim() || null,
         research_area: form.research_area.trim() || null,
@@ -971,6 +986,15 @@ export const EditScholarModal: React.FC<EditScholarModalProps> = ({
                 value={form.co_supervisor_name}
                 onChange={(e) => setForm({ ...form, co_supervisor_name: e.target.value })}
                 placeholder="Co-supervisor name"
+              />
+            </label>
+            <label className="phd-field">
+              <span>Batch (Optional)</span>
+              <input
+                type="text"
+                value={form.batch}
+                onChange={(e) => setForm({ ...form, batch: e.target.value })}
+                placeholder="e.g., 2025–2027"
               />
             </label>
             <label className="phd-field">

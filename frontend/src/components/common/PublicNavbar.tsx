@@ -23,7 +23,7 @@ const PUBLIC_SECTIONS: NavSection[] = [
   { id: 'overview', label: 'Overview', hash: '#overview' },
   { id: 'vision', label: 'The Vision', hash: '#vision' },
   { id: 'domains', label: 'Four Domains', hash: '#domains' },
-  { id: 'anveshan', label: '1. अन्वेषण', hash: '#anveshan', isOperational: true },
+  { id: 'anveshan', label: '1. शोधसेतु', hash: '#anveshan', isOperational: true },
   { id: 'anudaan', label: '2. अनुदान', hash: '#anudaan', isOperational: true },
   { id: 'samiksha', label: '3. समीक्षा', hash: '#samiksha', isOperational: true },
   { id: 'nivaran', label: '4. निवारण', hash: '#nivaran', isOperational: true }

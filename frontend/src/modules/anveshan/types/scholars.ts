@@ -57,6 +57,7 @@ export interface ResearchScholarItem {
   supervisor_name?: string | null;
   supervisor_designation?: string | null;
   co_supervisor_name?: string | null;
+  batch?: string | null;
   registration_date?: string | null;
   registration_year?: number | null;
   research_title?: string | null;
@@ -121,6 +122,7 @@ export interface ResearchScholarUpdatePayload {
   research_centre_id?: string | null;
   campus_or_college?: string | null;
   co_supervisor_name?: string | null;
+  batch?: string | null;
   registration_date?: string | null;
   research_title?: string | null;
   research_area?: string | null;
@@ -143,6 +145,7 @@ export interface ResearchScholarCreatePayload {
   campus_or_college?: string | null;
   supervisor_id?: string | null;
   co_supervisor_name?: string | null;
+  batch?: string | null;
   registration_date?: string | null;
   research_title?: string | null;
   research_area?: string | null;

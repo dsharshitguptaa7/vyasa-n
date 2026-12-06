@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { anveshanService } from '../services/anveshanService';
+import { GenerateAcademicCvPanel } from './GenerateAcademicCvPanel';
 import {
   SupervisorDocument,
   SupervisorVaultCategory,
@@ -310,6 +311,14 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
             </span>
           )}
         </div>
+
+        <GenerateAcademicCvPanel
+          existingCv={cvDoc}
+          onCvPublished={(updated) => {
+            setCvDoc(updated);
+            setFeedback('Generated Academic CV published to your public profile.');
+          }}
+        />
 
         <form onSubmit={handleCvUpload} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>

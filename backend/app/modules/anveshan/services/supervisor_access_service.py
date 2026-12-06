@@ -99,7 +99,7 @@ def _get_or_create_supervisor_role(db: Session) -> Role:
     role = Role(
         id=uuid.uuid4(),
         name="supervisor",
-        description="ANVESHAN Ph.D. Supervisor / Faculty Researcher accessing self-service research profile",
+        description="SHODHSETU Ph.D. Supervisor / Faculty Researcher accessing self-service research profile",
         is_system=True,
     )
     db.add(role)
@@ -194,7 +194,7 @@ class SupervisorAccessService:
     ) -> SupervisorCredentialIssuanceOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may enable Supervisor self-service access."
+                "Only SHODHSETU Research Managers may enable Supervisor self-service access."
             )
 
         sup = _get_supervisor_or_404(db, supervisor_id, for_update=True)
@@ -339,7 +339,7 @@ class SupervisorAccessService:
     ) -> SupervisorCredentialIssuanceOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may reissue Supervisor credentials."
+                "Only SHODHSETU Research Managers may reissue Supervisor credentials."
             )
 
         sup = _get_supervisor_or_404(db, supervisor_id, for_update=True)
@@ -420,7 +420,7 @@ class SupervisorAccessService:
     ) -> SupervisorAccessStatusOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may suspend Supervisor self-service access."
+                "Only SHODHSETU Research Managers may suspend Supervisor self-service access."
             )
 
         sup = _get_supervisor_or_404(db, supervisor_id, for_update=True)
@@ -472,7 +472,7 @@ class SupervisorAccessService:
     ) -> SupervisorAccessStatusOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may restore Supervisor self-service access."
+                "Only SHODHSETU Research Managers may restore Supervisor self-service access."
             )
 
         sup = _get_supervisor_or_404(db, supervisor_id, for_update=True)
@@ -522,7 +522,7 @@ class SupervisorAccessService:
     ) -> SupervisorAccessStatusOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may revoke Supervisor self-service access."
+                "Only SHODHSETU Research Managers may revoke Supervisor self-service access."
             )
 
         sup = _get_supervisor_or_404(db, supervisor_id, for_update=True)

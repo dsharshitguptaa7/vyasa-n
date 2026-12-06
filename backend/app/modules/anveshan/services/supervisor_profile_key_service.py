@@ -283,7 +283,7 @@ class SupervisorProfileKeyService:
     ) -> SupervisorProfileKeyStatusOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may inspect Supervisor Secret Key status."
+                "Only SHODHSETU Research Managers may inspect Supervisor Secret Key status."
             )
         sup = cls._get_supervisor_or_404(db, supervisor_id)
         row = db.scalar(
@@ -304,7 +304,7 @@ class SupervisorProfileKeyService:
     ) -> SupervisorProfileKeyIssuedOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may generate Supervisor Secret Keys."
+                "Only SHODHSETU Research Managers may generate Supervisor Secret Keys."
             )
         sup = db.scalar(
             select(PhdSupervisor)
@@ -390,7 +390,7 @@ class SupervisorProfileKeyService:
     ) -> SupervisorProfileKeyIssuedOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may regenerate Supervisor Secret Keys."
+                "Only SHODHSETU Research Managers may regenerate Supervisor Secret Keys."
             )
         sup = db.scalar(
             select(PhdSupervisor)
@@ -471,7 +471,7 @@ class SupervisorProfileKeyService:
     ) -> SupervisorProfileKeyStatusOut:
         if not actor.is_manager:
             raise PhdPermissionError(
-                "Only ANVESHAN Research Managers may revoke Supervisor Secret Keys."
+                "Only SHODHSETU Research Managers may revoke Supervisor Secret Keys."
             )
         sup = cls._get_supervisor_or_404(db, supervisor_id)
         row = db.scalar(
@@ -683,7 +683,8 @@ class SupervisorProfileKeyService:
         db: Session,
         *,
         session_token: Optional[str],
-        csrf_header: Optional[str],
+        csrf_header: Optional[str] = None,
+        require_csrf: bool = True,
     ) -> Tuple[PhdSupervisor, AnveshanSupervisorProfileKey, Optional[datetime]]:
         if not session_token:
             raise ProfileVerificationUnauthorizedError(
@@ -695,14 +696,15 @@ class SupervisorProfileKeyService:
                 "Profile editing session is invalid or expired. Please verify your credentials again."
             )
 
-        expected_csrf = str(payload.get("csrf") or "")
-        provided_csrf = (csrf_header or "").strip()
-        if not expected_csrf or not provided_csrf or not hmac.compare_digest(
-            expected_csrf.encode("utf-8"), provided_csrf.encode("utf-8")
-        ):
-            raise ProfileVerificationUnauthorizedError(
-                "Invalid or missing CSRF verification token for profile editing session."
-            )
+        if require_csrf:
+            expected_csrf = str(payload.get("csrf") or "")
+            provided_csrf = (csrf_header or "").strip()
+            if not expected_csrf or not provided_csrf or not hmac.compare_digest(
+                expected_csrf.encode("utf-8"), provided_csrf.encode("utf-8")
+            ):
+                raise ProfileVerificationUnauthorizedError(
+                    "Invalid or missing CSRF verification token for profile editing session."
+                )
 
         try:
             sup_id = uuid.UUID(str(payload.get("sup_id")))
@@ -722,7 +724,7 @@ class SupervisorProfileKeyService:
         )
         if not key_row or not key_row.is_active or not key_row.key_hash:
             raise ProfileVerificationUnauthorizedError(
-                "Secret Key has been revoked. Please contact an ANVESHAN Manager."
+                "Secret Key has been revoked. Please contact a SHODHSETU Manager."
             )
         if int(payload.get("kv", -1)) != int(key_row.key_version):
             raise ProfileVerificationUnauthorizedError(

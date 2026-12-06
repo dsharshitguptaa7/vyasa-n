@@ -123,3 +123,37 @@ VaultCategoryLiteral = Literal[
     "PROFESSIONAL_MEMBERSHIP",
     "OTHER_ACADEMIC_DOCUMENT",
 ]
+
+
+class SupervisorCvCompletenessSectionOut(BaseModel):
+    key: str
+    label: str
+    available: bool
+    count: Optional[int] = None
+    status_text: str
+    guidance: Optional[str] = None
+
+
+class SupervisorCvCompletenessOut(BaseModel):
+    supervisor_id: uuid.UUID
+    supervisor_name: str
+    generated_at: datetime
+    data_coverage_date: str
+    has_existing_cv: bool = False
+    current_cv_filename: Optional[str] = None
+    current_cv_version_number: Optional[int] = None
+    current_cv_updated_at: Optional[datetime] = None
+    completeness_percentage: int
+    available_sections_count: int
+    total_sections_count: int
+    sections: List[SupervisorCvCompletenessSectionOut] = Field(default_factory=list)
+    missing_guidance: List[str] = Field(default_factory=list)
+
+
+class SupervisorCvPublishGeneratedRequest(BaseModel):
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("notes")
+    @classmethod
+    def _clean_notes(cls, v: Optional[str]) -> Optional[str]:
+        return _clean_opt(v)

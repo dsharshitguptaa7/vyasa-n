@@ -80,6 +80,11 @@ export interface ManagerSupervisorGovernance {
   orcid?: string | null;
   wos_researcher_id?: string | null;
   google_scholar_url?: string | null;
+  vidwan_id?: string | null;
+  vidwan_url?: string | null;
+  educational_qualifications?: EducationalQualificationItem[];
+  teaching_experience?: TeachingExperienceItem[];
+  administrative_roles?: AdministrativeRoleItem[];
   professional_recognitions?: string | null;
   publications_counts: {
     total_public?: number;
@@ -104,13 +109,48 @@ export interface ManagerSupervisorGovernance {
   public_preview: PublicSupervisorProfile;
 }
 
+export interface EducationalQualificationItem {
+  id?: string | null;
+  degree: string;
+  specialization?: string | null;
+  institution: string;
+  passing_year: number;
+  details?: string | null;
+}
+
+export interface TeachingExperienceItem {
+  id?: string | null;
+  institution: string;
+  designation: string;
+  department?: string | null;
+  start_year: number;
+  end_year?: number | null;
+  is_current: boolean;
+  description?: string | null;
+}
+
+export interface AdministrativeRoleItem {
+  id?: string | null;
+  role: string;
+  institution: string;
+  start_year: number;
+  end_year?: number | null;
+  is_current: boolean;
+  description?: string | null;
+}
+
+export type PhdCompletionStatus = 'ONGOING' | 'COMPLETE';
+
 export interface PublicAssociatedScholar {
   id: string;
   slug: string;
   full_name: string;
   research_area?: string | null;
   research_status: string;
+  batch?: string | null;
   registration_year?: number | null;
+  completion_status?: PhdCompletionStatus;
+  completion_year?: number | null;
   is_current: boolean;
   supervision_role?: 'SUPERVISOR' | 'CO_SUPERVISOR' | string | null;
 }
@@ -165,6 +205,8 @@ export interface PublicSupervisorCard {
 }
 
 export interface PublicSupervisorProfile extends PublicSupervisorCard {
+  scopus_indexed_publications?: number | null;
+  total_all_publications?: number | null;
   public_bio?: string | null;
   primary_research_area?: string | null;
   research_areas?: string[];
@@ -172,6 +214,11 @@ export interface PublicSupervisorProfile extends PublicSupervisorCard {
   orcid?: string | null;
   wos_researcher_id?: string | null;
   google_scholar_url?: string | null;
+  vidwan_id?: string | null;
+  vidwan_url?: string | null;
+  educational_qualifications?: EducationalQualificationItem[];
+  teaching_experience?: TeachingExperienceItem[];
+  administrative_roles?: AdministrativeRoleItem[];
   professional_recognitions?: string | null;
   scopus_subject_areas: string[];
   last_scopus_sync_at?: string | null;
@@ -227,6 +274,7 @@ export interface PublicSupervisorProfile extends PublicSupervisorCard {
     membership_type: string;
     current_status: string;
   }>;
+  talks?: SupervisorTalkItem[];
   historical_scholars?: Array<{
     id: string;
     scholar_name: string;
@@ -234,6 +282,9 @@ export interface PublicSupervisorProfile extends PublicSupervisorCard {
     research_topic?: string | null;
     supervision_role?: string | null;
     current_status: string;
+    registration_year?: number | null;
+    completion_status?: PhdCompletionStatus;
+    completion_year?: number | null;
   }>;
   has_public_cv?: boolean;
   public_cv_updated_at?: string | null;
@@ -241,6 +292,42 @@ export interface PublicSupervisorProfile extends PublicSupervisorCard {
   citations_entitlement_status?: string | null;
   annual_citations_available?: boolean;
   metric_snapshots?: PublicScopusMetricSnapshot[];
+  google_scholar_metrics?: GoogleScholarMetrics | null;
+}
+
+export interface GoogleScholarMetrics {
+  id?: string;
+  google_scholar_user_id: string;
+  profile_url: string;
+  h_index_all?: number | null;
+  h_index_since_2021?: number | null;
+  citations_all?: number | null;
+  citations_since_2021?: number | null;
+  i10_index_all?: number | null;
+  i10_index_since_2021?: number | null;
+  source: string;
+  retrieval_method: string;
+  status?: string;
+  error_message?: string | null;
+  confirmed_by_supervisor?: boolean;
+  fetched_at: string;
+}
+
+export interface GoogleScholarFetchPreview {
+  status: 'SUCCESS' | 'PROVIDER_UNAVAILABLE' | 'ACCESS_RESTRICTED' | 'FAILED';
+  retrieval_method: 'AUTOMATICALLY_FETCHED' | 'SELF_REPORTED';
+  manual_fallback_required: boolean;
+  message: string;
+  google_scholar_user_id: string;
+  canonical_profile_url: string;
+  h_index_all?: number | null;
+  h_index_since_2021?: number | null;
+  citations_all?: number | null;
+  citations_since_2021?: number | null;
+  i10_index_all?: number | null;
+  i10_index_since_2021?: number | null;
+  source: string;
+  fetched_at: string;
 }
 
 export interface PublicScopusMetricSnapshot {
@@ -271,6 +358,7 @@ export interface PublicScholarCard {
   supervisor_public_slug?: string | null;
   co_supervisor_name?: string | null;
   research_area?: string | null;
+  batch?: string | null;
   registration_year?: number | null;
   research_status: string;
   award_year?: number | null;
@@ -285,6 +373,8 @@ export interface PublicScholarCard {
 }
 
 export interface PublicScholarProfile extends PublicScholarCard {
+  scopus_indexed_publications?: number | null;
+  total_all_publications?: number | null;
   public_bio?: string | null;
   orcid?: string | null;
   scopus_subject_areas: string[];
@@ -294,6 +384,7 @@ export interface PublicScholarProfile extends PublicScholarCard {
   citations_entitlement_status?: string | null;
   annual_citations_available?: boolean;
   metric_snapshots?: PublicScopusMetricSnapshot[];
+  google_scholar_metrics?: GoogleScholarMetrics | null;
 }
 
 export interface PublicResearchHighlight {
@@ -374,6 +465,9 @@ export interface PublicProfileEditState {
   research_centre_name?: string | null;
   subjects: PublicProfileOptionItem[];
   research_centres: PublicProfileOptionItem[];
+  educational_qualifications?: EducationalQualificationItem[];
+  teaching_experience?: TeachingExperienceItem[];
+  administrative_roles?: AdministrativeRoleItem[];
 }
 
 export interface PublicProfileVerifyResponse {
@@ -492,11 +586,14 @@ export interface SupervisorScholarItem {
   department?: string | null;
   research_topic?: string | null;
   supervision_role: string;
+  batch?: string | null;
   registration_date?: string | null;
   thesis_submission_date?: string | null;
   degree_award_date?: string | null;
+  completion_year?: number | null;
   current_status: string;
   status_group: ScholarStatusGroup;
+  completion_status?: PhdCompletionStatus;
 }
 
 export interface SupervisorAwardItem {
@@ -526,6 +623,20 @@ export interface SupervisorMembershipItem {
   current_status: string;
 }
 
+export type TalkEntryType = 'INVITED_TALK' | 'LECTURE';
+
+export interface SupervisorTalkItem {
+  id: string;
+  entry_type: TalkEntryType;
+  title: string;
+  event_date: string;
+  youtube_url?: string | null;
+  youtube_video_id?: string | null;
+  organizer?: string | null;
+  venue?: string | null;
+  description?: string | null;
+}
+
 export interface SupervisorFullEditorWorkspace {
   supervisor_id: string;
   session_expires_at?: string | null;
@@ -543,6 +654,9 @@ export interface SupervisorFullEditorWorkspace {
   photo_preview_url?: string | null;
   subjects: PublicProfileOptionItem[];
   research_centres: PublicProfileOptionItem[];
+  educational_qualifications?: EducationalQualificationItem[];
+  teaching_experience?: TeachingExperienceItem[];
+  administrative_roles?: AdministrativeRoleItem[];
   primary_research_area?: string | null;
   research_areas: string[];
   academic_qualifications?: string | null;
@@ -556,6 +670,11 @@ export interface SupervisorFullEditorWorkspace {
   scopus_verification_status: string;
   wos_researcher_id?: string | null;
   google_scholar_url?: string | null;
+  vidwan_id?: string | null;
+  vidwan_url?: string | null;
+  google_scholar_metrics?: GoogleScholarMetrics | null;
+  google_scholar_latest_attempt?: GoogleScholarMetrics | null;
+  google_scholar_history?: GoogleScholarMetrics[];
   publications: SupervisorPublicationItem[];
   projects: SupervisorProjectItem[];
   patents: SupervisorPatentItem[];
@@ -565,6 +684,7 @@ export interface SupervisorFullEditorWorkspace {
   awards: SupervisorAwardItem[];
   fellowships: SupervisorFellowshipItem[];
   memberships: SupervisorMembershipItem[];
+  talks?: SupervisorTalkItem[];
   research_achievements?: string | null;
   professional_recognitions?: string | null;
   has_cv: boolean;

@@ -123,7 +123,7 @@ const sampleScholarProfile: PublicScholarProfile = {
 
 const sampleRepository: PublicAnveshanRepository = {
   overview: {
-    title: 'ANVESHAN — Research & Knowledge Creation',
+    title: 'SHODHSETU — Research & Knowledge Creation',
     subtitle: 'Public institutional repository under Rig Veda pillar.',
     public_supervisors_count: 1,
     public_scholars_count: 1,
@@ -211,7 +211,7 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
     );
 
     expect(screen.queryByText(/जल्दी आ रहा है/)).toBeNull();
-    const anveshanBtn = screen.getAllByRole('button', { name: /1\. अन्वेषण/i })[0];
+    const anveshanBtn = screen.getAllByRole('button', { name: /1\. शोधसेतु/i })[0];
     expect(anveshanBtn).toBeInTheDocument();
     fireEvent.click(anveshanBtn);
 
@@ -227,7 +227,7 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(/ANVESHAN — Research & Knowledge Creation/i)).toBeInTheDocument();
+    expect(await screen.findByText(/SHODHSETU — Research & Knowledge Creation/i)).toBeInTheDocument();
     expect(screen.getAllByText(/2\. Researchers Directory/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/3\. Research Scholars Directory/i)).toBeInTheDocument();
     expect(screen.getAllByText(/4\. Research Centres/i).length).toBeGreaterThan(0);
@@ -241,7 +241,7 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
     expect(screen.getByText('CSJMU AI Research Excellence Spotlight')).toBeInTheDocument();
 
     // Search form re-queries backend cleanly
-    fireEvent.change(screen.getByLabelText(/Search ANVESHAN Repository/i), {
+    fireEvent.change(screen.getByLabelText(/Search SHODHSETU Repository/i), {
       target: { value: 'Graph' },
     });
     fireEvent.submit(screen.getByRole('button', { name: /^Search$/i }).closest('form')!);
@@ -277,7 +277,9 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
     );
 
     expect(await screen.findByText('Scopus Verified')).toBeInTheDocument();
-    expect(screen.getByText('Source: Scopus (Elsevier)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Publications and Citations: Scopus (Elsevier) • H-Index: Google Scholar'),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Publications/i }));
     expect(screen.getByText('Graph Archives in Indian Universities')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Ph\.D\. Supervision/i }));
@@ -361,7 +363,7 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
     );
 
     const visibleCheckbox = await screen.findByLabelText(
-      /Enable public visibility in ANVESHAN Research Directory/i
+      /Enable public visibility in SHODHSETU Research Directory/i
     );
     expect(visibleCheckbox).not.toBeChecked();
 
@@ -403,7 +405,7 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('heading', { name: 'अन्वेषण' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'शोधसेतु' })).toBeInTheDocument();
     expect(screen.getByText('केंद्रीय शोध एवं ज्ञान संग्रहालय')).toBeInTheDocument();
 
     // Publications are paginated at 10 per page
@@ -506,7 +508,7 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
     expect(await screen.findByTestId('manager-governance-workspace')).toBeInTheDocument();
     expect(screen.getAllByRole('tab')).toHaveLength(10);
 
-    fireEvent.click(screen.getByLabelText(/Enable public visibility in ANVESHAN Research Directory/i));
+    fireEvent.click(screen.getByLabelText(/Enable public visibility in SHODHSETU Research Directory/i));
     fireEvent.click(screen.getByRole('tab', { name: /Projects & Grants/i }));
     expect(await screen.findByTestId('governance-panel-projects')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/Show sponsored projects & grants publicly/i));

@@ -146,6 +146,8 @@ class ScopusCitationOverviewResult:
 
 
 def _parse_int(val: Any) -> Optional[int]:
+    if isinstance(val, dict):
+        val = val.get("$")
     if val is None or val == "":
         return None
     try:
@@ -624,10 +626,15 @@ class ElsevierScopusClient:
         ]
 
         total_docs = _parse_int(core.get("document-count"))
-        total_cites = _parse_int(core.get("citation-count")) or _parse_int(core.get("cited-by-count"))
+        total_cites = _parse_int(core.get("citation-count"))
+        if total_cites is None:
+            total_cites = _parse_int(core.get("cited-by-count"))
         h_index: Optional[int] = None
         metrics_status = "UNKNOWN"
         entitlement_note: Optional[str] = None
+        metrics_http_status: Optional[int] = None
+        metrics_error_code: Optional[str] = None
+        metrics_error_detail: Optional[str] = None
         latest_rl = rl_std
 
         # Explicitly verify METRICS entitlement (h-index & citation totals)
@@ -642,20 +649,32 @@ class ElsevierScopusClient:
             m_root = met_data.get("author-retrieval-response")
             m_entry = m_root[0] if isinstance(m_root, list) and m_root else (m_root if isinstance(m_root, dict) else {})
             m_core = m_entry.get("coredata") or {}
-            h_index = _parse_int(m_entry.get("h-index")) or _parse_int(m_core.get("h-index"))
-            total_docs = _parse_int(m_core.get("document-count")) or total_docs
-            total_cites = (
-                _parse_int(m_core.get("citation-count"))
-                or _parse_int(m_core.get("cited-by-count"))
-                or total_cites
-            )
+            h_index = _parse_int(m_entry.get("h-index"))
+            if h_index is None:
+                h_index = _parse_int(m_core.get("h-index"))
+            m_docs = _parse_int(m_core.get("document-count"))
+            if m_docs is not None:
+                total_docs = m_docs
+            m_cites = _parse_int(m_core.get("citation-count"))
+            if m_cites is None:
+                m_cites = _parse_int(m_core.get("cited-by-count"))
+            if m_cites is not None:
+                total_cites = m_cites
             metrics_status = "AVAILABLE"
+            if h_index is None:
+                entitlement_note = "Author Retrieval METRICS response did not include an h-index value."
         except ScopusEntitlementError as exc:
             requests_made += 1
             metrics_status = "ENTITLEMENT_RESTRICTED"
+            metrics_http_status = exc.http_status
+            metrics_error_code = exc.elsevier_error_code
+            metrics_error_detail = exc.elsevier_error_detail
             entitlement_note = exc.message
         except ScopusClientError as exc:
             requests_made += 1
+            metrics_http_status = exc.http_status
+            metrics_error_code = exc.elsevier_error_code
+            metrics_error_detail = exc.elsevier_error_detail
             entitlement_note = exc.message
 
         return ScopusAuthorLookupResult(
@@ -674,6 +693,9 @@ class ElsevierScopusClient:
             total_citations=total_cites,
             h_index=h_index,
             metrics_entitlement_status=metrics_status,
+            http_status=metrics_http_status,
+            elsevier_error_code=metrics_error_code,
+            elsevier_error_detail=metrics_error_detail,
             entitlement_note=entitlement_note,
             api_requests_made=requests_made,
             retries_attempted=retries,

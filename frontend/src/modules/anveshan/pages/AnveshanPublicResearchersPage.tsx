@@ -119,7 +119,10 @@ export const AnveshanPublicResearchersPage: React.FC = () => {
   const stats = useMemo(() => {
     const totalPubs = list.reduce((sum, r) => sum + (r.total_publications || 0), 0);
     const totalCitations = list.reduce((sum, r) => sum + (r.total_citations || 0), 0);
-    const maxH = list.reduce((max, r) => Math.max(max, r.h_index || 0), 0);
+    const availableHIndices = list
+      .map((r) => r.h_index)
+      .filter((val): val is number => val !== null && val !== undefined);
+    const maxH = availableHIndices.length > 0 ? Math.max(...availableHIndices) : null;
     return { totalPubs, totalCitations, maxH };
   }, [list]);
 
@@ -229,7 +232,7 @@ export const AnveshanPublicResearchersPage: React.FC = () => {
           bannerDescription="Verified academic and Scopus research portfolio. Personal contact and internal records are excluded."
           breadcrumbs={[
             { label: 'Home', to: '/' },
-            { label: 'ANVESHAN', to: '/anveshan' },
+            { label: 'SHODHSETU', to: '/anveshan' },
             { label: 'Verified Scopus Profiles', to: '/anveshan/researchers' },
             { label: canonicalSupervisor.full_name || 'Researcher Profile' },
           ]}
@@ -249,7 +252,7 @@ export const AnveshanPublicResearchersPage: React.FC = () => {
         bannerDescription="Verified academic and Scopus research summary. Personal contact and internal records are excluded."
         breadcrumbs={[
           { label: 'Home', to: '/' },
-          { label: 'ANVESHAN', to: '/anveshan' },
+          { label: 'SHODHSETU', to: '/anveshan' },
           { label: 'Verified Scopus Profiles', to: '/anveshan/researchers' },
           { label: profile?.full_name || 'Researcher Profile' },
         ]}
@@ -278,9 +281,12 @@ export const AnveshanPublicResearchersPage: React.FC = () => {
                 scopusProfileUrl: profile.scopus_profile_url,
                 totalPublications: profile.total_publications,
                 totalCitations: profile.total_citations,
-                hIndex: profile.h_index,
+                hIndex: profile.google_scholar_metrics?.h_index_all ?? null,
                 lastSyncedAt: profile.last_successful_sync_at,
-                attribution: profile.attribution,
+                attribution:
+                  profile.attribution || profile.google_scholar_metrics
+                    ? 'Publications and Citations: Scopus (Elsevier) • H-Index: Google Scholar'
+                    : null,
               }
             : undefined
         }
@@ -328,7 +334,7 @@ export const AnveshanPublicResearchersPage: React.FC = () => {
               <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid #ede7de' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                   <div className="anveshan-portfolio-kv-label">
-                    Verified Scopus Publications ({mappedPublications.length})
+                    Verified Scopus Indexed Publications ({mappedPublications.length})
                   </div>
                   <button
                     type="button"
@@ -454,7 +460,7 @@ export const AnveshanPublicResearchersPage: React.FC = () => {
           description="Public showcase of verified CSJMU researchers and Scopus bibliometric output. Source: Scopus (Elsevier)."
           breadcrumbs={[
             { label: 'Home', to: '/' },
-            { label: 'ANVESHAN', to: '/anveshan' },
+            { label: 'SHODHSETU', to: '/anveshan' },
             { label: 'Verified Scopus Profiles' },
           ]}
         />
@@ -479,7 +485,16 @@ export const AnveshanPublicResearchersPage: React.FC = () => {
           <div className="phd-kpi-card phd-kpi-card--gold">
             <div className="phd-kpi-label">Highest H-Index</div>
             <div className="anveshan-kpi-hi">उच्चतम एच-इंडेक्स</div>
-            <div className="phd-kpi-value">{stats.maxH}</div>
+            <div
+              className="phd-kpi-value"
+              style={
+                stats.maxH === null
+                  ? { fontSize: '0.95rem', fontWeight: 600, color: '#64748b' }
+                  : undefined
+              }
+            >
+              {stats.maxH !== null ? stats.maxH : 'Unavailable'}
+            </div>
           </div>
         </div>
 
