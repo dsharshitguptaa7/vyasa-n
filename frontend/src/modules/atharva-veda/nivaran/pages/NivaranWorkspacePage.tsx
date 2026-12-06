@@ -9,7 +9,7 @@ export const NivaranWorkspacePage: React.FC = () => {
 
   if (auth.isLoading) {
     return (
-      <PageContainer style={{ padding: '60px 0', textAlign: 'center' }}>
+      <PageContainer style={{ paddingTop: '60px', paddingBottom: '60px', textAlign: 'center' }}>
         <LoadingState message="Connecting to निवारण workspace..." />
       </PageContainer>
     );

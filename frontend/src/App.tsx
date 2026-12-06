@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import {
   ApplicantRoute,
   AdminRoute,
@@ -8,8 +8,16 @@ import {
   AuthorityScopedRoute,
   AuthenticatedRoute,
   VcRoute,
+  SupervisorRoute,
 } from './components/auth';
-import { MainLayout, PublicShell, WorkspaceShell } from './components/layout';
+import {
+  MainLayout,
+  PublicOutletLayout,
+  DualModeOutletLayout,
+  PersistentWorkspaceOrGuestOutlet,
+  AdminOutletLayout,
+  WorkspaceShell,
+} from './components/layout';
 import { VedicInvocationWrapper } from './components/common/VedicInvocationWrapper';
 import { LandingPage } from './features/landing';
 import { AuthorityLoginPage, ApplicantLoginPage, ApplicantRegisterPage } from './features/auth';
@@ -80,6 +88,27 @@ import {
   ProcessingQueuePage,
   FailedProcessingPage,
 } from './admin';
+import {
+  PhdPendencyDashboardPage,
+  PhdCandidateRegisterPage,
+  PhdCandidateDetailPage,
+} from './modules/sama-veda/phd';
+import {
+  AnveshanDirectoriesPage,
+  AnveshanResearcherRepositoryPage,
+  AnveshanResearcherDetailPage,
+  AnveshanResearchScholarsPage,
+  AnveshanScholarDetailPage,
+  AnveshanResearchAnalyticsPage,
+  AnveshanPublicResearchersPage,
+  AnveshanPublicRepositoryPage,
+  AnveshanPublicSupervisorsPage,
+  AnveshanPublicSupervisorProfilePage,
+  AnveshanPublicScholarsPage,
+  AnveshanPublicScholarProfilePage,
+  SupervisorSelfServicePage,
+  AnveshanDocumentReviewQueuePage,
+} from './modules/anveshan';
 import { PhdAssistantPage } from './features/phd-rag';
 import { NotificationCenterPage } from './features/notifications';
 import { VcDirectivesPage } from './features/vc/pages/VcDirectivesPage';
@@ -88,30 +117,113 @@ import { Card, Badge, Button, PageContainer } from '@vyasa/ui';
 
 
 
+const HOME_SPECIAL_TABS = new Set(['system', 'applicant', 'governance', 'phd-admission']);
+
+const scrollToLandingAnchor = (
+  rawId: string,
+  behavior: ScrollBehavior = 'smooth'
+) => {
+  const id = rawId.replace(/^#/, '');
+  if (!id || id === 'overview') {
+    window.scrollTo({ top: 0, behavior });
+    return;
+  }
+  const el =
+    document.getElementById(id) ||
+    (id === 'innovation' ? document.getElementById('research') : null) ||
+    (id === 'pillars' ? document.getElementById('domains') : null);
+  if (el) {
+    el.scrollIntoView({ behavior });
+  }
+};
+
+/**
+ * Schedules a callback on the next animation frame after React commits the DOM
+ * so layout geometry is ready without arbitrary fixed delays.
+ */
+function scheduleAfterLayout(callback: () => void): () => void {
+  const rafId = window.requestAnimationFrame(callback);
+  return () => {
+    window.cancelAnimationFrame(rafId);
+  };
+}
+
 const EcosystemHome: React.FC = () => {
-  const [currentTab, setCurrentTab] = useState<string>('overview');
+  const location = useLocation();
   const navigate = useNavigate();
 
+  const urlTab = React.useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('tab');
+  }, [location.search]);
+
+  const [currentTab, setCurrentTab] = useState<string>(() => {
+    if (urlTab && HOME_SPECIAL_TABS.has(urlTab)) return urlTab;
+    return location.hash ? location.hash.replace('#', '') : 'overview';
+  });
+  const skipHashScrollRef = React.useRef<string | null>(null);
+  const prevHashRef = React.useRef<string>(location.hash);
+
+  useEffect(() => {
+    if (urlTab && HOME_SPECIAL_TABS.has(urlTab)) {
+      prevHashRef.current = location.hash;
+      setCurrentTab(urlTab);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+
+    const prevHash = prevHashRef.current;
+    prevHashRef.current = location.hash;
+
+    if (location.hash) {
+      const hashId = location.hash.replace('#', '');
+      setCurrentTab(hashId || 'overview');
+      if (skipHashScrollRef.current === location.hash) {
+        skipHashScrollRef.current = null;
+        return;
+      }
+      return scheduleAfterLayout(() => scrollToLandingAnchor(hashId, 'auto'));
+    }
+
+    setCurrentTab((prev) => (HOME_SPECIAL_TABS.has(prev) ? 'overview' : prev));
+    if (skipHashScrollRef.current === 'overview') {
+      skipHashScrollRef.current = null;
+      return;
+    }
+    if (prevHash) {
+      return scheduleAfterLayout(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+    }
+  }, [urlTab, location.hash, location.key]);
+
   const handleSelectTab = (tabId: string) => {
-    setCurrentTab(tabId);
-    if (tabId === 'vision') {
-      setTimeout(() => {
-        document.getElementById('vision')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
-    } else if (tabId === 'domains' || tabId === 'pillars') {
-      setTimeout(() => {
-        document.getElementById('domains')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
-    } else if (tabId === 'nivaran') {
-      setTimeout(() => {
-        document.getElementById('nivaran')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
-    } else if (tabId === 'innovation') {
-      setTimeout(() => {
-        document.getElementById('innovation')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
-    } else {
+    if (HOME_SPECIAL_TABS.has(tabId)) {
+      setCurrentTab(tabId);
+      navigate(`/?tab=${encodeURIComponent(tabId)}`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const isReturningFromSpecialTab = Boolean(urlTab && HOME_SPECIAL_TABS.has(urlTab));
+    const targetHashId =
+      tabId === 'domains' || tabId === 'pillars' ? 'domains' : tabId;
+    const targetHash = targetHashId === 'overview' ? '' : `#${targetHashId}`;
+    setCurrentTab(tabId);
+
+    if (targetHashId === 'overview') {
+      if (location.search || location.hash) {
+        skipHashScrollRef.current = isReturningFromSpecialTab ? null : 'overview';
+        navigate('/');
+      }
+      if (isReturningFromSpecialTab) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    if (location.search || location.hash !== targetHash) {
+      // Only skip the effect scroll when the target element is already mounted and PublicNavbar scrolled directly.
+      skipHashScrollRef.current = isReturningFromSpecialTab ? null : targetHash;
+      navigate(`/${targetHash}`);
     }
   };
 
@@ -211,187 +323,457 @@ export const DynamicParamRedirect: React.FC<DynamicParamRedirectProps> = ({ to }
   const params = useParams();
   const location = useLocation();
   const destination = to(params);
-  return <Navigate to={`${destination}${location.search}`} replace />;
+  return <Navigate to={`${destination}${location.search}${location.hash}`} replace />;
+};
+
+const PhdAssistantRouteWrapper: React.FC<{
+  onSelectTab: (tabId: string) => void;
+  onSignInClick: () => void;
+}> = ({ onSelectTab, onSignInClick }) => {
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) {
+    return (
+      <WorkspaceShell currentTab="phd-admission">
+        <PhdAssistantPage />
+      </WorkspaceShell>
+    );
+  }
+  return (
+    <MainLayout
+      currentTab="phd-admission"
+      onSelectTab={onSelectTab}
+      onSignInClick={onSignInClick}
+    >
+      <PhdAssistantPage />
+    </MainLayout>
+  );
 };
 
 export const AppRoutes: React.FC = () => {
   const navigate = useNavigate();
+
+  const handlePublicTabSelect = (tabId: string) => {
+    switch (tabId) {
+      case 'overview':
+        navigate('/');
+        break;
+      case 'vision':
+      case 'nivaran':
+      case 'innovation':
+      case 'values':
+      case 'institution':
+        navigate(`/#${tabId}`);
+        break;
+      case 'domains':
+      case 'pillars':
+        navigate('/#domains');
+        break;
+      case 'applicant':
+      case 'governance':
+      case 'system':
+      case 'phd-admission':
+        navigate(`/?tab=${encodeURIComponent(tabId)}`);
+        break;
+      default:
+        navigate('/');
+    }
+  };
 
   return (
     <Routes>
       {/* 1. Public Ecosystem Home */}
       <Route path="/" element={<EcosystemHome />} />
 
-      {/* Public Ph.D. Admission Assistant (Accessible without authentication) */}
-      <Route
-        path="/phd-admission"
-        element={
-          <MainLayout
-            currentTab="phd-admission"
-            onSelectTab={() => navigate('/')}
-            onSignInClick={() => navigate('/applicant/login')}
-          >
-            <PhdAssistantPage />
-          </MainLayout>
-        }
-      />
+      {/* 2. Pure Public Authentication Routes (Shared PublicOutletLayout) */}
+      <Route element={<PublicOutletLayout />}>
+        <Route path="/applicant/login" element={<ApplicantLoginPage />} />
+        <Route path="/applicant/register" element={<ApplicantRegisterPage />} />
+        <Route path="/authority/login" element={<AuthorityLoginPage />} />
+      </Route>
+
+      {/* 3. Compatibility Auth & Assistant Redirects */}
+      <Route path="/login" element={<Navigate to="/authority/login" replace />} />
+      <Route path="/register" element={<Navigate to="/applicant/register" replace />} />
       <Route path="/phd" element={<Navigate to="/phd-admission" replace />} />
       <Route path="/vyasa-assistant" element={<Navigate to="/phd-admission" replace />} />
       <Route path="/assistant" element={<Navigate to="/phd-admission" replace />} />
 
-      {/* 2. Applicant Authentication */}
+      {/* 4. Persistent Workspace + Dual-Mode Shell Group
+          - Authenticated users retain ONE persistent WorkspaceShell / UnifiedSidebar / Navbar / NotificationBellMenu
+            across dashboard, grievance workflows, notifications, profile, /phd-admission, and module portals.
+          - Unauthenticated guests pass straight through to DualModeOutletLayout (PublicShell) or route guards. */}
+      <Route element={<PersistentWorkspaceOrGuestOutlet />}>
+        {/* Ph.D. Admission Assistant (MainLayout for guests, persistent WorkspaceShell when authenticated) */}
+        <Route
+          path="/phd-admission"
+          element={
+            <PhdAssistantRouteWrapper
+              onSelectTab={handlePublicTabSelect}
+              onSignInClick={() => navigate('/applicant/login')}
+            />
+          }
+        />
 
-      <Route
-        path="/applicant/login"
-        element={
-          <MainLayout
-            currentTab="applicant"
-            onSelectTab={() => navigate('/')}
-            onSignInClick={() => navigate('/applicant/login')}
-          >
-            <ApplicantLoginPage />
-          </MainLayout>
-        }
-      />
-      <Route
-        path="/applicant/register"
-        element={
-          <MainLayout
-            currentTab="applicant"
-            onSelectTab={() => navigate('/')}
-            onSignInClick={() => navigate('/applicant/login')}
-          >
-            <ApplicantRegisterPage />
-          </MainLayout>
-        }
-      />
+        {/* Public Digital Certificate Verification Routes (page manages guest PublicShell; authed shares WorkspaceShell) */}
+        <Route path="/verify/:token" element={<PublicCertificateVerificationPage />} />
+        <Route path="/certificates/verify/:token" element={<PublicCertificateVerificationPage />} />
+        <Route path="/modules/sama-veda/verify/:token" element={<PublicCertificateVerificationPage />} />
 
-      {/* 3. Institutional Authority Authentication */}
-      <Route
-        path="/authority/login"
-        element={
-          <MainLayout
-            currentTab="governance"
-            onSelectTab={() => navigate('/')}
-            onSignInClick={() => navigate('/authority/login')}
-          >
-            <AuthorityLoginPage />
-          </MainLayout>
-        }
-      />
+        {/* Dual-Mode Veda Governance Portals (Guest PublicShell or shared persistent WorkspaceShell) */}
+        <Route element={<DualModeOutletLayout />}>
+          <Route path="/modules/rig-veda" element={<RigVedaDashboardPage />} />
+          <Route path="/anveshan" element={<AnveshanPublicRepositoryPage />} />
+          <Route path="/anveshan/supervisors" element={<AnveshanPublicSupervisorsPage />} />
+          <Route
+            path="/anveshan/supervisors/:supervisorIdOrSlug"
+            element={<AnveshanPublicSupervisorProfilePage />}
+          />
+          <Route path="/anveshan/scholars" element={<AnveshanPublicScholarsPage />} />
+          <Route
+            path="/anveshan/scholars/:scholarIdOrSlug"
+            element={<AnveshanPublicScholarProfilePage />}
+          />
+          <Route path="/anveshan/researchers" element={<AnveshanPublicResearchersPage />} />
+          <Route path="/anveshan/researchers/:scholarId" element={<AnveshanPublicResearchersPage />} />
+          <Route path="/modules/yajur-veda" element={<YajurVedaDashboardPage />} />
+          <Route path="/modules/yajur-veda/anudaan" element={<AnudaanPortalPage />} />
+          <Route path="/modules/yajur-veda/anudaan/apply" element={<AnudaanWizardPage />} />
+          <Route path="/modules/yajur-veda/anudaan/track" element={<AnudaanTrackingPage />} />
+          <Route path="/modules/yajur-veda/anudaan/sanction/:id" element={<AnudaanSanctionLetterPage />} />
+          <Route path="/modules/sama-veda" element={<SamaVedaDashboardPage />} />
+          <Route path="/modules/sama-veda/:tab" element={<SamaVedaDashboardPage />} />
+          <Route path="/atharva-veda/workspace" element={<NivaranWorkspacePage />} />
+        </Route>
 
-      {/* 4. Compatibility Redirects */}
-      <Route path="/login" element={<Navigate to="/authority/login" replace />} />
-      <Route path="/register" element={<Navigate to="/applicant/register" replace />} />
+        {/* Authenticated Unified VYASA Platform Workspace Routes */}
+        <Route path="/dashboard" element={<AuthenticatedRoute><VyasaDashboardPage /></AuthenticatedRoute>} />
+        <Route path="/profile" element={<AuthenticatedRoute><VyasaProfilePage /></AuthenticatedRoute>} />
+        <Route path="/notifications" element={<AuthenticatedRoute><NotificationCenterPage /></AuthenticatedRoute>} />
+        <Route path="/vc/directives" element={<VcRoute><VcDirectivesPage /></VcRoute>} />
+        <Route path="/directives" element={<AuthenticatedRoute><AuthorityDirectivesPage /></AuthenticatedRoute>} />
 
-      {/* 5. Authenticated Unified VYASA Platform Dashboard */}
-      <Route
-        path="/dashboard"
-        element={
-          <AuthenticatedRoute>
-            <VyasaDashboardPage />
-          </AuthenticatedRoute>
-        }
-      />
-      <Route
-        path="/profile"
-        element={
-          <AuthenticatedRoute>
-            <VyasaProfilePage />
-          </AuthenticatedRoute>
-        }
-      />
+        {/* Atharva Veda: Canonical Grievance Lifecycle */}
+        <Route path="/atharva-veda/submit" element={<ApplicantRoute><GrievanceSubmitPage /></ApplicantRoute>} />
+        <Route path="/atharva-veda/my-grievances" element={<ApplicantRoute><ApplicantGrievanceListPage /></ApplicantRoute>} />
+        <Route path="/atharva-veda/grievance/:id" element={<AuthenticatedRoute><ApplicantGrievanceDetailPage /></AuthenticatedRoute>} />
 
-      {/* Unified Notification Centre */}
-      <Route
-        path="/notifications"
-        element={
-          <AuthenticatedRoute>
-            <WorkspaceShell currentTab="notifications">
-              <NotificationCenterPage />
-            </WorkspaceShell>
-          </AuthenticatedRoute>
-        }
-      />
+        <Route path="/atharva-veda/manager/queue" element={<ManagerRoute><ManagerTriageQueuePage /></ManagerRoute>} />
+        <Route path="/atharva-veda/manager/review/:id" element={<ManagerRoute><ManagerGrievanceReviewPage /></ManagerRoute>} />
+        <Route path="/atharva-veda/manager/closure-queue" element={<ManagerRoute><ManagerClosureQueuePage /></ManagerRoute>} />
 
-      {/* VC Directives & Real-Time Communications */}
-      <Route
-        path="/vc/directives"
-        element={
-          <VcRoute>
-            <WorkspaceShell currentTab="vc-directives">
-              <VcDirectivesPage />
-            </WorkspaceShell>
-          </VcRoute>
-        }
-      />
+        {/* Atharva Veda: Scoped Authority Case Queues */}
+        <Route
+          path="/atharva-veda/assistant-dean/cases"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
+              <AssistantDeanDashboardPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/assistant-dean/dashboard"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
+              <AssistantDeanDashboardPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/assistant-dean/grievance/:id"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
+              <AssistantDeanGrievanceDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/assistant-dean/grievances/:id"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
+              <AssistantDeanGrievanceDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/associate-dean/cases"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
+              <AssociateDeanDashboardPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/associate-dean/dashboard"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
+              <AssociateDeanDashboardPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/associate-dean/grievance/:id"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
+              <AssociateDeanGrievanceDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/associate-dean/grievances/:id"
+          element={
+            <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
+              <AssociateDeanGrievanceDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/dean/dashboard"
+          element={
+            <AuthorityScopedRoute allowedRoles={['DEAN', 'VICE_CHANCELLOR']} roleTitle="Dean or Vice Chancellor">
+              <DeanExecutiveDashboardPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/dean/reports"
+          element={
+            <AuthorityScopedRoute allowedRoles={['DEAN', 'VICE_CHANCELLOR']} roleTitle="Dean or Vice Chancellor">
+              <DeanExecutiveReportsPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/dean/cases"
+          element={
+            <AuthorityScopedRoute allowedRoles={['DEAN']} roleTitle="Dean">
+              <AuthorityCasesPage forcedScope="DEAN" />
+            </AuthorityScopedRoute>
+          }
+        />
 
-      {/* Institutional Authority VC Directives Inbox */}
-      <Route
-        path="/directives"
-        element={
-          <AuthenticatedRoute>
-            <WorkspaceShell currentTab="directives">
-              <AuthorityDirectivesPage />
-            </WorkspaceShell>
-          </AuthenticatedRoute>
-        }
-      />
+        {/* Atharva Veda: E-Files & Student Master Records */}
+        <Route path="/atharva-veda/e-files" element={<AuthenticatedRoute><NivaranEFilesPage /></AuthenticatedRoute>} />
+        <Route path="/atharva-veda/student-records" element={<AuthenticatedRoute><StudentMasterRecordsPage /></AuthenticatedRoute>} />
+        <Route path="/atharva-veda/student-records/me" element={<ApplicantRoute><MyStudentRecordPage /></ApplicantRoute>} />
+        <Route path="/atharva-veda/student-records/:id" element={<AuthenticatedRoute><StudentMasterRecordDetailPage /></AuthenticatedRoute>} />
 
-      {/* 6. Legacy Authenticated Dashboard Redirects to Canonical /dashboard */}
+        {/* Atharva Veda: Authority Read-Only Applicant Directory */}
+        <Route
+          path="/atharva-veda/applicants"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              roleTitle="Applicant Directory"
+            >
+              <ApplicantDirectoryPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/applicants/:userId"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              roleTitle="Applicant Profile"
+            >
+              <ApplicantDirectoryDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+
+        {/* Atharva Veda: Committee Management Workspace */}
+        <Route
+          path="/atharva-veda/committees"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              roleTitle="Committees Governance Directory"
+            >
+              <CommitteesListPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/atharva-veda/committees/:id"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              roleTitle="Committee Dedicated Workspace"
+            >
+              <CommitteeWorkspacePage />
+            </AuthorityScopedRoute>
+          }
+        />
+        {/* ANVESHAN (Rig Veda — Research & Knowledge Creation) Directories */}
+        <Route
+          path="/modules/anveshan"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Research & Knowledge Creation"
+            >
+              <AnveshanDirectoriesPage initialSection="supervisors" />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/supervisors"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Supervisor Directory"
+            >
+              <AnveshanDirectoriesPage initialSection="supervisors" />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/research-centres"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Research Centre Directory"
+            >
+              <AnveshanDirectoriesPage initialSection="centres" />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/scholars"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Research Scholars Directory"
+            >
+              <AnveshanResearchScholarsPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/scholars/:scholarId"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="Research Scholar Profile"
+            >
+              <AnveshanScholarDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/researchers"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Researcher Repository"
+            >
+              <AnveshanResearcherRepositoryPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/researchers/:category/:entityId"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Researcher Profile"
+            >
+              <AnveshanResearcherDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/analytics"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Research Analytics"
+            >
+              <AnveshanResearchAnalyticsPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/documents/reviews"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="ANVESHAN Document Review Queue"
+            >
+              <AnveshanDocumentReviewQueuePage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/supervisor"
+          element={
+            <SupervisorRoute>
+              <SupervisorSelfServicePage />
+            </SupervisorRoute>
+          }
+        />
+
+        {/* SAMIKSHA Ph.D. Process Tracking */}
+        <Route
+          path="/modules/sama-veda/phd"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="SAMIKSHA Ph.D. Process Tracking"
+            >
+              <PhdPendencyDashboardPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/sama-veda/phd/candidates"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="SAMIKSHA Ph.D. Process Tracking"
+            >
+              <PhdCandidateRegisterPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/sama-veda/phd/candidates/:candidateId"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
+              excludeSuperAdmin
+              roleTitle="SAMIKSHA Ph.D. Process Tracking"
+            >
+              <PhdCandidateDetailPage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/sama-veda/phd/registries"
+          element={<Navigate to="/modules/anveshan/supervisors" replace />}
+        />
+      </Route>
+
+      {/* Legacy & Shorthand ANVESHAN Redirect */}
+      <Route path="/anveshan/research-centres" element={<Navigate to="/modules/anveshan/research-centres" replace />} />
+
+      {/* Legacy Authenticated Dashboard Redirects to Canonical /dashboard */}
       <Route path="/authority" element={<Navigate to="/dashboard" replace />} />
       <Route path="/applicant" element={<Navigate to="/dashboard" replace />} />
       <Route path="/scholar" element={<Navigate to="/dashboard" replace />} />
 
-      {/* 7. Veda Governance Modules */}
-      <Route
-        path="/modules/rig-veda"
-        element={
-          <PublicShell currentTab="pillars" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <RigVedaDashboardPage />
-          </PublicShell>
-        }
-      />
-      <Route
-        path="/modules/yajur-veda"
-        element={
-          <PublicShell currentTab="pillars" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <YajurVedaDashboardPage />
-          </PublicShell>
-        }
-      />
-      <Route
-        path="/modules/yajur-veda/anudaan"
-        element={
-          <PublicShell currentTab="pillars" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <AnudaanPortalPage />
-          </PublicShell>
-        }
-      />
-      <Route
-        path="/modules/yajur-veda/anudaan/apply"
-        element={
-          <PublicShell currentTab="pillars" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <AnudaanWizardPage />
-          </PublicShell>
-        }
-      />
-      <Route
-        path="/modules/yajur-veda/anudaan/track"
-        element={
-          <PublicShell currentTab="pillars" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <AnudaanTrackingPage />
-          </PublicShell>
-        }
-      />
-      <Route
-        path="/modules/yajur-veda/anudaan/sanction/:id"
-        element={
-          <PublicShell currentTab="pillars" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <AnudaanSanctionLetterPage />
-          </PublicShell>
-        }
-      />
+      {/* Legacy Yajur Veda / Anudaan & Sama Veda Redirects */}
       <Route
         path="/yajur-veda/anudaan/sanction/:id"
         element={<DynamicParamRedirect to={({ id }) => `/modules/yajur-veda/anudaan/sanction/${id || ''}`} />}
@@ -404,24 +786,6 @@ export const AppRoutes: React.FC = () => {
       <Route path="/research/anudaan" element={<Navigate to="/modules/yajur-veda/anudaan" replace />} />
       <Route path="/anudaan/apply" element={<Navigate to="/modules/yajur-veda/anudaan/apply" replace />} />
       <Route path="/anudaan/track" element={<Navigate to="/modules/yajur-veda/anudaan/track" replace />} />
-
-      {/* Sama Veda (ANVESHAN) Research Recognition & Innovation Portal */}
-      <Route
-        path="/modules/sama-veda"
-        element={
-          <PublicShell currentTab="samiksha" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <SamaVedaDashboardPage />
-          </PublicShell>
-        }
-      />
-      <Route
-        path="/modules/sama-veda/:tab"
-        element={
-          <PublicShell currentTab="samiksha" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <SamaVedaDashboardPage />
-          </PublicShell>
-        }
-      />
       <Route path="/sama-veda" element={<Navigate to="/modules/sama-veda" replace />} />
       <Route
         path="/sama-veda/:tab"
@@ -432,251 +796,10 @@ export const AppRoutes: React.FC = () => {
         path="/felicitation/:tab"
         element={<DynamicParamRedirect to={({ tab }) => `/modules/sama-veda/${tab || ''}`} />}
       />
-
-      {/* Public Digital Certificate Verification Routes */}
-      <Route path="/verify/:token" element={<PublicCertificateVerificationPage />} />
-      <Route path="/certificates/verify/:token" element={<PublicCertificateVerificationPage />} />
-      <Route path="/modules/sama-veda/verify/:token" element={<PublicCertificateVerificationPage />} />
-
-      {/* Atharva Veda: Canonical Workspace & Grievance Lifecycle */}
       <Route path="/atharva-veda" element={<Navigate to="/atharva-veda/workspace" replace />} />
-      <Route
-        path="/atharva-veda/workspace"
-        element={
-          <PublicShell currentTab="nivaran" onSelectTab={() => navigate('/')} onSignInClick={() => navigate('/applicant/login')}>
-            <NivaranWorkspacePage />
-          </PublicShell>
-        }
-      />
-      <Route
-        path="/atharva-veda/submit"
-        element={
-          <ApplicantRoute>
-            <GrievanceSubmitPage />
-          </ApplicantRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/my-grievances"
-        element={
-          <ApplicantRoute>
-            <ApplicantGrievanceListPage />
-          </ApplicantRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/grievance/:id"
-        element={<ApplicantGrievanceDetailPage />}
-      />
-      <Route
-        path="/atharva-veda/manager/queue"
-        element={
-          <ManagerRoute>
-            <WorkspaceShell currentTab="governance">
-              <ManagerTriageQueuePage />
-            </WorkspaceShell>
-          </ManagerRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/manager/review/:id"
-        element={
-          <ManagerRoute>
-            <WorkspaceShell currentTab="governance">
-              <ManagerGrievanceReviewPage />
-            </WorkspaceShell>
-          </ManagerRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/manager/closure-queue"
-        element={
-          <ManagerRoute>
-            <WorkspaceShell currentTab="governance">
-              <ManagerClosureQueuePage />
-            </WorkspaceShell>
-          </ManagerRoute>
-        }
-      />
-
-      {/* Atharva Veda: Scoped Authority Case Queues */}
-      <Route
-        path="/atharva-veda/assistant-dean/cases"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
-            <AssistantDeanDashboardPage />
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/assistant-dean/dashboard"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
-            <AssistantDeanDashboardPage />
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/assistant-dean/grievance/:id"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
-            <WorkspaceShell currentTab="governance">
-              <AssistantDeanGrievanceDetailPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/assistant-dean/grievances/:id"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSISTANT_DEAN']} roleTitle="Assistant Dean">
-            <WorkspaceShell currentTab="governance">
-              <AssistantDeanGrievanceDetailPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/associate-dean/cases"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
-            <AssociateDeanDashboardPage />
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/associate-dean/dashboard"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
-            <AssociateDeanDashboardPage />
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/associate-dean/grievance/:id"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
-            <WorkspaceShell currentTab="governance">
-              <AssociateDeanGrievanceDetailPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/associate-dean/grievances/:id"
-        element={
-          <AuthorityScopedRoute allowedRoles={['ASSOCIATE_DEAN']} roleTitle="Associate Dean">
-            <WorkspaceShell currentTab="governance">
-              <AssociateDeanGrievanceDetailPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/dean/dashboard"
-        element={
-          <AuthorityScopedRoute
-            allowedRoles={['DEAN', 'VICE_CHANCELLOR']}
-            roleTitle="Dean or Vice Chancellor"
-          >
-            <WorkspaceShell currentTab="governance">
-              <DeanExecutiveDashboardPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/dean/reports"
-        element={
-          <AuthorityScopedRoute
-            allowedRoles={['DEAN', 'VICE_CHANCELLOR']}
-            roleTitle="Dean or Vice Chancellor"
-          >
-            <WorkspaceShell currentTab="governance">
-              <DeanExecutiveReportsPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/dean/cases"
-        element={
-          <AuthorityScopedRoute allowedRoles={['DEAN']} roleTitle="Dean">
-            <WorkspaceShell currentTab="governance">
-              <AuthorityCasesPage forcedScope="DEAN" />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-
-      {/* Atharva Veda: E-Files & Student Master Records */}
-      <Route
-        path="/atharva-veda/e-files"
-        element={
-          <AuthenticatedRoute>
-            <NivaranEFilesPage />
-          </AuthenticatedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/student-records"
-        element={
-          <AuthenticatedRoute>
-            <WorkspaceShell currentTab="governance">
-              <StudentMasterRecordsPage />
-            </WorkspaceShell>
-          </AuthenticatedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/student-records/me"
-        element={
-          <ApplicantRoute>
-            <MyStudentRecordPage />
-          </ApplicantRoute>
-        }
-      />
       <Route
         path="/atharva-veda/student-records/search"
         element={<DynamicParamRedirect to={() => '/atharva-veda/student-records'} />}
-      />
-      <Route
-        path="/atharva-veda/student-records/:id"
-        element={
-          <AuthenticatedRoute>
-            <WorkspaceShell currentTab="governance">
-              <StudentMasterRecordDetailPage />
-            </WorkspaceShell>
-          </AuthenticatedRoute>
-        }
-      />
-
-      {/* Atharva Veda: Authority Read-Only Applicant Directory */}
-      <Route
-        path="/atharva-veda/applicants"
-        element={
-          <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
-            roleTitle="Applicant Directory"
-          >
-            <WorkspaceShell currentTab="governance">
-              <ApplicantDirectoryPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/applicants/:userId"
-        element={
-          <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
-            roleTitle="Applicant Profile"
-          >
-            <WorkspaceShell currentTab="governance">
-              <ApplicantDirectoryDetailPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
       />
       <Route path="/modules/atharva-veda/nivaran/applicants" element={<Navigate to="/atharva-veda/applicants" replace />} />
       <Route
@@ -684,34 +807,6 @@ export const AppRoutes: React.FC = () => {
         element={<DynamicParamRedirect to={({ userId }) => `/atharva-veda/applicants/${userId || ''}`} />}
       />
       <Route path="/nivaran/applicants" element={<Navigate to="/atharva-veda/applicants" replace />} />
-
-      {/* Atharva Veda: Committee Management Workspace */}
-      <Route
-        path="/atharva-veda/committees"
-        element={
-          <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
-            roleTitle="Committees Governance Directory"
-          >
-            <WorkspaceShell currentTab="governance">
-              <CommitteesListPage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
-      <Route
-        path="/atharva-veda/committees/:id"
-        element={
-          <AuthorityScopedRoute
-            allowedRoles={['MANAGER', 'ASSISTANT_DEAN', 'ASSOCIATE_DEAN', 'DEAN', 'VICE_CHANCELLOR']}
-            roleTitle="Committee Dedicated Workspace"
-          >
-            <WorkspaceShell currentTab="governance">
-              <CommitteeWorkspacePage />
-            </WorkspaceShell>
-          </AuthorityScopedRoute>
-        }
-      />
 
       {/* Legacy /modules/atharva-veda/nivaran/* redirects */}
       <Route path="/modules/atharva-veda" element={<Navigate to="/atharva-veda/workspace" replace />} />
@@ -873,262 +968,263 @@ export const AppRoutes: React.FC = () => {
       />
       <Route path="/committees" element={<Navigate to="/atharva-veda/committees" replace />} />
 
-      {/* 8. Institutional Admin Console */}
-      <Route
-        path="/admin"
-        element={
-          <AdminRoute>
-            <AdminDashboardPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/vc"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <VcAccountManagementPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/authorities"
-        element={
-          <AdminRoute>
-            <AuthoritiesPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/applicants"
-        element={
-          <AdminRoute>
-            <AdminApplicantsPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/applicants/:userId"
-        element={
-          <AdminRoute>
-            <AdminApplicantDetailPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/subject-clusters"
-        element={
-          <AdminRoute>
-            <SubjectClustersPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/subjects"
-        element={
-          <AdminRoute>
-            <SubjectsPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/grievance-clusters"
-        element={
-          <AdminRoute>
-            <GrievanceClustersPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/categories"
-        element={
-          <AdminRoute>
-            <GrievanceCategoriesPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/atharva/audit-logs"
-        element={
-          <AdminRoute>
-            <AuditLogsPage />
-          </AdminRoute>
-        }
-      />
+      {/* 8. Institutional Admin Console (Persistent AdminOutletLayout Boundary) */}
       <Route
         path="/admin/audit-logs"
-        element={<Navigate to="/admin/atharva/audit-logs" replace />}
+        element={<DynamicParamRedirect to={() => '/admin/atharva/audit-logs'} />}
       />
+      <Route element={<AdminOutletLayout />}>
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminDashboardPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/vc"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <VcAccountManagementPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/authorities"
+          element={
+            <AdminRoute>
+              <AuthoritiesPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/applicants"
+          element={
+            <AdminRoute>
+              <AdminApplicantsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/applicants/:userId"
+          element={
+            <AdminRoute>
+              <AdminApplicantDetailPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/subject-clusters"
+          element={
+            <AdminRoute>
+              <SubjectClustersPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/subjects"
+          element={
+            <AdminRoute>
+              <SubjectsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/grievance-clusters"
+          element={
+            <AdminRoute>
+              <GrievanceClustersPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/categories"
+          element={
+            <AdminRoute>
+              <GrievanceCategoriesPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/atharva/audit-logs"
+          element={
+            <AdminRoute>
+              <AuditLogsPage />
+            </AdminRoute>
+          }
+        />
 
-      {/* ANVESHAN (Sama Veda) CMS Routes */}
-      <Route
-        path="/admin/sama"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
-            <SamaOverviewPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/sama/publications"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
-            <PublicationsPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/sama/authors"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
-            <AuthorsPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/sama/bulletins"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
-            <BulletinsPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/sama/certificates"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
-            <CertificatesPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/sama/cam-projects"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
-            <CamProjectsPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/sama/spotlights"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
-            <SpotlightsPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/sama/import"
-        element={
-          <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin']}>
-            <ImportPage />
-          </AdminRoute>
-        }
-      />
+        {/* ANVESHAN (Sama Veda) CMS Routes */}
+        <Route
+          path="/admin/sama"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
+              <SamaOverviewPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sama/publications"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
+              <PublicationsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sama/authors"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
+              <AuthorsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sama/bulletins"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
+              <BulletinsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sama/certificates"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
+              <CertificatesPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sama/cam-projects"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
+              <CamProjectsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sama/spotlights"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin', 'sama_content_editor']}>
+              <SpotlightsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sama/import"
+          element={
+            <AdminRoute allowedRoles={['super_admin', 'administrator', 'sama_content_admin']}>
+              <ImportPage />
+            </AdminRoute>
+          }
+        />
 
-      {/* ANUDAAN (Yajur Veda) Administration Routes */}
-      <Route
-        path="/admin/anudaan"
-        element={
-          <AdminRoute
-            allowedRoles={['super_admin', 'administrator', 'anudaan_admin', 'anudaan_finance_officer']}
-            requiredPermission="anudaan:finance:manage"
-          >
-            <AnudaanSanctionRegisterPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/anudaan/felicitations"
-        element={
-          <AdminRoute
-            allowedRoles={['super_admin', 'administrator', 'anudaan_admin', 'anudaan_finance_officer']}
-            requiredPermission="anudaan:finance:manage"
-          >
-            <AnudaanFelicitationPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/anudaan/gallery"
-        element={
-          <AdminRoute
-            allowedRoles={['super_admin', 'administrator', 'anudaan_admin', 'anudaan_gallery_editor']}
-            requiredPermission="anudaan:gallery:edit"
-          >
-            <AnudaanGalleryPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/anudaan/config"
-        element={
-          <AdminRoute
-            allowedRoles={['super_admin', 'administrator', 'anudaan_admin']}
-            requiredPermission="anudaan:config:manage"
-          >
-            <AnudaanConfigPage />
-          </AdminRoute>
-        }
-      />
+        {/* ANUDAAN (Yajur Veda) Administration Routes */}
+        <Route
+          path="/admin/anudaan"
+          element={
+            <AdminRoute
+              allowedRoles={['super_admin', 'administrator', 'anudaan_admin', 'anudaan_finance_officer']}
+              requiredPermission="anudaan:finance:manage"
+            >
+              <AnudaanSanctionRegisterPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/anudaan/felicitations"
+          element={
+            <AdminRoute
+              allowedRoles={['super_admin', 'administrator', 'anudaan_admin', 'anudaan_finance_officer']}
+              requiredPermission="anudaan:finance:manage"
+            >
+              <AnudaanFelicitationPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/anudaan/gallery"
+          element={
+            <AdminRoute
+              allowedRoles={['super_admin', 'administrator', 'anudaan_admin', 'anudaan_gallery_editor']}
+              requiredPermission="anudaan:gallery:edit"
+            >
+              <AnudaanGalleryPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/anudaan/config"
+          element={
+            <AdminRoute
+              allowedRoles={['super_admin', 'administrator', 'anudaan_admin']}
+              requiredPermission="anudaan:config:manage"
+            >
+              <AnudaanConfigPage />
+            </AdminRoute>
+          }
+        />
 
-
-      {/* VYASAⁿ AI Knowledge Centre (Strict SADMIN Authorization) */}
-      <Route
-        path="/admin/knowledge-centre"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <KnowledgeDashboardPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/knowledge-centre/documents"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <DocumentLibraryPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/knowledge-centre/upload"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <UploadDocumentPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/knowledge-centre/documents/:documentId"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <DocumentDetailPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/knowledge-centre/approvals"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <ApprovalQueuePage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/knowledge-centre/processing"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <ProcessingQueuePage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/knowledge-centre/failed"
-        element={
-          <AdminRoute allowedRoles={['super_admin']}>
-            <FailedProcessingPage />
-          </AdminRoute>
-        }
-      />
+        {/* VYASAⁿ AI Knowledge Centre (Strict SADMIN Authorization) */}
+        <Route
+          path="/admin/knowledge-centre"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <KnowledgeDashboardPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/knowledge-centre/documents"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <DocumentLibraryPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/knowledge-centre/upload"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <UploadDocumentPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/knowledge-centre/documents/:documentId"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <DocumentDetailPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/knowledge-centre/approvals"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <ApprovalQueuePage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/knowledge-centre/processing"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <ProcessingQueuePage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/knowledge-centre/failed"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <FailedProcessingPage />
+            </AdminRoute>
+          }
+        />
+      </Route>
 
       {/* 9. Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />

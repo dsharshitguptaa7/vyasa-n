@@ -342,48 +342,99 @@ html, body {
   display: none !important;
 }
 
-/* VYASA Portal Dashboard Layout: Responsive Sidebar */
-@media (max-width: 1024px) {
-  .vyasa-portal-workspace-layout {
-    flex-direction: column !important;
-  }
-  .vyasa-portal-desktop-sidebar {
-    display: none !important;
-  }
-  .vyasa-portal-mobile-bar {
-    display: flex !important;
-  }
+/* =========================================================================
+   VYASAⁿ UNIFIED WORKSHELL FOUNDATION (ISS-001, ISS-004, ISS-007)
+   ========================================================================= */
+
+.vyasa-workspace-sidebar-slot {
+  height: 100%;
+  overflow-y: auto;
+  flex-shrink: 0;
 }
 
-/* Institutional Admin Layout: Responsive Left Sidebar */
+.vyasa-sidebar-desktop-container {
+  display: block;
+  height: 100%;
+}
+
+.vyasa-sidebar-mobile-toggle {
+  display: none;
+}
+
+.vyasa-admin-mobile-bar {
+  display: none;
+}
+
+.vyasa-admin-desktop-sidebar-container {
+  display: flex;
+  height: 100%;
+}
+
+/* Standardized Workshell Main Canvas Gutters */
+.vyasa-workspace-canvas {
+  padding: 24px 32px 48px 32px;
+}
+
+/* Prevent nested PageContainer / KC / Samiksha horizontal or top double-padding inside Workshell */
+.vyasa-workspace-canvas .vyasa-page-container,
+.vyasa-workspace-canvas .vyasa-page-container--fluid {
+  padding: 0;
+}
+
+.vyasa-workspace-canvas .vyasa-kc-page.p-6 {
+  padding: 0;
+}
+
+.vyasa-workspace-canvas .samiksha-root-container {
+  padding: 0;
+}
+
+.vyasa-sidebar-mobile-overlay .vyasa-unified-sidebar,
+.vyasa-admin-mobile-drawer .vyasa-admin-sidebar {
+  width: 100% !important;
+  max-width: 100%;
+  border-right: none !important;
+}
+
+/* Responsive Workshell Sidebar & Canvas Stacking (<= 1024px) */
 @media (max-width: 1024px) {
-  .vyasa-admin-layout {
-    flex-direction: column !important;
+  .vyasa-workspace-shell > .vyasa-workspace-body {
+    flex-direction: column;
   }
+
+  .vyasa-workspace-shell .vyasa-workspace-sidebar-slot {
+    width: 100%;
+    height: auto;
+    overflow-y: visible;
+    flex-shrink: 0;
+  }
+
+  .vyasa-sidebar-desktop-container {
+    display: none;
+  }
+
+  .vyasa-sidebar-mobile-toggle {
+    display: inline-flex;
+  }
+
   .vyasa-admin-desktop-sidebar-container {
-    display: none !important;
+    display: none;
   }
+
   .vyasa-admin-mobile-bar {
-    display: flex !important;
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
   }
-  .vyasa-admin-main-canvas {
-    padding: 16px 14px 40px 14px !important;
+
+  .vyasa-workspace-canvas {
+    padding: 20px 20px 40px 20px;
   }
 }
 
-/* Institutional Applicant Workspace Layout: Responsive Left Sidebar */
-@media (max-width: 1024px) {
-  .vyasa-applicant-workspace-layout {
-    flex-direction: column !important;
-  }
-  .vyasa-applicant-desktop-sidebar {
-    display: none !important;
-  }
-  .vyasa-applicant-mobile-bar {
-    display: flex !important;
-  }
-  .vyasa-applicant-main-canvas {
-    padding: 16px 14px 40px 14px !important;
+@media (max-width: 768px) {
+  .vyasa-workspace-canvas {
+    padding: 16px 16px 32px 16px;
   }
 }
 

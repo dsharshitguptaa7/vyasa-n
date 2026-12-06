@@ -350,5 +350,42 @@ class NotificationPillarRegistry:
             channels=[NotificationChannel.IN_APP.value, NotificationChannel.EMAIL.value],
         )
 
+        # 5. SAMIKSHA Ph.D. Process Tracking (Lightweight In-App Authority Awareness)
+        phd_tracking_events = {
+            "phd.instruction_posted": EventDefinition(
+                event_type="phd.instruction_posted",
+                description="Dean recorded an instruction note on a Ph.D. candidate dossier",
+                category="workflow",
+                template=TemplateDefinition(
+                    title_template="Ph.D. Instruction [{directive_code}]: {case_code}",
+                    body_template="{actor_name} posted an instruction for {candidate_name} ({case_code}): {subject_title}.",
+                    action_route_template="/modules/sama-veda/phd/candidates/{candidate_id}",
+                    default_priority=NotificationPriority.MEDIUM,
+                    is_action_required=True,
+                ),
+                allowed_roles=["authority"],
+            ),
+            "phd.instruction_responded": EventDefinition(
+                event_type="phd.instruction_responded",
+                description="Assistant Dean posted a response or update on a Ph.D. dossier instruction",
+                category="workflow",
+                template=TemplateDefinition(
+                    title_template="Ph.D. Update [{directive_code}]: {case_code}",
+                    body_template="{actor_name} updated instruction thread '{subject_title}' for {candidate_name}.",
+                    action_route_template="/modules/sama-veda/phd/candidates/{candidate_id}",
+                    default_priority=NotificationPriority.MEDIUM,
+                    is_action_required=False,
+                ),
+                allowed_roles=["authority"],
+            ),
+        }
+        self.register_pillar(
+            pillar_id="SAMIKSHA_PHD",
+            display_name="SAMIKSHA | PH.D. PROCESS TRACKING",
+            description="Internal Authority Information Sharing & Ph.D. Process Record Awareness",
+            events=phd_tracking_events,
+            channels=[NotificationChannel.IN_APP.value],
+        )
+
 
 registry = NotificationPillarRegistry.get_instance()

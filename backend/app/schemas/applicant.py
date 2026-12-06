@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict
 
 
@@ -23,4 +23,7 @@ class ApplicantProfileResponse(BaseModel):
     department: Optional[str] = None
     subject_id: Optional[uuid.UUID] = None
     subject_name: Optional[str] = None
+    scopus_author_id: Optional[str] = None
+    scopus_verification_status: Optional[str] = None
+    scopus_summary: Optional[Dict[str, Any]] = None
     created_at: datetime

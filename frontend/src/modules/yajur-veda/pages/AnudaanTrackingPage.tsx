@@ -91,7 +91,7 @@ export const AnudaanTrackingPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <div style={{ maxWidth: 840, margin: '0 auto', padding: '32px 16px' }}>
+      <div style={{ maxWidth: 840, margin: '0 auto' }}>
         {/* Navigation & Header */}
         <div style={{ marginBottom: 24 }}>
           <Button

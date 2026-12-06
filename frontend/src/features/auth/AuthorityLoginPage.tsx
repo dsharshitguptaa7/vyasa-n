@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import {
+  PersonaAuthContext,
+  RouteLocationLike,
+  buildPersonaAuthFromUser,
+  formatLocationFrom,
+  resolvePostLoginDestination,
+} from '../../utils/personaRouting';
 import { Card, Badge, Button, Input, PageContainer, AppIcon } from '@vyasa/ui';
 import { CsjmuLogo } from '@vyasa/ui/branding';
 import { VYASAWisdomModal } from '../../components/common/VYASAWisdomModal';
@@ -13,9 +20,8 @@ import { TokenResponse, TwoFactorSetupDetails } from '../../types/auth';
 import './Auth.css';
 
 interface LocationState {
-  from?: {
-    pathname: string;
-  };
+  from?: RouteLocationLike | string;
+  portalSwitchHint?: 'shared' | string;
   registrationSuccess?: boolean;
   email?: string;
   challenge_id?: string;
@@ -83,6 +89,7 @@ export const AuthorityLoginPage: React.FC = () => {
   const [wisdomShloka, setWisdomShloka] = useState<VedaShloka | null>(null);
   const [showWisdom, setShowWisdom] = useState(false);
   const pendingDestinationRef = useRef<string | null>(null);
+  const resolvedAuthRef = useRef<PersonaAuthContext | null>(null);
   const isSubmittingRef = useRef<boolean>(false);
   const ignoreFromRedirectRef = useRef<boolean>(false);
 
@@ -122,29 +129,21 @@ export const AuthorityLoginPage: React.FC = () => {
     }
   }, [locationState]);
 
-  // If already fully authenticated, redirect
+  // If already fully authenticated, restore validated destination or default role home
   useEffect(() => {
     if (isSubmittingRef.current || showWisdom) {
       return;
     }
 
     if (isAuthenticated && !isLoading) {
-      const fromPath = ignoreFromRedirectRef.current
-        ? undefined
-        : (location.state as LocationState)?.from?.pathname;
-      if (
-        fromPath &&
-        fromPath !== '/authority/login' &&
-        fromPath !== '/login' &&
-        fromPath !== '/authority' &&
-        fromPath !== '/applicant'
-      ) {
-        navigate(fromPath, { replace: true });
-      } else {
-        navigate('/dashboard', { replace: true });
-      }
+      const dest = resolvePostLoginDestination(
+        auth,
+        locationState?.from,
+        ignoreFromRedirectRef.current
+      );
+      navigate(dest, { replace: true });
     }
-  }, [isAuthenticated, isLoading, navigate, location.state, showWisdom]);
+  }, [auth, isAuthenticated, isLoading, navigate, locationState?.from, showWisdom]);
 
   const loadSetupData = async (cid: string) => {
     setLoadingSetup(true);
@@ -168,10 +167,10 @@ export const AuthorityLoginPage: React.FC = () => {
     const trimmedIdentifier = email.trim();
     if (loginMode === 'login_id') {
       if (!trimmedIdentifier) {
-        setEmailError('VC Login ID is required.');
+        setEmailError('Employee ID / Login ID is required.');
         isValid = false;
       } else if (!/^[A-Za-z0-9._@-]{3,100}$/.test(trimmedIdentifier)) {
-        setEmailError('Please enter a valid VC Login ID (3-100 letters, numbers, ".", "_", "@", or "-").');
+        setEmailError('Please enter a valid Employee ID / Login ID (3-100 letters, numbers, ".", "_", "@", or "-").');
         isValid = false;
       }
     } else {
@@ -195,22 +194,22 @@ export const AuthorityLoginPage: React.FC = () => {
   const handleDismissWisdom = () => {
     setShowWisdom(false);
     isSubmittingRef.current = false;
-    const dest = pendingDestinationRef.current || '/dashboard';
+    const latestAuth = auth.isAuthenticated ? auth : resolvedAuthRef.current;
+    const dest = latestAuth?.isAuthenticated
+      ? resolvePostLoginDestination(latestAuth, locationState?.from, ignoreFromRedirectRef.current)
+      : pendingDestinationRef.current || '/dashboard';
     navigate(dest, { replace: true });
   };
 
   const proceedWithFinalSession = async (tokenRes: TokenResponse) => {
-    const fromPath = ignoreFromRedirectRef.current
-      ? undefined
-      : (location.state as LocationState)?.from?.pathname;
-    const destination =
-      fromPath &&
-      fromPath !== '/authority/login' &&
-      fromPath !== '/login' &&
-      fromPath !== '/authority' &&
-      fromPath !== '/applicant'
-        ? fromPath
-        : '/dashboard';
+    const rawFrom = formatLocationFrom(locationState?.from);
+    const initialAuth = tokenRes?.user ? buildPersonaAuthFromUser(tokenRes.user) : auth;
+    resolvedAuthRef.current = initialAuth;
+    const destination = resolvePostLoginDestination(
+      initialAuth,
+      locationState?.from,
+      ignoreFromRedirectRef.current
+    );
     pendingDestinationRef.current = destination;
 
     const wisdomPromise = getNextWisdomShloka().catch((err) => {
@@ -229,7 +228,9 @@ export const AuthorityLoginPage: React.FC = () => {
       }
 
       isSubmittingRef.current = false;
-      navigate(destination, { replace: true });
+      if (initialAuth.isAuthenticated || !rawFrom || ignoreFromRedirectRef.current) {
+        navigate(destination, { replace: true });
+      }
     } catch (err: unknown) {
       isSubmittingRef.current = false;
       const msg = err instanceof Error ? err.message : 'Session initialization failed.';
@@ -643,15 +644,15 @@ export const AuthorityLoginPage: React.FC = () => {
                     boxShadow: loginMode === 'login_id' ? '0 1px 2px rgba(15, 43, 72, 0.08)' : 'none',
                   }}
                 >
-                  VC Login
+                  Employee ID / VC Login
                 </button>
               </div>
 
               <div style={{ marginBottom: '18px' }}>
                 <Input
                   id="authority-email"
-                  label={loginMode === 'login_id' ? 'VC Login ID' : 'Institutional Email'}
-                  placeholder={loginMode === 'login_id' ? 'e.g. VC-CSJMU-01' : 'e.g. ankit.trivedi@csjmu.ac.in'}
+                  label={loginMode === 'login_id' ? 'Employee ID / Login ID' : 'Institutional Email'}
+                  placeholder={loginMode === 'login_id' ? 'e.g. T3268E or VC-CSJMU-01' : 'e.g. ankit.trivedi@csjmu.ac.in'}
                   type={loginMode === 'login_id' ? 'text' : 'email'}
                   value={email}
                   onChange={(e) => {
@@ -696,6 +697,23 @@ export const AuthorityLoginPage: React.FC = () => {
                   style={{ width: '100%', justifyContent: 'center' }}
                 >
                   {submitting ? 'Verifying Credentials...' : 'Sign In as Authority \u2192'}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    navigate('/applicant/login', {
+                      state: ignoreFromRedirectRef.current
+                        ? undefined
+                        : { from: locationState?.from },
+                    })
+                  }
+                  disabled={submitting}
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
+                  Doctoral Scholar / Applicant? Switch to Applicant Login &rarr;
                 </Button>
 
                 <Button

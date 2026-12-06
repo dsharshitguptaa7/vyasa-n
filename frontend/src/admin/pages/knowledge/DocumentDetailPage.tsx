@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { LoadingState, Button, Card, Badge, AppIcon, Modal } from '@vyasa/ui';
 import { AdminLayout } from '../../components/AdminLayout';
+import { KnowledgeBreadcrumb } from './KnowledgeBreadcrumb';
 import { knowledgeAdminService } from '../../services/knowledgeAdminService';
 import {
   KnowledgeDocumentItem,
@@ -255,17 +256,14 @@ export const DocumentDetailPage: React.FC = () => {
     <AdminLayout activeTab="knowledge-library">
       <div className="vyasa-kc-page space-y-6 p-6 max-w-7xl mx-auto">
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-          <span onClick={() => navigate('/admin/knowledge-centre')} className="cursor-pointer hover:underline">
-            Knowledge Centre
-          </span>
-          <span>/</span>
-          <span onClick={() => navigate('/admin/knowledge-centre/documents')} className="cursor-pointer hover:underline">
-            Documents
-          </span>
-          <span>/</span>
-          <span className="text-gray-500 line-clamp-1">{document.title}</span>
-        </div>
+        <KnowledgeBreadcrumb
+          items={[
+            { label: 'Knowledge Centre', to: '/admin/knowledge-centre' },
+            { label: 'Documents', to: '/admin/knowledge-centre/documents' },
+            { label: document.title },
+          ]}
+          currentClassName="text-gray-500 line-clamp-1"
+        />
 
         {/* Notifications */}
         {errorMsg && (

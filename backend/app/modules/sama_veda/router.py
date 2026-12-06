@@ -30,6 +30,7 @@ from app.modules.sama_veda.models.certificate import FelicitationCertificate, Ce
 from app.modules.sama_veda.services.legacy_recovery_service import LegacyRecoveryService
 from app.modules.sama_veda.services.cms_service import SamaCmsService
 from app.modules.sama_veda.services.analytics_service import sama_analytics_service
+from app.modules.sama_veda.phd.router import router as phd_router
 from app.modules.sama_veda.schemas.cms import (
     PublicationOut,
     PublicationAuthorOut,
@@ -47,6 +48,7 @@ from app.modules.sama_veda.schemas.cms import (
 )
 
 router = APIRouter(prefix="/modules/sama-veda", tags=["Sama Veda: Research Recognition & Communication"])
+router.include_router(phd_router)
 
 
 def _to_publication_out(pub: ResearchPublication) -> PublicationOut:

@@ -316,6 +316,55 @@ class Settings(BaseSettings):
         description="Maximum backoff ceiling in seconds for retries",
     )
 
+    SCOPUS_SYNC_ENABLED: bool = Field(
+        default=False,
+        description="Enable scheduled weekly Scopus synchronization worker (requires ELSEVIER_API_KEY)",
+    )
+    ELSEVIER_API_KEY: Optional[str] = Field(
+        default=None,
+        description="Backend-only Elsevier / Scopus Developer API key (never exposed to clients or logs)",
+    )
+    ELSEVIER_INST_TOKEN: Optional[str] = Field(
+        default=None,
+        description="Optional institutional token (X-ELS-Insttoken) for subscribed off-campus entitlements",
+    )
+    ELSEVIER_API_BASE_URL: str = Field(
+        default="https://api.elsevier.com",
+        description="Base URL for Elsevier / Scopus REST APIs",
+    )
+    SCOPUS_SYNC_INTERVAL_DAYS: int = Field(
+        default=7,
+        description="Automatic Scopus synchronization interval in days (default: 7 for weekly sync)",
+    )
+    SCOPUS_SYNC_POLL_INTERVAL_SECONDS: int = Field(
+        default=3600,
+        description="Scheduler check cadence in seconds for due weekly Scopus synchronizations",
+    )
+    SCOPUS_WEEKLY_QUOTA_BUDGET: int = Field(
+        default=5000,
+        description="Conservative weekly API request safety budget per 7-day rolling window",
+    )
+    SCOPUS_REQUEST_TIMEOUT_SECONDS: float = Field(
+        default=15.0,
+        description="HTTP timeout in seconds for Elsevier Scopus API calls",
+    )
+    SCOPUS_MANUAL_REFRESH_COOLDOWN_MINUTES: int = Field(
+        default=15,
+        description="Minimum cooldown window in minutes between manual refreshes per researcher profile",
+    )
+    SCOPUS_MAX_RETRY_ATTEMPTS: int = Field(
+        default=3,
+        description="Maximum transient retry attempts for Scopus API requests",
+    )
+    SCOPUS_ALLOW_PUBLIC_DISPLAY: bool = Field(
+        default=True,
+        description="Allow Manager-verified Scopus summary and permitted bibliographic records on public ANVESHAN profiles",
+    )
+    SCOPUS_PUBLIC_EXPOSE_CITATIONS: bool = Field(
+        default=True,
+        description="Allow displaying verified total citations and h-index on public ANVESHAN profiles where licensed",
+    )
+
     @property
     def is_production(self) -> bool:
         """

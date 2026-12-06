@@ -2,6 +2,9 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppIcon, IconName, Button, Badge } from '@vyasa/ui';
 import { useAuth } from '../../context/AuthContext';
+import { getRoleDashboardDestination, safeNavigateBack } from '../../utils/personaRouting';
+
+export { getRoleDashboardDestination };
 
 export interface BreadcrumbItem {
   label: string;
@@ -39,36 +42,6 @@ export interface PageHeaderProps {
   style?: React.CSSProperties;
 }
 
-/**
- * Returns canonical role dashboard destination so breadcrumbs never link to a generic
- * unprivileged dashboard when an authoritative desk is expected.
- */
-export function getRoleDashboardDestination(auth: any): string {
-  const userRoles = ((auth?.user?.roles as string[]) || []).map((r) => r.toLowerCase());
-  if (auth?.isSuperAdmin || auth?.isAdmin || userRoles.includes('super_admin') || userRoles.includes('administrator')) {
-    return '/admin';
-  }
-  if (auth?.isDean || userRoles.includes('vice_chancellor') || userRoles.includes('vc')) {
-    return '/atharva-veda/dean/dashboard';
-  }
-  if (auth?.isAssociateDean) {
-    return '/atharva-veda/associate-dean/dashboard';
-  }
-  if (auth?.isAssistantDean) {
-    return '/atharva-veda/assistant-dean/dashboard';
-  }
-  if (auth?.isManager) {
-    return '/atharva-veda/manager/queue';
-  }
-  if (auth?.isApplicant) {
-    return '/atharva-veda/my-grievances';
-  }
-  if (auth?.isAuthority) {
-    return '/authority';
-  }
-  return '/dashboard';
-}
-
 export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   subtitle,
@@ -96,7 +69,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     } else if (backButton?.path) {
       navigate(backButton.path);
     } else {
-      navigate(-1);
+      safeNavigateBack(navigate, roleDashboardPath || '/dashboard');
     }
   };
 

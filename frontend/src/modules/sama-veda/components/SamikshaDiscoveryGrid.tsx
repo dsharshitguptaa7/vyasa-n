@@ -4,7 +4,7 @@ import { Badge, AppIcon } from '@vyasa/ui';
 interface SamikshaDiscoveryGridProps {
   totalPublications: number;
   totalBulletins: number;
-  totalAuthors: number;
+  totalAuthors?: number;
   totalCamProjects: number;
   totalFellows: number;
   onNavigateTab: (tabId: string) => void;
@@ -13,7 +13,6 @@ interface SamikshaDiscoveryGridProps {
 export const SamikshaDiscoveryGrid: React.FC<SamikshaDiscoveryGridProps> = ({
   totalPublications,
   totalBulletins,
-  totalAuthors,
   totalCamProjects,
   totalFellows,
   onNavigateTab,
@@ -60,20 +59,6 @@ export const SamikshaDiscoveryGrid: React.FC<SamikshaDiscoveryGridProps> = ({
       description:
         'Bi-annual publications cataloging University research achievements, publication milestones, and verified scholar recognitions.',
       actionText: 'Access Bulletins',
-    },
-    {
-      tabId: 'authors',
-      title: 'Researcher Directory',
-      subtitle: 'Faculty & Scholar Registry',
-      badge: totalAuthors > 0 ? `${totalAuthors} Faculty` : 'Registry',
-      badgeVariant: 'teal' as const,
-      icon: 'users' as const,
-      accentColor: '#0d9488',
-      accentBg: '#f0fdfa',
-      accentBorder: '#ccfbf1',
-      description:
-        'Official institutional directory of active university researchers, verified faculty profiles, and Scopus author identifiers.',
-      actionText: 'Explore Directory',
     },
     {
       tabId: 'cam-projects',

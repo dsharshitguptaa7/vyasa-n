@@ -418,7 +418,7 @@ export const VcDirectivesPage: React.FC = () => {
   }, [authorities]);
 
   return (
-    <PageContainer style={{ paddingTop: '20px', paddingBottom: '28px' }}>
+    <PageContainer>
       {/* Top Executive Header */}
       <div
         style={{

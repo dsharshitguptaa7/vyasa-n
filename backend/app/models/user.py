@@ -135,6 +135,7 @@ class User(Base):
     )
     applicant_profile: Mapped[Optional["ApplicantProfile"]] = relationship(
         "ApplicantProfile",
+        foreign_keys="[ApplicantProfile.user_id]",
         back_populates="user",
         uselist=False,
         cascade="all, delete-orphan",

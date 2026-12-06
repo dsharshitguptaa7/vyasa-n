@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.storage import storage_service
 from app.models.applicant_profile import ApplicantProfile
 from app.models.audit import AuditLog
 from app.models.notification import Notification
@@ -232,14 +233,11 @@ class ManagerClosureService:
         1. Lock grievance with SELECT ... FOR UPDATE.
         2. Verify status == RESOLVED (not already CLOSED).
         3. Verify applicant feedback exists.
-        4. Transition status -> CLOSED.
-        5. Set closed_by_authority_id and closed_at.
-        6. Append GrievanceStatusHistory.
-        7. Record structured AuditLog ("CLOSURE_FINALIZED", "GRIEVANCE_CLOSED").
-        8. Dispatch applicant Notification ("GRIEVANCE_CLOSED").
-        9. Trigger EFileService to compile, seal, and link official E-File.
-        10. Update and link StudentMasterRecord.
-        11. Commit atomically.
+        4. Transition status -> CLOSED, set closed_by_authority_id and closed_at.
+        5. Append GrievanceStatusHistory and AuditLog ("CLOSURE_FINALIZED"), flush within transaction.
+        6. Trigger EFileService to compile, seal, and link official E-File & StudentMasterRecord.
+        7. Commit atomically (or roll back everything on failure).
+        8. Dispatch applicant Notification ("grievance.closed") after commit succeeds.
         """
         now = datetime.now(timezone.utc)
 
@@ -311,8 +309,56 @@ class ManagerClosureService:
             created_at=now,
         )
         db.add(audit_entry)
+        db.flush()
 
-        # 8. Dispatch notification to applicant via Central Notification Engine
+        # 8. Trigger E-File generation inside the uncommitted transaction
+        try:
+            efile = EFileService.generate_efile_dossier(
+                db=db,
+                grievance=grievance,
+                sealed_by_authority=manager_authority,
+                closure_remarks=remarks_text,
+            )
+        except Exception as e_err:
+            logger.error(f"[CLOSURE] E-File compilation failed for {grievance.grievance_id}: {e_err}")
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to generate and seal official E-File: {str(e_err)}",
+            )
+
+        # 9. Commit closure + E-File + SMR atomically before dispatching external notifications
+        try:
+            db.commit()
+            db.refresh(grievance)
+            db.refresh(efile)
+        except Exception as commit_err:
+            db.rollback()
+            logger.error(f"[CLOSURE] Transaction commit failed for {grievance.grievance_id}: {commit_err}")
+            file_path = getattr(efile, "file_path", None)
+            if isinstance(file_path, str) and file_path:
+                try:
+                    still_referenced = db.scalar(
+                        select(EFile.id).where(EFile.file_path == file_path)
+                    )
+                    if not still_referenced:
+                        storage_service.delete_file(file_path)
+                except Exception as cleanup_err:
+                    logger.warning(f"[CLOSURE] Failed to clean up orphaned E-File '{file_path}': {cleanup_err}")
+            if "unique" in str(commit_err).lower() or "duplicate" in str(commit_err).lower():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A conflicting closure or E-File already exists for this grievance.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to finalize grievance closure.",
+            )
+
+        smr_record = efile.student_record
+        smr_num = smr_record.record_number if smr_record else "SMR-RECORD"
+
+        # 10. Dispatch notification to applicant via Central Notification Engine (post-commit)
         if grievance.applicant_vyasa_user_id:
             try:
                 from app.services.notifications.engine import engine as notification_engine
@@ -347,43 +393,6 @@ class ManagerClosureService:
                 )
             except Exception as _e:
                 logger.error(f"[Manager Closure] Error processing closure notification: {_e}")
-
-        # 9. Trigger E-File generation
-        try:
-            efile = EFileService.generate_efile_dossier(
-                db=db,
-                grievance=grievance,
-                sealed_by_authority=manager_authority,
-                closure_remarks=remarks_text,
-            )
-        except Exception as e_err:
-            logger.error(f"[CLOSURE] E-File compilation failed for {grievance.grievance_id}: {e_err}")
-            db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to generate and seal official E-File: {str(e_err)}",
-            )
-
-        # 10. Commit transaction
-        try:
-            db.commit()
-            db.refresh(grievance)
-            db.refresh(efile)
-        except Exception as commit_err:
-            db.rollback()
-            logger.error(f"[CLOSURE] Transaction commit failed for {grievance.grievance_id}: {commit_err}")
-            if "unique" in str(commit_err).lower() or "duplicate" in str(commit_err).lower():
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="A conflicting closure or E-File already exists for this grievance.",
-                )
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to finalize grievance closure.",
-            )
-
-        smr_record = efile.student_record
-        smr_num = smr_record.record_number if smr_record else "SMR-RECORD"
 
         return {
             "grievance_id": grievance.grievance_id,

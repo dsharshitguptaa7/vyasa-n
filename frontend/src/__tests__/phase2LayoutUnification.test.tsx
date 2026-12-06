@@ -153,11 +153,13 @@ describe('Phase 2: Layout Canvas & WorkspaceShell Unification', () => {
 
     it('resolves correct role-aware dashboard destinations', () => {
       expect(getRoleDashboardDestination({ isAuthenticated: false })).toBe('/');
-      expect(getRoleDashboardDestination({ isAuthenticated: true, isApplicant: true })).toBe('/applicant/dashboard');
+      expect(getRoleDashboardDestination({ isAuthenticated: true, isApplicant: true })).toBe('/dashboard');
+      expect(getRoleDashboardDestination({ isAuthenticated: true, isViceChancellor: true })).toBe('/dashboard');
       expect(getRoleDashboardDestination({ isAuthenticated: true, isDean: true })).toBe('/atharva-veda/dean/dashboard');
       expect(getRoleDashboardDestination({ isAuthenticated: true, isAssociateDean: true })).toBe('/atharva-veda/associate-dean/dashboard');
       expect(getRoleDashboardDestination({ isAuthenticated: true, isAssistantDean: true })).toBe('/atharva-veda/assistant-dean/dashboard');
       expect(getRoleDashboardDestination({ isAuthenticated: true, isManager: true })).toBe('/atharva-veda/manager/queue');
+      expect(getRoleDashboardDestination({ isAuthenticated: true, isAuthority: true })).toBe('/dashboard');
       expect(getRoleDashboardDestination({ isAuthenticated: true, isAdmin: true })).toBe('/admin');
     });
   });

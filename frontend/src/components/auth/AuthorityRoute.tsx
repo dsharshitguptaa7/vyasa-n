@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Badge, Button, Card, PageContainer } from '@vyasa/ui';
 import { LoadingState } from '@vyasa/ui';
@@ -11,6 +11,7 @@ interface AuthorityRouteProps {
 export const AuthorityRoute: React.FC<AuthorityRouteProps> = ({ children }) => {
   const { isAuthenticated, isLoading, isAuthority, user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -20,9 +21,9 @@ export const AuthorityRoute: React.FC<AuthorityRouteProps> = ({ children }) => {
     );
   }
 
-  // Requirement 7: Unauthenticated users redirected to /login
+  // Requirement 7: Unauthenticated users redirected to /login with original destination preserved
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   // Requirement 4: If logged in but lacks generic 'authority' role, show access denied
@@ -49,8 +50,13 @@ export const AuthorityRoute: React.FC<AuthorityRouteProps> = ({ children }) => {
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  try {
+                    sessionStorage.setItem('vyasa_clear_redirect', '1');
+                  } catch {
+                    // Safe fallback
+                  }
+                  navigate('/login', { replace: true });
                   logout();
-                  navigate('/login');
                 }}
               >
                 Sign Out

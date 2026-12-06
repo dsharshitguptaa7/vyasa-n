@@ -210,7 +210,7 @@ export const AnudaanFelicitationPage: React.FC = () => {
 
   return (
     <AdminLayout>
-      <div style={{ padding: '24px 32px' }}>
+      <div>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <div>

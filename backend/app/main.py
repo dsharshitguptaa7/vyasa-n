@@ -77,14 +77,42 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     activation_worker = asyncio.create_task(_scheduled_activation_worker())
 
+    # 5. Start Periodic Weekly Scopus Synchronization Worker (ANVESHAN)
+    def _run_due_scopus_sync():
+        try:
+            from app.workers.scopus_worker import ScopusWeeklySyncWorker
+
+            ScopusWeeklySyncWorker().run_once()
+        except Exception as e:
+            logger.debug("Scheduled weekly Scopus sync worker error: %s", e)
+
+    async def _weekly_scopus_worker():
+        while True:
+            try:
+                await asyncio.sleep(max(60, int(settings.SCOPUS_SYNC_POLL_INTERVAL_SECONDS)))
+                await asyncio.to_thread(_run_due_scopus_sync)
+            except asyncio.CancelledError:
+                break
+
+    scopus_worker = (
+        asyncio.create_task(_weekly_scopus_worker()) if settings.SCOPUS_SYNC_ENABLED else None
+    )
+
     yield
 
-    # Cancel background worker
+    # Cancel background workers
     activation_worker.cancel()
+    if scopus_worker is not None:
+        scopus_worker.cancel()
     try:
         await activation_worker
     except asyncio.CancelledError:
         pass
+    if scopus_worker is not None:
+        try:
+            await scopus_worker
+        except asyncio.CancelledError:
+            pass
 
     # Teardown database engine pool
     logger.info("Shutting down VYASA Core backend service...")
@@ -124,6 +152,20 @@ def _get_cors_headers(request: Request) -> dict:
 
 
 from app.modules.sama_veda.services.certificate_pdf_service import InstitutionalAssetResolutionError
+from app.modules.sama_veda.phd.exceptions import PhdDomainError
+
+
+@app.exception_handler(PhdDomainError)
+async def phd_domain_exception_handler(req: Request, exc: PhdDomainError):
+    return JSONResponse(
+        status_code=exc.status_code,
+        headers=_get_cors_headers(req),
+        content=ApiResponse(
+            success=False,
+            message=exc.message,
+            error=ApiErrorDetail(code=exc.code, details=exc.details),
+        ).model_dump(),
+    )
 
 
 @app.exception_handler(InstitutionalAssetResolutionError)

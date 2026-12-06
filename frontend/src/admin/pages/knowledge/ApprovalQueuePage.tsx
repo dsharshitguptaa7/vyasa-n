@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, Button, Card, Badge, AppIcon, Modal, EmptyState } from '@vyasa/ui';
 import { AdminLayout } from '../../components/AdminLayout';
+import { KnowledgeBreadcrumb } from './KnowledgeBreadcrumb';
 import { knowledgeAdminService } from '../../services/knowledgeAdminService';
 import { KnowledgeDocumentItem, KNOWLEDGE_DOMAINS } from '../../types/knowledge';
 import './KnowledgeCenter.css';
@@ -83,13 +84,13 @@ export const ApprovalQueuePage: React.FC = () => {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-5">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary mb-1">
-              <span onClick={() => navigate('/admin/knowledge-centre')} className="cursor-pointer hover:underline">
-                Knowledge Centre
-              </span>
-              <span>/</span>
-              <span>Approval Queue</span>
-            </div>
+            <KnowledgeBreadcrumb
+              className="mb-1"
+              items={[
+                { label: 'Knowledge Centre', to: '/admin/knowledge-centre' },
+                { label: 'Approval Queue' },
+              ]}
+            />
             <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-3">
               Mandatory Approval Queue
               <Badge variant="saffron" size="sm">{documents.length} Pending</Badge>

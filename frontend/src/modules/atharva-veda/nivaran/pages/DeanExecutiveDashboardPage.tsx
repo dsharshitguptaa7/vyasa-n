@@ -356,7 +356,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
 
   if (authLoading || (loading && !dashboardData)) {
     return (
-      <PageContainer style={{ padding: '40px 0' }}>
+      <PageContainer>
         <LoadingState
           message={
             authLoading
@@ -427,7 +427,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
     }
 
     return (
-      <PageContainer narrow style={{ padding: '60px 0' }}>
+      <PageContainer narrow>
         <Card
           variant="scholarly"
           title={title}
@@ -521,7 +521,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
   );
 
   return (
-    <PageContainer style={{ padding: '32px 0 60px' }}>
+    <PageContainer>
       {/* 1. EXECUTIVE HEADER */}
       <div className="nivaran-case-header">
         <div className="nivaran-case-header__top-bar">
@@ -1965,7 +1965,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/committees')}
+              onClick={() => navigate('/atharva-veda/committees')}
             >
               Open Committees Directory &amp; Governance &rarr;
             </Button>
@@ -1975,7 +1975,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
               {committees.map((comm) => (
                 <div
                   key={comm.id}
-                  onClick={() => navigate(`/modules/atharva-veda/nivaran/committees/${comm.id}`)}
+                  onClick={() => navigate(`/atharva-veda/committees/${comm.id}`)}
                   style={{
                     padding: '10px 12px',
                     borderRadius: '6px',
@@ -2039,7 +2039,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
               dashboardData.attention_items.map((item) => (
                 <div
                   key={item.id}
-                  onClick={() => navigate(`/modules/atharva-veda/nivaran/assistant-dean/grievance/${item.id}`)}
+                  onClick={() => navigate(`/atharva-veda/grievance/${item.id}`)}
                   style={{
                     padding: '10px 12px',
                     backgroundColor: '#fff1f2',
@@ -2138,7 +2138,7 @@ export const DeanExecutiveDashboardPage: React.FC = () => {
           onSortChange={handleSortChange}
           currentPage={ledgerPage}
           onPageChange={(page) => loadLedgerOnly(page)}
-          onRowClick={(id) => navigate(`/modules/atharva-veda/nivaran/assistant-dean/grievance/${id}`)}
+          onRowClick={(id) => navigate(`/atharva-veda/grievance/${id}`)}
           onResetFilters={handleResetFilters}
           formatLabel={formatLabel}
           getPriorityBadgeVariant={getPriorityBadgeVariant}

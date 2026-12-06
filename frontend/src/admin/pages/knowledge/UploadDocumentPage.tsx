@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Badge, AppIcon } from '@vyasa/ui';
 import { AdminLayout } from '../../components/AdminLayout';
+import { KnowledgeBreadcrumb } from './KnowledgeBreadcrumb';
 import { knowledgeAdminService } from '../../services/knowledgeAdminService';
 import {
   KNOWLEDGE_DOMAINS,
@@ -175,17 +176,13 @@ export const UploadDocumentPage: React.FC = () => {
     <AdminLayout activeTab="knowledge-upload">
       <div className="vyasa-kc-page space-y-6 p-6 max-w-4xl mx-auto">
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-          <span onClick={() => navigate('/admin/knowledge-centre')} className="cursor-pointer hover:underline">
-            Knowledge Centre
-          </span>
-          <span>/</span>
-          <span onClick={() => navigate('/admin/knowledge-centre/documents')} className="cursor-pointer hover:underline">
-            Documents
-          </span>
-          <span>/</span>
-          <span>Upload</span>
-        </div>
+        <KnowledgeBreadcrumb
+          items={[
+            { label: 'Knowledge Centre', to: '/admin/knowledge-centre' },
+            { label: 'Documents', to: '/admin/knowledge-centre/documents' },
+            { label: 'Upload' },
+          ]}
+        />
 
         <div className="border-b border-gray-200 dark:border-gray-800 pb-5">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">

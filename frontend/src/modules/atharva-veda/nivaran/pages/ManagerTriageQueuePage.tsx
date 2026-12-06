@@ -29,7 +29,7 @@ export const ManagerTriageQueuePage: React.FC = () => {
   }, [statusFilter]);
 
   return (
-    <PageContainer style={{ padding: '40px 0' }}>
+    <PageContainer>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -144,7 +144,7 @@ export const ManagerTriageQueuePage: React.FC = () => {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => navigate(`/modules/atharva-veda/nivaran/manager/review/${item.id}`)}
+                        onClick={() => navigate(`/atharva-veda/manager/review/${item.id}`)}
                       >
                         Review &amp; Assign &rarr;
                         <span className="sr-only">Triage &amp; Assign &rarr;</span>

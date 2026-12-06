@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Badge, Button, LoadingState, EmptyState, AppIcon } from '@vyasa/ui';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../../context/AuthContext';
+import { getNivaranDestination } from '../../../../utils/personaRouting';
 import { phase6dService } from '../services/phase6dService';
 import { StudentMasterRecordSummaryItem } from '../types/phase6d';
 import './CaseReview.css';
@@ -9,7 +10,9 @@ import './CaseReview.css';
 export const StudentRecordSearchPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, displayName, authorityDesignation } = useAuth();
+  const auth = useAuth();
+  const { user, displayName, authorityDesignation } = auth;
+  const nivaranHome = getNivaranDestination(auth);
   
   const initialQuery = searchParams.get('q') || searchParams.get('searchTerm') || '';
   const [searchTerm, setSearchTerm] = useState(initialQuery);
@@ -56,7 +59,7 @@ export const StudentRecordSearchPage: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px 20px', boxSizing: 'border-box' }}>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
       {/* 0. Clean Institutional Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -208,7 +211,7 @@ export const StudentRecordSearchPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/assistant-dean/dashboard')}
+              onClick={() => navigate(nivaranHome)}
             >
               &larr; Back to Docket
             </Button>
@@ -276,7 +279,7 @@ export const StudentRecordSearchPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/e-files')}
+          onClick={() => navigate('/atharva-veda/e-files')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -498,7 +501,7 @@ export const StudentRecordSearchPage: React.FC = () => {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => navigate(`/modules/atharva-veda/nivaran/student-records/${rec.id}`)}
+                        onClick={() => navigate(`/atharva-veda/student-records/${rec.id}`)}
                       >
                         View Master Record &rarr;
                       </Button>

@@ -44,6 +44,7 @@ export const PhdAssistantPage: React.FC = () => {
   const [playbackState, setPlaybackState] = useState<SpeechPlaybackState>('idle');
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const hasInteractedScrollRef = useRef<boolean>(false);
 
   useEffect(() => {
     const token = authService.getToken();
@@ -74,6 +75,10 @@ export const PhdAssistantPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (!hasInteractedScrollRef.current && messages.length === 0 && !isLoading) {
+      return;
+    }
+    hasInteractedScrollRef.current = true;
     if (typeof messagesEndRef.current?.scrollIntoView === 'function') {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }

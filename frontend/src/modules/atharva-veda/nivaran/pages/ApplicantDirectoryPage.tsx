@@ -79,7 +79,7 @@ export const ApplicantDirectoryPage: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '24px 20px 48px', boxSizing: 'border-box' }}>
+    <div style={{ maxWidth: '1240px', margin: '0 auto', boxSizing: 'border-box' }}>
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"

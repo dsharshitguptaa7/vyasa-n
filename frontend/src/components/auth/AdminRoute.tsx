@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Badge, Button, Card, PageContainer, LoadingState } from '@vyasa/ui';
 
@@ -12,38 +12,41 @@ interface AdminRouteProps {
 export const AdminRoute: React.FC<AdminRouteProps> = ({ children, allowedRoles, requiredPermission }) => {
   const { isAuthenticated, isLoading, isAdmin, isSuperAdmin, user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (isLoading) {
     return (
-      <PageContainer narrow style={{ padding: '100px 0', textAlign: 'center' }}>
+      <PageContainer narrow style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
         <LoadingState message="Verifying Super Admin credentials..." />
       </PageContainer>
     );
   }
 
-  // Unauthenticated users redirected to /authority/login
+  // Unauthenticated users redirected to /authority/login with original destination preserved
   if (!isAuthenticated) {
-    return <Navigate to="/authority/login" replace />;
+    return <Navigate to="/authority/login" state={{ from: location }} replace />;
   }
 
-  // Check super_admin / administrator by default, or explicit allowedRoles / requiredPermission.
+  // When allowedRoles is provided, enforce it without allowing an unconditional 'administrator' bypass.
+  // When omitted, permit 'super_admin' and seeded 'administrator' by default, alongside optional requiredPermission.
   const userRoles = (user?.roles || []).map((r) => r.toLowerCase());
   const userPermissions = (((user as any)?.permissions as string[]) || []).map((p) => p.toLowerCase());
-  const effectiveAllowedRoles = allowedRoles && allowedRoles.length > 0
-    ? allowedRoles.map((ar) => ar.toLowerCase())
-    : ['super_admin'];
+  const hasExplicitAllowedRoles = Boolean(allowedRoles && allowedRoles.length > 0);
+  const effectiveAllowedRoles = hasExplicitAllowedRoles
+    ? allowedRoles!.map((ar) => ar.toLowerCase())
+    : ['super_admin', 'administrator'];
 
-  const isAuthorized =
-    isSuperAdmin ||
-    userRoles.includes('super_admin') ||
-    userRoles.includes('administrator') ||
-    (Boolean(isAdmin) && userRoles.includes('administrator')) ||
-    (Boolean(allowedRoles && allowedRoles.length > 0) && userRoles.some((r) => effectiveAllowedRoles.includes(r))) ||
-    (Boolean(requiredPermission) && userPermissions.includes(requiredPermission!.toLowerCase()));
+  const isSuperAdminUser =
+    Boolean(isSuperAdmin) || Boolean(isAdmin) || userRoles.includes('super_admin');
+  const hasRoleMatch = userRoles.some((r) => effectiveAllowedRoles.includes(r));
+  const hasPermissionMatch =
+    Boolean(requiredPermission) && userPermissions.includes(requiredPermission!.toLowerCase());
+
+  const isAuthorized = isSuperAdminUser || hasRoleMatch || hasPermissionMatch;
 
   if (!isAuthorized) {
     return (
-      <PageContainer narrow style={{ padding: '80px 0' }}>
+      <PageContainer narrow style={{ paddingTop: '64px', paddingBottom: '64px' }}>
         <Card
           variant="scholarly"
           title="Administrative Control Plane Restricted"
@@ -65,8 +68,13 @@ export const AdminRoute: React.FC<AdminRouteProps> = ({ children, allowedRoles, 
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  try {
+                    sessionStorage.setItem('vyasa_clear_redirect', '1');
+                  } catch {
+                    // Safe fallback
+                  }
+                  navigate('/authority/login', { replace: true });
                   logout();
-                  navigate('/authority/login');
                 }}
               >
                 Sign Out

@@ -237,7 +237,7 @@ export const GrievanceSubmitPage: React.FC = () => {
         <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+          onClick={() => navigate('/atharva-veda/my-grievances')}
           style={{
             background: 'none',
             border: 'none',
@@ -285,7 +285,7 @@ export const GrievanceSubmitPage: React.FC = () => {
             <Button
               type="button"
               variant="outline"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+              onClick={() => navigate('/atharva-veda/my-grievances')}
               style={{ fontSize: '13px' }}
             >
               My Grievances
@@ -356,7 +356,7 @@ export const GrievanceSubmitPage: React.FC = () => {
             <div style={{ display: 'flex', gap: '12px', marginTop: '20px', flexWrap: 'wrap' }}>
               <Button
                 variant="primary"
-                onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${submittedCase.id}`)}
+                onClick={() => navigate(`/atharva-veda/grievance/${submittedCase.id}`)}
               >
                 View Grievance Dossier &rarr;
               </Button>
@@ -375,7 +375,7 @@ export const GrievanceSubmitPage: React.FC = () => {
               </Button>
               <Button
                 variant="outline"
-                onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                onClick={() => navigate('/atharva-veda/my-grievances')}
               >
                 My Grievances
               </Button>
@@ -964,7 +964,7 @@ export const GrievanceSubmitPage: React.FC = () => {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                onClick={() => navigate('/atharva-veda/my-grievances')}
                 disabled={submitting}
               >
                 Cancel

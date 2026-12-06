@@ -1,5 +1,7 @@
 import { IconName } from '@vyasa/ui';
-import { getNivaranDestination } from '../utils/personaRouting';
+import { getNivaranDestination, getRoleDashboardDestination } from '../utils/personaRouting';
+
+export { getRoleDashboardDestination };
 
 export interface NavItemConfig {
   id: string;
@@ -424,17 +426,100 @@ export function getAnudaanNavItems(auth?: any): NavItemConfig[] {
 }
 
 /**
+ * Returns canonical Rig Veda (ANVESHAN) navigation items for authorized directory actors.
+ * Enforces personal-data privacy and excludes super_admin, applicant, and associate_dean accounts.
+ */
+export function getAnveshanNavItems(auth: any): NavItemConfig[] {
+  const user = auth?.user;
+  const userRoles = (user?.roles || []).map((r: string) => r.toLowerCase());
+  const isSuperAdmin = !!auth?.isSuperAdmin || userRoles.includes('super_admin');
+  const isSupervisor =
+    !isSuperAdmin && (Boolean(auth?.isSupervisor) || userRoles.includes('supervisor'));
+  const authorityRole = (auth?.authorityRole || user?.authority_role || '').toUpperCase();
+  const isAnveshanDirectoryActor =
+    !isSuperAdmin &&
+    (Boolean(auth?.isManager) ||
+      Boolean(auth?.isAssistantDean) ||
+      Boolean(auth?.isDean) ||
+      Boolean(auth?.isViceChancellor) ||
+      ['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR'].includes(authorityRole) ||
+      userRoles.includes('vice_chancellor'));
+
+  if (!isAnveshanDirectoryActor) {
+    if (isSupervisor) {
+      return [
+        {
+          id: 'anveshan-supervisor-portal',
+          label: 'My Supervisor Profile',
+          path: '/modules/anveshan/supervisor',
+          icon: 'user',
+        },
+      ];
+    }
+    return [];
+  }
+
+  return [
+    {
+      id: 'anveshan-researcher-repository',
+      label: 'Researcher Repository',
+      path: '/modules/anveshan/researchers',
+      icon: 'users',
+    },
+    {
+      id: 'anveshan-supervisors',
+      label: 'Supervisor Directory',
+      path: '/modules/anveshan/supervisors',
+      icon: 'users',
+    },
+    {
+      id: 'anveshan-research-centres',
+      label: 'Research Centre Directory',
+      path: '/modules/anveshan/research-centres',
+      icon: 'building',
+    },
+    {
+      id: 'anveshan-research-scholars',
+      label: 'Research Scholars Directory',
+      path: '/modules/anveshan/scholars',
+      icon: 'users',
+    },
+    {
+      id: 'anveshan-research-analytics',
+      label: 'Research Analytics',
+      path: '/modules/anveshan/analytics',
+      icon: 'bar-chart',
+    },
+    {
+      id: 'anveshan-document-review-queue',
+      label: 'Document Review Queue',
+      path: '/modules/anveshan/documents/reviews',
+      icon: 'file-text',
+    },
+  ];
+}
+
+/**
  * Returns canonical Sama Veda (SAMIKSHA) navigation items.
  */
 export function getSamikshaNavItems(auth: any): NavItemConfig[] {
   const user = auth?.user;
   const userRoles = (user?.roles || []).map((r: string) => r.toLowerCase());
-  const isSuperAdmin = !!auth?.isSuperAdmin;
+  const isSuperAdmin = !!auth?.isSuperAdmin || userRoles.includes('super_admin');
   const isAdmin = !!auth?.isAdmin;
   const isAdministrator =
     isSuperAdmin || isAdmin || userRoles.includes('super_admin') || userRoles.includes('administrator');
   const isSamaAdmin = isAdministrator || userRoles.includes('sama_content_admin');
   const isSamaEditor = isSamaAdmin || userRoles.includes('sama_content_editor');
+  const authorityRole = (auth?.authorityRole || user?.authority_role || '').toUpperCase();
+  const isPhdTrackerActor =
+    !isSuperAdmin &&
+    (Boolean(auth?.isManager) ||
+      Boolean(auth?.isAssistantDean) ||
+      Boolean(auth?.isDean) ||
+      Boolean(auth?.isViceChancellor) ||
+      ['MANAGER', 'ASSISTANT_DEAN', 'DEAN', 'VICE_CHANCELLOR'].includes(authorityRole) ||
+      userRoles.includes('vice_chancellor'));
 
   const items: NavItemConfig[] = [
     {
@@ -448,12 +533,6 @@ export function getSamikshaNavItems(auth: any): NavItemConfig[] {
       label: 'Research Bulletins',
       path: '/modules/sama-veda/bulletins',
       icon: 'bell',
-    },
-    {
-      id: 'researchers',
-      label: 'Researcher Directory',
-      path: '/modules/sama-veda/researchers',
-      icon: 'users',
     },
     {
       id: 'certificates',
@@ -474,6 +553,23 @@ export function getSamikshaNavItems(auth: any): NavItemConfig[] {
       icon: 'graduation-cap',
     },
   ];
+
+  if (isPhdTrackerActor) {
+    items.unshift(
+      {
+        id: 'phd-dashboard',
+        label: 'Ph.D. Process Overview',
+        path: '/modules/sama-veda/phd',
+        icon: 'clipboard',
+      },
+      {
+        id: 'phd-register',
+        label: 'Ph.D. Candidate Register',
+        path: '/modules/sama-veda/phd/candidates',
+        icon: 'book-open',
+      }
+    );
+  }
 
   if (isSamaEditor) {
     items.push({
@@ -521,7 +617,7 @@ export function getVedaPortalsNavItems(): NavItemConfig[] {
     },
     {
       id: 'rig-veda',
-      label: 'Rig Veda (PRAMAAN)',
+      label: 'Rig Veda (अन्वेषण)',
       path: '/modules/rig-veda',
       icon: 'file-text',
     },
@@ -578,40 +674,4 @@ export function getVcNavItems(auth: any): NavItemConfig[] {
     ];
   }
   return [];
-}
-
-/**
- * Returns canonical role dashboard destination so breadcrumbs and headers never link
- * to a generic unprivileged dashboard when an authoritative desk is expected.
- */
-export function getRoleDashboardDestination(auth: any): string {
-  if (!auth?.isAuthenticated) {
-    return '/';
-  }
-  const userRoles = ((auth?.user?.roles as string[]) || []).map((r) => r.toLowerCase());
-  if (auth?.isSuperAdmin || auth?.isAdmin || userRoles.includes('super_admin') || userRoles.includes('administrator')) {
-    return '/admin';
-  }
-  if (auth?.isViceChancellor || userRoles.includes('vice_chancellor') || userRoles.includes('vc')) {
-    return '/dashboard';
-  }
-  if (auth?.isDean) {
-    return '/atharva-veda/dean/dashboard';
-  }
-  if (auth?.isAssociateDean) {
-    return '/atharva-veda/associate-dean/dashboard';
-  }
-  if (auth?.isAssistantDean) {
-    return '/atharva-veda/assistant-dean/dashboard';
-  }
-  if (auth?.isManager) {
-    return '/atharva-veda/manager/queue';
-  }
-  if (auth?.isApplicant) {
-    return '/applicant/dashboard';
-  }
-  if (auth?.isAuthority) {
-    return '/authority';
-  }
-  return '/dashboard';
 }

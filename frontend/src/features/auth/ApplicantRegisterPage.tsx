@@ -20,6 +20,8 @@ export const ApplicantRegisterPage: React.FC = () => {
   const [universityRollNumber, setUniversityRollNumber] = useState('');
   const [department, setDepartment] = useState('');
   const [subjectId, setSubjectId] = useState('');
+  const [scopusAuthorId, setScopusAuthorId] = useState('');
+  const [scopusIdError, setScopusIdError] = useState('');
 
   // Catalog state
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
@@ -77,6 +79,13 @@ export const ApplicantRegisterPage: React.FC = () => {
     setPhoneError('');
     setPhdRegistrationError('');
     setUniversityRollError('');
+    setScopusIdError('');
+
+    const trimmedScopus = scopusAuthorId.trim();
+    if (trimmedScopus && !/^\d{8,12}$/.test(trimmedScopus)) {
+      setScopusIdError('Scopus Author ID must be an 8 to 12-digit numeric identifier.');
+      isValid = false;
+    }
 
     const trimmedName = fullName.trim();
     if (!trimmedName || trimmedName.length < 2) {
@@ -188,6 +197,7 @@ export const ApplicantRegisterPage: React.FC = () => {
         university_roll_number: universityRollNumber.trim(),
         department: department.trim() || undefined,
         subject_id: subjectId,
+        scopus_author_id: scopusAuthorId.trim() || undefined,
       });
 
       // Redirect to applicant login page with registration success state
@@ -429,6 +439,24 @@ export const ApplicantRegisterPage: React.FC = () => {
                 disabled={submitting}
               />
             </div>
+          </div>
+
+          <div style={{ marginBottom: '24px' }}>
+            <Input
+              id="applicant-scopus-id"
+              label="Scopus Author ID (Optional)"
+              placeholder="e.g. 57200000001 (8-12 digits)"
+              value={scopusAuthorId}
+              onChange={(e) => {
+                setScopusAuthorId(e.target.value);
+                if (scopusIdError) setScopusIdError('');
+                if (submitError) setSubmitError(null);
+              }}
+              error={scopusIdError}
+              disabled={submitting}
+              autoComplete="off"
+              hint="Submitted for ANVESHAN Research Manager verification before public profile display."
+            />
           </div>
 
           {/* Form Actions */}

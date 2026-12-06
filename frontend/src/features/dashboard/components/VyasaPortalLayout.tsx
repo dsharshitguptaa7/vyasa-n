@@ -1,6 +1,10 @@
 import React from 'react';
 import { WorkspaceShell } from '../../../components/layout/WorkspaceShell';
 import { UnifiedSidebar } from '../../../components/layout/UnifiedSidebar';
+import {
+  useRegisterShellCallbacks,
+  useShellContext,
+} from '../../../components/layout/ShellContext';
 
 export interface VyasaPortalLayoutProps {
   children: React.ReactNode;
@@ -24,6 +28,32 @@ export const VyasaPortalLayout: React.FC<VyasaPortalLayoutProps> = ({
   onSelectSettings,
   className = '',
 }) => {
+  const { isInsideWorkspaceShell } = useShellContext();
+
+  useRegisterShellCallbacks(isInsideWorkspaceShell, {
+    onSelectProfile,
+    onOpenProfile: onSelectProfile,
+    onSelectHelp,
+    onOpenHelp: onSelectHelp,
+    onSelectSettings,
+  });
+
+  const canvasContent = (
+    <div
+      style={{
+        boxSizing: 'border-box',
+        minWidth: 0,
+        width: '100%',
+      }}
+    >
+      {children}
+    </div>
+  );
+
+  if (isInsideWorkspaceShell) {
+    return canvasContent;
+  }
+
   return (
     <WorkspaceShell
       currentTab="governance"
@@ -40,15 +70,7 @@ export const VyasaPortalLayout: React.FC<VyasaPortalLayoutProps> = ({
         />
       }
     >
-      <div
-        style={{
-          boxSizing: 'border-box',
-          minWidth: 0,
-          width: '100%',
-        }}
-      >
-        {children}
-      </div>
+      {canvasContent}
     </WorkspaceShell>
   );
 };

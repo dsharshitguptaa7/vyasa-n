@@ -79,4 +79,46 @@ export const applicantService = {
       return [];
     }
   },
+
+  async submitScopusAuthorId(scopusAuthorId: string, notes?: string): Promise<any> {
+    const token = authService.getToken();
+    if (!token) {
+      throw new AuthError('Authentication required.', 401);
+    }
+    const response = await fetch(`${config.apiBaseUrl}/applicant/scopus-id`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        scopus_author_id: scopusAuthorId.trim(),
+        notes: notes?.trim() || undefined,
+      }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new AuthError(data?.detail || data?.message || 'Unable to submit Scopus Author ID.', response.status);
+    }
+    return data?.data;
+  },
+
+  async getMyScopusProfile(): Promise<any | null> {
+    const token = authService.getToken();
+    if (!token) return null;
+    try {
+      const response = await fetch(`${config.apiBaseUrl}/applicant/scopus-profile`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) return null;
+      return data?.data || null;
+    } catch {
+      return null;
+    }
+  },
 };

@@ -30,7 +30,7 @@ describe('SAMIKSHA Module Navigation Bar UI Suite', () => {
     );
   };
 
-  it('1. Renders horizontal navigation bar with all 7 tabs in proper sequence', async () => {
+  it('1. Renders horizontal navigation bar without Researcher Directory tab', async () => {
     renderDashboard();
 
     const nav = screen.getByRole('navigation', { name: 'SAMIKSHA Sections' });
@@ -41,18 +41,18 @@ describe('SAMIKSHA Module Navigation Bar UI Suite', () => {
       'Overview',
       'Publications Archive',
       'Research Bulletins',
-      'Researcher Directory',
-      'Certificate Verification',
+      'Certificates',
       'CAM-AI Projects',
       'Fellowship Schemes',
     ];
 
     const tabButtons = within(nav).getAllByRole('button');
-    expect(tabButtons.length).toBe(7);
+    expect(tabButtons.length).toBe(6);
     expectedTabs.forEach((tab, index) => {
       expect(tabButtons[index]).toHaveTextContent(tab);
       expect(tabButtons[index]).toHaveClass('samiksha-nav-btn');
     });
+    expect(within(nav).queryByRole('button', { name: /Researcher Directory/i })).toBeNull();
   });
 
   it('2. Active tab starts at Overview, sets aria-current="page", and has is-active class', async () => {
@@ -67,25 +67,22 @@ describe('SAMIKSHA Module Navigation Bar UI Suite', () => {
     expect(fellowshipBtn).not.toHaveAttribute('aria-current');
   });
 
-  it('3. Clicking middle tab (Researcher Directory) updates active tab and invokes scrollIntoView', async () => {
-    const scrollIntoViewMock = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
-
+  it('3. Clicking middle tab (Certificates) updates active tab cleanly', async () => {
     renderDashboard('/modules/sama-veda');
 
-    const directoryBtn = screen.getByRole('button', { name: 'Researcher Directory' });
-    fireEvent.click(directoryBtn);
+    const certBtn = screen.getByRole('button', { name: 'Certificates' });
+    fireEvent.click(certBtn);
 
     await waitFor(() => {
-      expect(directoryBtn).toHaveClass('is-active');
-      expect(directoryBtn).toHaveAttribute('aria-current', 'page');
+      expect(certBtn).toHaveClass('is-active');
+      expect(certBtn).toHaveAttribute('aria-current', 'page');
     });
+  });
 
-    expect(scrollIntoViewMock).toHaveBeenCalledWith({
-      behavior: 'smooth',
-      block: 'nearest',
-      inline: 'nearest',
-    });
+  it('3b. Deep-linking to /modules/sama-veda/authors or /researchers does not render a SAMIKSHA directory', async () => {
+    renderDashboard('/modules/sama-veda/authors');
+    expect(screen.queryByRole('heading', { name: /Faculty Researcher Directory/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Overview' })).toHaveClass('is-active');
   });
 
   it('4. Deep-linking to last tab (Fellowship Schemes) marks it active and visible without clipping', async () => {

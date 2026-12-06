@@ -72,7 +72,7 @@ export const AuthorityCasesPage: React.FC<AuthorityCasesPageProps> = ({ forcedSc
   }, [scope]);
 
   return (
-    <PageContainer style={{ padding: '40px 0' }}>
+    <PageContainer>
       <div
         style={{
           display: 'flex',
@@ -210,11 +210,11 @@ export const AuthorityCasesPage: React.FC<AuthorityCasesPageProps> = ({ forcedSc
                         size="sm"
                         onClick={() => {
                           if (scope === 'ASSISTANT_DEAN') {
-                            navigate(`/modules/atharva-veda/nivaran/assistant-dean/grievance/${item.id}`);
+                            navigate(`/atharva-veda/assistant-dean/grievance/${item.id}`);
                           } else if (scope === 'ASSOCIATE_DEAN') {
-                            navigate(`/modules/atharva-veda/nivaran/associate-dean/grievance/${item.id}`);
+                            navigate(`/atharva-veda/associate-dean/grievance/${item.id}`);
                           } else {
-                            navigate(`/modules/atharva-veda/nivaran/grievance/${item.id}`);
+                            navigate(`/atharva-veda/grievance/${item.id}`);
                           }
                         }}
                       >

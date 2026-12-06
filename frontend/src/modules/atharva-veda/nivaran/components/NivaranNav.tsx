@@ -56,16 +56,16 @@ export const NivaranNav: React.FC = () => {
       {/* Applicant-only capabilities */}
       {isApplicant && (
         <>
-          <NavLink to="/modules/atharva-veda/nivaran/my-grievances" style={navItemStyle}>
+          <NavLink to="/atharva-veda/my-grievances" style={navItemStyle}>
             My Grievances
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/submit" style={navItemStyle}>
+          <NavLink to="/atharva-veda/submit" style={navItemStyle}>
             Submit Grievance
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/e-files" style={navItemStyle}>
+          <NavLink to="/atharva-veda/e-files" style={navItemStyle}>
             My E-Files
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
+          <NavLink to="/atharva-veda/student-records" style={navItemStyle}>
             Student Master Record
           </NavLink>
         </>
@@ -74,16 +74,16 @@ export const NivaranNav: React.FC = () => {
       {/* Authority role-scoped queues */}
       {isManager && (
         <>
-          <NavLink to="/modules/atharva-veda/nivaran/manager/queue" style={navItemStyle}>
+          <NavLink to="/atharva-veda/manager/queue" style={navItemStyle}>
             Manager Triage Queue
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/manager/closure-queue" style={navItemStyle}>
+          <NavLink to="/atharva-veda/manager/closure-queue" style={navItemStyle}>
             Final Closure Queue
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/e-files" style={navItemStyle}>
+          <NavLink to="/atharva-veda/e-files" style={navItemStyle}>
             E-Files
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
+          <NavLink to="/atharva-veda/student-records" style={navItemStyle}>
             Student Records
           </NavLink>
           <NavLink to="/atharva-veda/applicants" style={navItemStyle}>
@@ -94,19 +94,19 @@ export const NivaranNav: React.FC = () => {
 
       {isAssistantDean && (
         <>
-          <NavLink to="/modules/atharva-veda/nivaran/assistant-dean/dashboard" style={navItemStyle}>
+          <NavLink to="/atharva-veda/assistant-dean/dashboard" style={navItemStyle}>
             Jurisdictional Docket
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/assistant-dean/cases" style={navItemStyle}>
+          <NavLink to="/atharva-veda/assistant-dean/cases" style={navItemStyle}>
             Assigned Cases
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/committees" style={navItemStyle}>
+          <NavLink to="/atharva-veda/committees" style={navItemStyle}>
             Committees
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/e-files" style={navItemStyle}>
+          <NavLink to="/atharva-veda/e-files" style={navItemStyle}>
             E-Files
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
+          <NavLink to="/atharva-veda/student-records" style={navItemStyle}>
             Student Records
           </NavLink>
           <NavLink to="/atharva-veda/applicants" style={navItemStyle}>
@@ -117,19 +117,19 @@ export const NivaranNav: React.FC = () => {
 
       {isAssociateDean && (
         <>
-          <NavLink to="/modules/atharva-veda/nivaran/associate-dean/dashboard" style={navItemStyle}>
+          <NavLink to="/atharva-veda/associate-dean/dashboard" style={navItemStyle}>
             Executive Docket
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/associate-dean/cases" style={navItemStyle}>
+          <NavLink to="/atharva-veda/associate-dean/cases" style={navItemStyle}>
             Cluster Cases
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/committees" style={navItemStyle}>
+          <NavLink to="/atharva-veda/committees" style={navItemStyle}>
             Committees
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/e-files" style={navItemStyle}>
+          <NavLink to="/atharva-veda/e-files" style={navItemStyle}>
             E-Files
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
+          <NavLink to="/atharva-veda/student-records" style={navItemStyle}>
             Student Records
           </NavLink>
           <NavLink to="/atharva-veda/applicants" style={navItemStyle}>
@@ -140,22 +140,22 @@ export const NivaranNav: React.FC = () => {
 
       {isDean && (
         <>
-          <NavLink to="/modules/atharva-veda/nivaran/dean/dashboard" style={navItemStyle}>
+          <NavLink to="/atharva-veda/dean/dashboard" style={navItemStyle}>
             Executive Command Center
           </NavLink>
           <NavLink to="/atharva-veda/dean/reports" style={navItemStyle}>
             Executive Reports
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/dean/cases" style={navItemStyle}>
+          <NavLink to="/atharva-veda/dean/cases" style={navItemStyle}>
             Executive Queue
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/committees" style={navItemStyle}>
+          <NavLink to="/atharva-veda/committees" style={navItemStyle}>
             Committees
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/e-files" style={navItemStyle}>
+          <NavLink to="/atharva-veda/e-files" style={navItemStyle}>
             E-Files
           </NavLink>
-          <NavLink to="/modules/atharva-veda/nivaran/student-records" style={navItemStyle}>
+          <NavLink to="/atharva-veda/student-records" style={navItemStyle}>
             Student Records
           </NavLink>
           <NavLink to="/atharva-veda/applicants" style={navItemStyle}>

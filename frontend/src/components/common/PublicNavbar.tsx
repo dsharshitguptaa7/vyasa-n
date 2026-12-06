@@ -22,7 +22,7 @@ const PUBLIC_SECTIONS: NavSection[] = [
   { id: 'overview', label: 'Overview', hash: '#overview' },
   { id: 'vision', label: 'The Vision', hash: '#vision' },
   { id: 'domains', label: 'Four Domains', hash: '#domains' },
-  { id: 'anudaan', label: '1. जल्दी आ रहा है', hash: ''},
+  { id: 'anveshan', label: '1. अन्वेषण', hash: '#anveshan', isOperational: true },
   { id: 'anudaan', label: '2. अनुदान', hash: '#anudaan', isOperational: true },
   { id: 'samiksha', label: '3. समीक्षा', hash: '#samiksha', isOperational: true },
   { id: 'nivaran', label: '4. निवारण', hash: '#nivaran', isOperational: true }
@@ -48,6 +48,8 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   const registerContainerRef = useRef<HTMLDivElement>(null);
   const loginBtnRef = useRef<HTMLButtonElement>(null);
   const registerBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
 
   const isAuthPage =
     location.pathname.startsWith('/applicant/login') ||
@@ -67,33 +69,122 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
 
   // 1b. Pathname & Module-Aware Active Tab Detection
   useEffect(() => {
+    const p = location.pathname.toLowerCase();
     if (
-      location.pathname.startsWith('/modules/sama-veda') ||
-      location.pathname.startsWith('/sama-veda') ||
-      location.pathname.startsWith('/felicitation')
+      p.startsWith('/modules/sama-veda') ||
+      p.startsWith('/sama-veda') ||
+      p.startsWith('/felicitation')
     ) {
       setActiveSection('samiksha');
     } else if (
-      location.pathname.startsWith('/modules/atharva-veda/nivaran') ||
-      location.pathname.startsWith('/atharva-veda/nivaran') ||
-      location.pathname.startsWith('/nivaran')
+      p.startsWith('/modules/atharva-veda/nivaran') ||
+      p.startsWith('/atharva-veda/workspace') ||
+      p.startsWith('/atharva-veda/nivaran') ||
+      p.startsWith('/atharva-veda/submit') ||
+      p.startsWith('/atharva-veda/my-grievances') ||
+      p.startsWith('/atharva-veda/grievance') ||
+      p.startsWith('/nivaran')
     ) {
       setActiveSection('nivaran');
     } else if (
-      location.pathname.startsWith('/modules/yajur-veda') ||
-      location.pathname.startsWith('/yajur-veda') ||
-      location.pathname.startsWith('/anudaan')
+      p.startsWith('/modules/yajur-veda') ||
+      p.startsWith('/yajur-veda') ||
+      p.startsWith('/anudaan')
     ) {
       setActiveSection('anudaan');
-    } else if (location.pathname === '/') {
+    } else if (
+      p === '/anveshan' ||
+      p.startsWith('/anveshan/') ||
+      p.startsWith('/modules/rig-veda') ||
+      p.startsWith('/rig-veda')
+    ) {
+      setActiveSection('anveshan');
+    } else if (p === '/') {
       if (location.hash) {
         const hashId = location.hash.replace('#', '');
         if (PUBLIC_SECTIONS.some((s) => s.id === hashId)) {
           setActiveSection(hashId);
+          return;
         }
       }
+      setActiveSection('overview');
+    } else {
+      setActiveSection(currentTab || '');
     }
-  }, [location.pathname, location.hash]);
+  }, [location.pathname, location.hash, currentTab]);
+
+  // Close mobile drawer automatically on route changes
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  // Mobile drawer accessibility: initial focus transfer, Escape listener, body scroll lock, focus restoration
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusables = mobileDrawerRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (focusables && focusables.length > 0) {
+      focusables[0].focus();
+    } else {
+      mobileDrawerRef.current?.focus();
+    }
+
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        mobileToggleRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', onWindowKeyDown);
+    };
+  }, [isMobileMenuOpen]);
+
+  const closeMobileMenu = (restoreFocus = false) => {
+    setIsMobileMenuOpen(false);
+    if (restoreFocus) {
+      mobileToggleRef.current?.focus();
+    }
+  };
+
+  const handleDrawerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeMobileMenu(true);
+      return;
+    }
+    if (e.key === 'Tab' && mobileDrawerRef.current) {
+      const focusables = mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusables || focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (
+          document.activeElement === first ||
+          !mobileDrawerRef.current.contains(document.activeElement)
+        ) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (
+        document.activeElement === last ||
+        !mobileDrawerRef.current.contains(document.activeElement)
+      ) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
 
   // 2. Scroll-Aware Active Section Detection using IntersectionObserver
   useEffect(() => {
@@ -177,7 +268,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
         registerBtnRef.current?.focus();
       }
       if (isMobileMenuOpen) {
-        setIsMobileMenuOpen(false);
+        closeMobileMenu(true);
       }
     }
   };
@@ -228,6 +319,15 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
       return;
     }
 
+    // ANVESHAN (Rig Veda) Public Research Directory & Repository Navigation
+    if (section.id === 'anveshan' || section.id === 'rig-veda') {
+      if (onSelectTab) {
+        onSelectTab('anveshan');
+      }
+      navigate('/anveshan');
+      return;
+    }
+
     // ANUDAAN Navigation: Direct access to public institutional incentive portal
     if (section.id === 'anudaan') {
       if (onSelectTab) {
@@ -237,19 +337,26 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
       return;
     }
 
-    if (onSelectTab) {
-      onSelectTab(section.id);
-    }
-
     if (location.pathname !== '/') {
-      navigate(`/${section.hash}`);
+      if (onSelectTab) {
+        onSelectTab(section.id);
+      } else {
+        navigate(section.id === 'overview' ? '/' : `/${section.hash}`);
+      }
       return;
     }
 
     if (section.id === 'overview') {
+      if (onSelectTab) {
+        onSelectTab('overview');
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setActiveSection('overview');
       return;
+    }
+
+    if (onSelectTab) {
+      onSelectTab(section.id);
     }
 
     const targetEl =
@@ -481,21 +588,51 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
 
           {/* Mobile Hamburger Menu Toggle Button */}
           <button
+            ref={mobileToggleRef}
             type="button"
             className="vyasa-mobile-toggle"
             aria-label="Toggle navigation menu"
             aria-expanded={isMobileMenuOpen}
+            aria-controls="vyasa-public-mobile-drawer"
             onClick={() => setIsMobileMenuOpen((prev) => !prev)}
           >
             <AppIcon name={isMobileMenuOpen ? "close" : "menu"} size={18} color="#ffffff" />
           </button>
         </div>
 
+        {/* Mobile Drawer Backdrop */}
+        {isMobileMenuOpen && (
+          <div
+            className="vyasa-mobile-backdrop"
+            data-testid="mobile-nav-backdrop"
+            aria-hidden="true"
+            onClick={() => closeMobileMenu(true)}
+          />
+        )}
+
         {/* Mobile Navigation Drawer */}
         <div
+          id="vyasa-public-mobile-drawer"
+          ref={mobileDrawerRef}
+          tabIndex={-1}
+          role={isMobileMenuOpen ? 'dialog' : undefined}
+          aria-modal={isMobileMenuOpen ? true : undefined}
+          aria-label={isMobileMenuOpen ? 'Mobile navigation menu' : undefined}
+          onKeyDown={handleDrawerKeyDown}
           className={`vyasa-mobile-drawer ${isMobileMenuOpen ? 'is-open' : ''}`}
           data-testid="mobile-nav-drawer"
         >
+          <div className="vyasa-mobile-drawer-header">
+            <span className="vyasa-mobile-drawer-title">VYASAⁿ Menu</span>
+            <button
+              type="button"
+              className="vyasa-mobile-drawer-close"
+              aria-label="Close navigation menu"
+              onClick={() => closeMobileMenu(true)}
+            >
+              <AppIcon name="close" size={18} color="#ffffff" />
+            </button>
+          </div>
           {isAuthPage ? (
             <ul className="vyasa-mobile-nav-list">
               <li>

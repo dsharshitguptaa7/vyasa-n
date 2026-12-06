@@ -1,6 +1,7 @@
 import React from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getRoleDashboardDestination } from '../../utils/personaRouting';
 import { Badge, Button, Card, PageContainer, LoadingState } from '@vyasa/ui';
 
 interface AuthorityScopedRouteProps {
@@ -8,6 +9,7 @@ interface AuthorityScopedRouteProps {
   allowedRoles: string[];
   roleTitle?: string;
   requiredDesignation?: string;
+  excludeSuperAdmin?: boolean;
 }
 
 /**
@@ -67,34 +69,39 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
   allowedRoles,
   roleTitle = 'Designated Authority',
   requiredDesignation,
+  excludeSuperAdmin = false,
 }) => {
+  const auth = useAuth();
   const {
     isAuthenticated,
     isLoading,
+    isSuperAdmin,
     isAuthority,
     isViceChancellor,
     authorityRole,
     authorityDesignation,
     user,
     logout,
-  } = useAuth();
+  } = auth;
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (isLoading) {
     return (
-      <PageContainer narrow style={{ padding: '100px 0', textAlign: 'center' }}>
+      <PageContainer narrow style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
         <LoadingState message={`Verifying institutional ${roleTitle.toLowerCase()} credentials...`} />
       </PageContainer>
     );
   }
 
-  // Unauthenticated users redirected to /authority/login
+  // Unauthenticated users redirected to /authority/login with original destination preserved
   if (!isAuthenticated) {
-    return <Navigate to="/authority/login" replace />;
+    return <Navigate to="/authority/login" state={{ from: location }} replace />;
   }
 
   const normalizedAllowed = allowedRoles.map((r) => r.toUpperCase());
   const normalizedUserRoles = ((user?.roles as string[]) || []).map((r) => r.toLowerCase());
+  const isSuperAdminAccount = Boolean(isSuperAdmin) || normalizedUserRoles.includes('super_admin');
   const isVcUser =
     Boolean(isViceChancellor) ||
     normalizedUserRoles.includes('vice_chancellor') ||
@@ -103,9 +110,10 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
 
   // Check if authority (or VC when explicitly permitted) has one of the allowed roles
   const hasAllowedRole =
-    hasAllowedVcRole ||
-    (isAuthority &&
-      Boolean(authorityRole && normalizedAllowed.includes(authorityRole.toUpperCase())));
+    !(excludeSuperAdmin && isSuperAdminAccount) &&
+    (hasAllowedVcRole ||
+      (isAuthority &&
+        Boolean(authorityRole && normalizedAllowed.includes(authorityRole.toUpperCase()))));
 
   // Check institutional jurisdiction / designation only when requiredDesignation is explicitly provided;
   // UI roleTitle is purely for display and must not be matched against authorityDesignation.
@@ -121,7 +129,7 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
 
   if (!hasAccess) {
     return (
-      <PageContainer narrow style={{ padding: '80px 0' }}>
+      <PageContainer narrow style={{ paddingTop: '64px', paddingBottom: '64px' }}>
         <Card
           variant="scholarly"
           title="Institutional Jurisdiction Restricted"
@@ -147,13 +155,18 @@ export const AuthorityScopedRoute: React.FC<AuthorityScopedRouteProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  try {
+                    sessionStorage.setItem('vyasa_clear_redirect', '1');
+                  } catch {
+                    // Safe fallback
+                  }
+                  navigate('/authority/login', { replace: true });
                   logout();
-                  navigate('/authority/login');
                 }}
               >
                 Sign Out
               </Button>
-              <Button variant="outline" size="sm" onClick={() => navigate('/authority')}>
+              <Button variant="outline" size="sm" onClick={() => navigate(getRoleDashboardDestination(auth))}>
                 Return to Authority Console
               </Button>
             </div>

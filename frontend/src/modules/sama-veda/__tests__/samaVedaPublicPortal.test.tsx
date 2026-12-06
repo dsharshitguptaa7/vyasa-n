@@ -81,12 +81,12 @@ describe('SamaVedaPublicPortal', () => {
     expect(screen.getByRole('button', { name: /Explore Research/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Explore Felicitations/i })).toBeInTheDocument();
 
-    // Verify all 7 navigation tabs
+    // Verify SAMIKSHA navigation tabs exclude Researcher Directory
     expect(screen.getByRole('button', { name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publications Archive' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Research Bulletins' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Researcher Directory' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Certificate Verification' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Researcher Directory' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Certificates' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'CAM-AI Projects' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fellowship Schemes' })).toBeInTheDocument();
   });
@@ -125,8 +125,8 @@ describe('SamaVedaPublicPortal', () => {
       </MemoryRouter>
     );
 
-    // Switch to Certificate Verification tab
-    const certTabBtn = screen.getByRole('button', { name: 'Certificate Verification' });
+    // Switch to Certificates tab
+    const certTabBtn = screen.getByRole('button', { name: 'Certificates' });
     fireEvent.click(certTabBtn);
 
     expect(screen.getByText('Verify Felicitation Certificate')).toBeInTheDocument();
@@ -399,8 +399,8 @@ describe('SamaVedaPublicPortal', () => {
       </MemoryRouter>
     );
 
-    // Click Certificate Verification tab
-    fireEvent.click(screen.getByRole('button', { name: 'Certificate Verification' }));
+    // Click Certificates tab
+    fireEvent.click(screen.getByRole('button', { name: 'Certificates' }));
 
     // Check institutional recognition heading
     expect(screen.getByText('Research Recognition & Felicitations')).toBeInTheDocument();

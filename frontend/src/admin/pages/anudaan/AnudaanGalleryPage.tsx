@@ -227,7 +227,7 @@ export const AnudaanGalleryPage: React.FC = () => {
 
   return (
     <AdminLayout activeTab="anudaan-gallery">
-      <div style={{ padding: '24px 32px', maxWidth: 1400, margin: '0 auto' }}>
+      <div style={{ maxWidth: 1400, margin: '0 auto' }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
           <div>

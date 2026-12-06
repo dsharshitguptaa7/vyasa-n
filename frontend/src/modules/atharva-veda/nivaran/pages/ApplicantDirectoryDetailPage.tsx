@@ -62,7 +62,7 @@ export const ApplicantDirectoryDetailPage: React.FC = () => {
 
   if (errorMsg || !applicant) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 20px' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div
           className="nivaran-card"
           style={{ padding: '36px 24px', textAlign: 'center' }}
@@ -80,7 +80,7 @@ export const ApplicantDirectoryDetailPage: React.FC = () => {
   }
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px', boxSizing: 'border-box' }}>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
       <ApplicantProfileDossierView
         applicant={applicant}
         mode="authority"

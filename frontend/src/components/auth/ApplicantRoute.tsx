@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Badge, Button, Card, PageContainer, LoadingState } from '@vyasa/ui';
 
@@ -10,24 +10,25 @@ interface ApplicantRouteProps {
 export const ApplicantRoute: React.FC<ApplicantRouteProps> = ({ children }) => {
   const { isAuthenticated, isLoading, isApplicant, user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (isLoading) {
     return (
-      <PageContainer narrow style={{ padding: '100px 0', textAlign: 'center' }}>
+      <PageContainer narrow style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
         <LoadingState message="Verifying institutional scholar credentials..." />
       </PageContainer>
     );
   }
 
-  // Unauthenticated users redirected to /applicant/login
+  // Unauthenticated users redirected to /applicant/login with original destination preserved
   if (!isAuthenticated) {
-    return <Navigate to="/applicant/login" replace />;
+    return <Navigate to="/applicant/login" state={{ from: location }} replace />;
   }
 
   // If authenticated but lacks generic 'applicant' role, show access denied
   if (!isApplicant) {
     return (
-      <PageContainer narrow style={{ padding: '80px 0' }}>
+      <PageContainer narrow style={{ paddingTop: '64px', paddingBottom: '64px' }}>
         <Card
           variant="scholarly"
           title="Institutional Access Restricted"
@@ -48,8 +49,13 @@ export const ApplicantRoute: React.FC<ApplicantRouteProps> = ({ children }) => {
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  try {
+                    sessionStorage.setItem('vyasa_clear_redirect', '1');
+                  } catch {
+                    // Safe fallback
+                  }
+                  navigate('/applicant/login', { replace: true });
                   logout();
-                  navigate('/applicant/login');
                 }}
               >
                 Sign Out

@@ -86,7 +86,7 @@ export const AssistantDeanDashboardPage: React.FC = () => {
     <VyasaPortalLayout
       activeItem="services"
       onSelectProfile={() => navigate('/profile')}
-      onSelectHelp={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+      onSelectHelp={() => navigate('/phd-admission')}
     >
       <div style={{ maxWidth: '1200px', margin: '0 auto', paddingBottom: '40px' }}>
         {/* 0. Clean Institutional Breadcrumb */}
@@ -122,7 +122,7 @@ export const AssistantDeanDashboardPage: React.FC = () => {
         <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/assistant-dean/dashboard')}
+          onClick={() => navigate('/atharva-veda/assistant-dean/dashboard')}
           style={{
             background: 'none',
             border: 'none',
@@ -312,7 +312,7 @@ export const AssistantDeanDashboardPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/committees')}
+          onClick={() => navigate('/atharva-veda/committees')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -565,7 +565,7 @@ export const AssistantDeanDashboardPage: React.FC = () => {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => navigate(`/modules/atharva-veda/nivaran/assistant-dean/grievance/${item.id}`)}
+                        onClick={() => navigate(`/atharva-veda/assistant-dean/grievance/${item.id}`)}
                       >
                         Review Case &rarr;
                       </Button>

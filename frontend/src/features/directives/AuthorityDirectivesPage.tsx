@@ -313,7 +313,7 @@ export const AuthorityDirectivesPage: React.FC = () => {
 
   if (isVcUser) {
     return (
-      <PageContainer style={{ paddingTop: '28px' }}>
+      <PageContainer>
         <Card variant="scholarly" style={{ padding: '24px' }}>
           <h2 style={{ marginTop: 0, color: '#0f2b48' }}>VC Executive Communications</h2>
           <p style={{ color: '#475569' }}>
@@ -329,7 +329,7 @@ export const AuthorityDirectivesPage: React.FC = () => {
 
   if (!hasAuthorityRole || (isSuperAdmin && !hasAuthorityRole)) {
     return (
-      <PageContainer style={{ paddingTop: '28px' }}>
+      <PageContainer>
         <Card variant="scholarly" style={{ padding: '24px' }}>
           <h2 style={{ marginTop: 0, color: '#991b1b' }}>Institutional Authority Access Required</h2>
           <p style={{ color: '#475569' }}>
@@ -341,7 +341,7 @@ export const AuthorityDirectivesPage: React.FC = () => {
   }
 
   return (
-    <PageContainer style={{ paddingTop: '20px', paddingBottom: '28px' }}>
+    <PageContainer>
       <div style={{ marginBottom: '18px' }}>
         <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#c85602', letterSpacing: '0.06em' }}>
           INSTITUTIONAL AUTHORITY INBOX

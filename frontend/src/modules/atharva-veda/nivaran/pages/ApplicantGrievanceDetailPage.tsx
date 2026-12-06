@@ -6,6 +6,7 @@ import { WorkspaceShell } from '../../../../components/layout/WorkspaceShell';
 import { grievanceService } from '../services/grievanceService';
 import { GrievanceDetailResponse } from '../types/grievance';
 import { useAuth } from '../../../../context/AuthContext';
+import { getNivaranDestination } from '../../../../utils/personaRouting';
 
 import { ApplicantFeedbackCard } from '../components/ApplicantFeedbackCard';
 import { ClosedCaseEFileCard } from '../components/ClosedCaseEFileCard';
@@ -58,10 +59,13 @@ const getPriorityBadgeVariant = (priority: string): 'saffron' | 'neutral' => {
 export const ApplicantGrievanceDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, isAuthority } = useAuth();
+  const auth = useAuth();
+  const { user, isApplicant, isAuthority, isViceChancellor, isManager } = auth;
   const isAdminOrManager = Boolean(
-    user?.roles?.some((r) => ['administrator', 'admin', 'manager'].includes(r.toLowerCase()))
+    isManager || user?.roles?.some((r) => ['administrator', 'admin', 'manager'].includes(r.toLowerCase()))
   );
+  const nivaranHome = getNivaranDestination(auth);
+  const isApplicantPortalView = Boolean(isApplicant && !isAuthority && !isViceChancellor && !isAdminOrManager);
 
   const [dossier, setDossier] = useState<GrievanceDetailResponse | null>(null);
   const isApplicantOwner = Boolean(user && dossier && dossier.applicant_id === user.id);
@@ -86,10 +90,10 @@ export const ApplicantGrievanceDetailPage: React.FC = () => {
   }, [id]);
 
   const ContentWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    if (isAuthority || isAdminOrManager) {
+    if (isAuthority || isViceChancellor || isAdminOrManager) {
       return (
         <WorkspaceShell currentTab="governance">
-          <div style={{ padding: '24px 28px 48px', boxSizing: 'border-box', minWidth: 0 }}>
+          <div style={{ boxSizing: 'border-box', minWidth: 0 }}>
             {children}
           </div>
         </WorkspaceShell>
@@ -131,8 +135,8 @@ export const ApplicantGrievanceDetailPage: React.FC = () => {
           <p style={{ color: 'var(--vyasa-text-secondary, #64748b)', marginBottom: '24px', maxWidth: '480px', margin: '0 auto 24px' }}>
             {errorMsg || 'The requested grievance record was not found or access was restricted.'}
           </p>
-          <Button variant="outline" onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}>
-            &larr; Back to My Grievances
+          <Button variant="outline" onClick={() => navigate(nivaranHome)}>
+            &larr; {isApplicantPortalView ? 'Back to My Grievances' : 'Back to निवारण Workspace'}
           </Button>
         </div>
       </ContentWrapper>
@@ -145,7 +149,7 @@ export const ApplicantGrievanceDetailPage: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#64748b', marginBottom: '18px' }}>
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+          onClick={() => navigate(nivaranHome)}
           style={{
             background: 'none',
             border: 'none',
@@ -161,14 +165,18 @@ export const ApplicantGrievanceDetailPage: React.FC = () => {
           <AppIcon name="layout-dashboard" size={13} color="var(--vyasa-navy, #0f2b48)" />
           <span>निवारण Dashboard</span>
         </button>
-        <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
-        <button
-          type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--vyasa-navy, #0f2b48)', fontWeight: 600, cursor: 'pointer' }}
-        >
-          My Grievances
-        </button>
+        {isApplicantPortalView && (
+          <>
+            <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
+            <button
+              type="button"
+              onClick={() => navigate('/atharva-veda/my-grievances')}
+              style={{ background: 'none', border: 'none', padding: 0, color: 'var(--vyasa-navy, #0f2b48)', fontWeight: 600, cursor: 'pointer' }}
+            >
+              My Grievances
+            </button>
+          </>
+        )}
         <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
         <span style={{ color: '#64748b', fontWeight: 500 }}>
           Case #{dossier.grievance_id}
@@ -210,10 +218,10 @@ export const ApplicantGrievanceDetailPage: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {(isAuthority || isAdminOrManager) && dossier.status === 'PENDING_REVIEW' && (
+            {isAdminOrManager && dossier.status === 'PENDING_REVIEW' && (
               <Button
                 variant="primary"
-                onClick={() => navigate(`/modules/atharva-veda/nivaran/manager/review/${dossier.id}`)}
+                onClick={() => navigate(`/atharva-veda/manager/review/${dossier.id}`)}
               >
                 Review &amp; Assign Case &rarr;
               </Button>
@@ -221,7 +229,7 @@ export const ApplicantGrievanceDetailPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+              onClick={() => navigate(nivaranHome)}
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <AppIcon name="arrow-left" size={13} /> Back to List

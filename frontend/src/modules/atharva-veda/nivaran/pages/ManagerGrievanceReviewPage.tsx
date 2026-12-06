@@ -126,7 +126,7 @@ export const ManagerGrievanceReviewPage: React.FC = () => {
 
   if (loading) {
     return (
-      <PageContainer style={{ padding: '40px 0' }}>
+      <PageContainer>
         <LoadingState message="Loading grievance details and calculating automatic assignment..." />
       </PageContainer>
     );
@@ -134,7 +134,7 @@ export const ManagerGrievanceReviewPage: React.FC = () => {
 
   if (!dossier) {
     return (
-      <PageContainer style={{ padding: '40px 0' }}>
+      <PageContainer>
         <Card variant="default">
           <p style={{ color: '#b91c1c', textAlign: 'center' }}>Case not found.</p>
         </Card>
@@ -143,7 +143,7 @@ export const ManagerGrievanceReviewPage: React.FC = () => {
   }
 
   return (
-    <PageContainer style={{ padding: '36px 0 60px' }}>
+    <PageContainer>
       {/* Navigation Breadcrumb */}
       <nav
         aria-label="Breadcrumb"

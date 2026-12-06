@@ -4,7 +4,7 @@ import { YajurVedaPlaceholder } from '../components/YajurVedaPlaceholder';
 
 export const YajurVedaDashboardPage: React.FC = () => {
   return (
-    <PageContainer style={{ padding: '60px 0' }}>
+    <PageContainer style={{ paddingTop: '40px', paddingBottom: '40px' }}>
       <YajurVedaPlaceholder />
     </PageContainer>
   );

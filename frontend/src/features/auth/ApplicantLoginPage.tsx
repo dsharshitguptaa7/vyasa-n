@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import {
+  PersonaAuthContext,
+  RouteLocationLike,
+  buildPersonaAuthFromUser,
+  formatLocationFrom,
+  resolvePostLoginDestination,
+} from '../../utils/personaRouting';
 import { Card, Badge, Button, Input, PageContainer, AppIcon } from '@vyasa/ui';
 import { CsjmuLogo } from '@vyasa/ui/branding';
 import { VYASAWisdomModal } from '../../components/common/VYASAWisdomModal';
@@ -10,15 +17,15 @@ import { VedaShloka } from '../../types/wisdom';
 import './Auth.css';
 
 interface LocationState {
-  from?: {
-    pathname: string;
-  };
+  from?: RouteLocationLike | string;
+  portalSwitchHint?: 'shared' | string;
   registrationSuccess?: boolean;
   email?: string;
 }
 
 export const ApplicantLoginPage: React.FC = () => {
-  const { login, isAuthenticated, isApplicant, isAuthority, isLoading } = useAuth();
+  const auth = useAuth();
+  const { login, isAuthenticated, isApplicant, isAuthority, isLoading } = auth;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -37,9 +44,23 @@ export const ApplicantLoginPage: React.FC = () => {
   const [wisdomShloka, setWisdomShloka] = useState<VedaShloka | null>(null);
   const [showWisdom, setShowWisdom] = useState(false);
   const pendingDestinationRef = useRef<string | null>(null);
+  const resolvedAuthRef = useRef<PersonaAuthContext | null>(null);
   const isSubmittingRef = useRef<boolean>(false);
+  const ignoreFromRedirectRef = useRef<boolean>(false);
 
-  // If already authenticated with applicant role on initial visit, redirect to canonical /dashboard
+  // If the user arrived here via explicit logout, clear any preserved `from` path so re-login goes to the role dashboard
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('vyasa_clear_redirect') === '1') {
+        sessionStorage.removeItem('vyasa_clear_redirect');
+        ignoreFromRedirectRef.current = true;
+      }
+    } catch {
+      // Safe fallback
+    }
+  }, []);
+
+  // If already authenticated with applicant role on initial visit, restore validated destination or /dashboard
   useEffect(() => {
     // If a login submission is actively in progress or Wisdom is showing, do not auto-redirect
     if (isSubmittingRef.current || showWisdom) {
@@ -48,12 +69,12 @@ export const ApplicantLoginPage: React.FC = () => {
 
     if (isAuthenticated && !isLoading) {
       if (isApplicant) {
-        const fromPath = (location.state as LocationState)?.from?.pathname;
-        if (fromPath && fromPath !== '/applicant/login' && fromPath !== '/login' && fromPath !== '/applicant') {
-          navigate(fromPath, { replace: true });
-        } else {
-          navigate('/dashboard', { replace: true });
-        }
+        const dest = resolvePostLoginDestination(
+          auth,
+          locationState?.from,
+          ignoreFromRedirectRef.current
+        );
+        navigate(dest, { replace: true });
       } else if (isAuthority) {
         queueMicrotask(() => {
           setLoginError(
@@ -61,10 +82,15 @@ export const ApplicantLoginPage: React.FC = () => {
           );
         });
       } else {
-        navigate('/dashboard', { replace: true });
+        const dest = resolvePostLoginDestination(
+          auth,
+          locationState?.from,
+          ignoreFromRedirectRef.current
+        );
+        navigate(dest, { replace: true });
       }
     }
-  }, [isAuthenticated, isApplicant, isAuthority, isLoading, navigate, location.state, showWisdom]);
+  }, [auth, isAuthenticated, isApplicant, isAuthority, isLoading, navigate, locationState?.from, showWisdom]);
 
   const validate = (): boolean => {
     let isValid = true;
@@ -91,7 +117,10 @@ export const ApplicantLoginPage: React.FC = () => {
   const handleDismissWisdom = () => {
     setShowWisdom(false);
     isSubmittingRef.current = false;
-    const dest = pendingDestinationRef.current || '/dashboard';
+    const latestAuth = auth.isAuthenticated ? auth : resolvedAuthRef.current;
+    const dest = latestAuth?.isAuthenticated
+      ? resolvePostLoginDestination(latestAuth, locationState?.from, ignoreFromRedirectRef.current)
+      : pendingDestinationRef.current || '/dashboard';
     navigate(dest, { replace: true });
   };
 
@@ -106,13 +135,12 @@ export const ApplicantLoginPage: React.FC = () => {
     isSubmittingRef.current = true;
     setSubmitting(true);
 
-    // Determine resolved destination
-    const fromPath = (location.state as LocationState)?.from?.pathname;
-    const destination =
-      fromPath && fromPath !== '/applicant/login' && fromPath !== '/login' && fromPath !== '/applicant'
-        ? fromPath
-        : '/dashboard';
-    pendingDestinationRef.current = destination;
+    const rawFrom = formatLocationFrom(locationState?.from);
+    pendingDestinationRef.current = resolvePostLoginDestination(
+      auth,
+      locationState?.from,
+      ignoreFromRedirectRef.current
+    );
 
     // Concurrently pre-load Wisdom shloka to eliminate latency gap
     const wisdomPromise = getNextWisdomShloka().catch((err) => {
@@ -121,7 +149,15 @@ export const ApplicantLoginPage: React.FC = () => {
     });
 
     try {
-      await login(email.trim(), password);
+      const tokenRes = await login(email.trim(), password);
+      const resolvedAuth = tokenRes?.user ? buildPersonaAuthFromUser(tokenRes.user) : auth;
+      resolvedAuthRef.current = resolvedAuth;
+      const destination = resolvePostLoginDestination(
+        resolvedAuth,
+        locationState?.from,
+        ignoreFromRedirectRef.current
+      );
+      pendingDestinationRef.current = destination;
 
       // Await the pre-fetched shloka
       const shloka = await wisdomPromise;
@@ -131,9 +167,12 @@ export const ApplicantLoginPage: React.FC = () => {
         return;
       }
 
-      // If shloka unavailable or failed, navigate directly
+      // If shloka unavailable or failed: if role context resolved (or no deep link to validate), navigate directly;
+      // otherwise let the authenticated useEffect validate `from` against the refreshed AuthContext profile.
       isSubmittingRef.current = false;
-      navigate(destination, { replace: true });
+      if (resolvedAuth.isAuthenticated || !rawFrom || ignoreFromRedirectRef.current) {
+        navigate(destination, { replace: true });
+      }
     } catch (err: unknown) {
       isSubmittingRef.current = false;
       const errorObj = err as {
@@ -190,6 +229,48 @@ export const ApplicantLoginPage: React.FC = () => {
           headerAction={<Badge variant="gold">Applicant</Badge>}
         >
           <form onSubmit={handleSubmit} noValidate>
+            {locationState?.portalSwitchHint === 'shared' && (
+              <div
+                role="status"
+                style={{
+                  backgroundColor: '#eff5fa',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '6px',
+                  padding: '10px 14px',
+                  marginBottom: '16px',
+                  fontSize: '12.5px',
+                  color: '#0f2b48',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>Signing in as an Authority, Dean, VC, or Admin?</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate('/authority/login', {
+                      state: ignoreFromRedirectRef.current
+                        ? undefined
+                        : { from: locationState?.from },
+                    })
+                  }
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: '#b2811a',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Switch to Authority Console &rarr;
+                </button>
+              </div>
+            )}
             {successBanner && (
               <div
                 role="status"
@@ -292,6 +373,23 @@ export const ApplicantLoginPage: React.FC = () => {
                 style={{ width: '100%', justifyContent: 'center' }}
               >
                 New Applicant? Register here &rarr;
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  navigate('/authority/login', {
+                    state: ignoreFromRedirectRef.current
+                      ? undefined
+                      : { from: locationState?.from },
+                  })
+                }
+                disabled={submitting}
+                style={{ width: '100%', justifyContent: 'center' }}
+              >
+                University Authority / Admin? Switch to Authority Console &rarr;
               </Button>
 
               <Button

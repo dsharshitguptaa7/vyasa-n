@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Card, Button, Badge, Input, PageContainer, AppIcon } from '@vyasa/ui';
-import { WorkspaceShell } from '../../../components/layout/WorkspaceShell';
 import { anudaanService, ApiError } from '../services/anudaanService';
 import { AnudaanTrackingStatusResponse } from '../types/anudaan';
 
@@ -84,31 +83,28 @@ export const AnudaanSanctionLetterPage: React.FC = () => {
 
   if (!id) {
     return (
-      <WorkspaceShell currentTab="pillars">
-        <PageContainer>
-          <div style={{ maxWidth: 840, margin: '40px auto', padding: '0 16px' }}>
-            <Card style={{ padding: 32, textAlign: 'center' }}>
-              <AppIcon name="alert-circle" size={48} color="#DC2626" />
-              <h2 style={{ fontSize: '1.4rem', color: '#1F2937', marginTop: 16 }}>
-                Invalid Sanction Order Reference
-              </h2>
-              <p style={{ color: '#4B5563', marginBottom: 24 }}>
-                No application or sanction reference was specified. Please return to the अनुदान Tracking portal.
-              </p>
-              <Button variant="primary" onClick={() => navigate('/modules/yajur-veda/anudaan/track')}>
-                Return to Tracking Portal
-              </Button>
-            </Card>
-          </div>
-        </PageContainer>
-      </WorkspaceShell>
+      <PageContainer>
+        <div style={{ maxWidth: 840, margin: '40px auto' }}>
+          <Card style={{ padding: 32, textAlign: 'center' }}>
+            <AppIcon name="alert-circle" size={48} color="#DC2626" />
+            <h2 style={{ fontSize: '1.4rem', color: '#1F2937', marginTop: 16 }}>
+              Invalid Sanction Order Reference
+            </h2>
+            <p style={{ color: '#4B5563', marginBottom: 24 }}>
+              No application or sanction reference was specified. Please return to the अनुदान Tracking portal.
+            </p>
+            <Button variant="primary" onClick={() => navigate('/modules/yajur-veda/anudaan/track')}>
+              Return to Tracking Portal
+            </Button>
+          </Card>
+        </div>
+      </PageContainer>
     );
   }
 
   return (
-    <WorkspaceShell currentTab="pillars">
-      <PageContainer>
-        <div style={{ maxWidth: 900, margin: '0 auto', padding: '24px 16px 60px' }}>
+    <PageContainer>
+      <div style={{ maxWidth: 900, margin: '0 auto', paddingBottom: '28px' }}>
           {/* 1. Stately Breadcrumb Navigation */}
           <nav
             aria-label="Breadcrumb"
@@ -427,6 +423,5 @@ export const AnudaanSanctionLetterPage: React.FC = () => {
           )}
         </div>
       </PageContainer>
-    </WorkspaceShell>
   );
 };

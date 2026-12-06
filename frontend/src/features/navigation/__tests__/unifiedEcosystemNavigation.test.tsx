@@ -168,7 +168,7 @@ describe('Unified VYASA-n Ecosystem Navigation Architecture Suite', () => {
       fireEvent.click(samikshaToggle);
     }
 
-    // 6 Canonical tabs
+    // 5 Canonical SAMIKSHA tabs (Researcher Directory moved to ANVESHAN)
     expect(screen.getByRole('link', { name: /Research Publications/i })).toHaveAttribute(
       'href',
       '/modules/sama-veda/publications'
@@ -177,10 +177,7 @@ describe('Unified VYASA-n Ecosystem Navigation Architecture Suite', () => {
       'href',
       '/modules/sama-veda/bulletins'
     );
-    expect(screen.getByRole('link', { name: /Researcher Directory/i })).toHaveAttribute(
-      'href',
-      '/modules/sama-veda/researchers'
-    );
+    expect(screen.queryByRole('link', { name: /Researcher Directory/i })).toBeNull();
     expect(screen.getByRole('link', { name: /Certificate Verification/i })).toHaveAttribute(
       'href',
       '/modules/sama-veda/certificates'

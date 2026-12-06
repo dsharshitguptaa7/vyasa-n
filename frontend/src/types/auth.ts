@@ -86,6 +86,7 @@ export interface ApplicantRegisterPayload {
   university_roll_number: string;
   department?: string;
   subject_id: string;
+  scopus_author_id?: string;
 }
 
 export interface ApplicantRegisterResponse {

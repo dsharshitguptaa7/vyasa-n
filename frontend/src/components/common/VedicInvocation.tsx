@@ -57,8 +57,7 @@ export interface VedicInvocationProps {
 
   /**
    * Minimum duration in milliseconds to present the Vedic sequence.
-   * Target: 6–8 seconds so user can read and experience the Sanskrit mantra.
-   * Default: 6800ms (reduced to 2400ms if prefers-reduced-motion is detected).
+   * Compact cold-boot presentation: 500ms (reduced to 200ms if prefers-reduced-motion is detected).
    */
   minDuration?: number;
 
@@ -101,7 +100,7 @@ export interface VedicInvocationProps {
 export const VedicInvocation: React.FC<VedicInvocationProps> = ({
   isAppReady = true,
   onComplete,
-  minDuration = 6800,
+  minDuration = 500,
   failsafeDuration = 16000,
   logoSrc = defaultVyasaLogo,
   forceShow: _forceShow = false,
@@ -121,7 +120,25 @@ export const VedicInvocation: React.FC<VedicInvocationProps> = ({
     return false;
   }, []);
 
-  const effectiveMinDuration = isReducedMotion ? Math.min(minDuration, 2400) : minDuration;
+  const effectiveMinDuration = isReducedMotion ? Math.min(minDuration, 200) : minDuration;
+
+  const handleDismissNow = React.useCallback(() => {
+    setIsDismissed(true);
+    setInvocationCompleted();
+    onComplete?.();
+  }, [onComplete]);
+
+  // Allow keyboard Escape to skip/dismiss invocation immediately
+  useEffect(() => {
+    if (isDismissed) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleDismissNow();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDismissed, handleDismissNow]);
 
   // 1. Minimum duration timer to allow graceful sequence appreciation (READ -> EXPERIENCE -> TRANSITION)
   useEffect(() => {
@@ -192,7 +209,25 @@ export const VedicInvocation: React.FC<VedicInvocationProps> = ({
       aria-live="polite"
       aria-label="VYASA Knowledge Ecosystem"
       data-testid="vyasa-vedic-invocation"
+      onClick={() => {
+        if (isAppReady) {
+          handleDismissNow();
+        }
+      }}
     >
+      <button
+        type="button"
+        className="vyasa-invocation__skip-btn"
+        data-testid="vyasa-invocation-skip"
+        aria-label="Skip introduction and enter VYASA portal"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleDismissNow();
+        }}
+      >
+        <span>Skip Intro</span>
+        <span aria-hidden="true">&rarr;</span>
+      </button>
       {/* Visual stage containing glow, intricate knowledge mandala, Sanskrit arc, and stationary logo */}
       <div
         className={`vyasa-invocation__stage ${isExiting ? 'vyasa-invocation__stage--exiting' : ''}`}

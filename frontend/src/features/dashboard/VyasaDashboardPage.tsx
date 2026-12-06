@@ -406,7 +406,7 @@ export const VyasaDashboardPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+              onClick={() => navigate('/atharva-veda/my-grievances')}
               style={{
                 padding: '6px 14px',
                 backgroundColor: '#b45309',
@@ -528,7 +528,7 @@ export const VyasaDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     data-testid="open-service-btn-nivaran"
-                    onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                    onClick={() => navigate('/atharva-veda/my-grievances')}
                     style={{
                       padding: '7px 14px',
                       backgroundColor: 'var(--vyasa-primary, #0f2b48)',
@@ -552,7 +552,7 @@ export const VyasaDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     data-testid="quick-action-submit-grievance"
-                    onClick={() => navigate('/modules/atharva-veda/nivaran/submit')}
+                    onClick={() => navigate('/atharva-veda/submit')}
                     style={{
                       background: 'none',
                       border: 'none',
@@ -730,7 +730,7 @@ export const VyasaDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     data-testid="open-service-btn-student-record"
-                    onClick={() => navigate('/modules/atharva-veda/nivaran/student-records/me')}
+                    onClick={() => navigate('/atharva-veda/student-records/me')}
                     style={{
                       padding: '7px 14px',
                       backgroundColor: '#ffffff',
@@ -906,7 +906,7 @@ export const VyasaDashboardPage: React.FC = () => {
                 {grievances.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                    onClick={() => navigate('/atharva-veda/my-grievances')}
                     style={{
                       border: 'none',
                       background: 'none',
@@ -962,7 +962,7 @@ export const VyasaDashboardPage: React.FC = () => {
                   <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: '#64748b', maxWidth: '440px', lineHeight: 1.5 }}>
                     You currently have no active or historical dispute filings. If you require institutional assistance, doctoral grievance mediation, or inquiry redressal, submit a dossier through निवारण.
                   </p>
-                  <Button variant="primary" size="sm" onClick={() => navigate('/modules/atharva-veda/nivaran/submit')}>
+                  <Button variant="primary" size="sm" onClick={() => navigate('/atharva-veda/submit')}>
                     Submit Your First Grievance
                   </Button>
                 </div>
@@ -971,13 +971,13 @@ export const VyasaDashboardPage: React.FC = () => {
                   {grievances.slice(0, 3).map((grv) => (
                     <div
                       key={grv.id}
-                      onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${grv.id}`)}
+                      onClick={() => navigate(`/atharva-veda/grievance/${grv.id}`)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          navigate(`/modules/atharva-veda/nivaran/grievance/${grv.id}`);
+                          navigate(`/atharva-veda/grievance/${grv.id}`);
                         }
                       }}
                       style={{
@@ -1153,6 +1153,126 @@ export const VyasaDashboardPage: React.FC = () => {
                   Launch authorized institutional services and dispute redressal systems under VYASA-N.
                 </p>
               </div>
+
+              {/* First Pillar (Research & Knowledge Creation): ANVESHAN Directories (Restricted to authorized Ph.D. governance roles; excludes Super Admin) */}
+              {!auth?.isSuperAdmin && (isManager || isAssistantDean || isDean || isViceChancellor) && (
+                <div
+                  data-testid="service-card-anveshan-pillar"
+                  onClick={() => handleOpenService({ id: 'anveshan', route: '/modules/anveshan/supervisors' })}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '10px',
+                    border: '1.5px solid var(--vyasa-primary, #0f2b48)',
+                    padding: '20px 24px',
+                    boxShadow: '0 2px 8px rgba(15, 43, 72, 0.08)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '16px',
+                    flexWrap: 'wrap',
+                    marginBottom: '12px',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    <div
+                      style={{
+                        width: '46px',
+                        height: '46px',
+                        borderRadius: '10px',
+                        backgroundColor: 'var(--vyasa-primary-surface, #eff5fa)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--vyasa-primary, #0f2b48)',
+                        flexShrink: 0,
+                        border: '1px solid #cbd5e1',
+                      }}
+                    >
+                      <AppIcon name="book-open" size={24} color="#0f2b48" />
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '16px', fontWeight: 700, color: '#0f2b48' }}>
+                          अन्वेषण (ANVESHAN)
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            backgroundColor: '#eff5fa',
+                            color: '#0f2b48',
+                            border: '1px solid #cadbef',
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Research &amp; Knowledge Creation
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '13px', fontWeight: 500, color: '#334155', marginTop: '2px' }}>
+                        Supervisor Directory &amp; Research Centre Directory
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                        Central institutional registry of approved Ph.D. research supervisors and recognized research centres.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      data-testid="open-service-btn-anveshan-supervisors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenService({ id: 'anveshan-supervisors', route: '/modules/anveshan/supervisors' });
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'var(--vyasa-primary, #0f2b48)',
+                        color: '#ffffff',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '13px',
+                        padding: '9px 16px',
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <span>Supervisor Directory</span>
+                      <span aria-hidden="true">&rsaquo;</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="open-service-btn-anveshan-centres"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenService({ id: 'anveshan-centres', route: '/modules/anveshan/research-centres' });
+                      }}
+                      style={{
+                        border: '1px solid var(--vyasa-primary, #0f2b48)',
+                        background: '#ffffff',
+                        color: 'var(--vyasa-primary, #0f2b48)',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '13px',
+                        padding: '9px 14px',
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <span>Research Centre Directory</span>
+                      <span aria-hidden="true">&rsaquo;</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Primary Active Service: NIVARAN */}
               <div

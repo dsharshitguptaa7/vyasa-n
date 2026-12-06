@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, AppIcon, SectionHeading, Modal } from '@vyasa/ui';
+import { useAuth } from '../../context/AuthContext';
+import { getRoleDashboardDestination } from '../../utils/personaRouting';
 import { VyasaPortalLayout } from './components/VyasaPortalLayout';
 import { VyasaProfileDossier } from './components/VyasaProfileDossier';
 import './Dashboard.css';
@@ -8,6 +10,13 @@ import './Dashboard.css';
 export const VyasaProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
+  let auth: ReturnType<typeof useAuth> | null = null;
+  try {
+    auth = useAuth();
+  } catch {
+    // Safe fallback in isolated test renders without AuthProvider
+  }
+  const roleDashboardPath = getRoleDashboardDestination(auth);
 
   return (
     <VyasaPortalLayout
@@ -31,7 +40,7 @@ export const VyasaProfilePage: React.FC = () => {
             <button
               type="button"
               data-testid="profile-back-to-dashboard-btn"
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate(roleDashboardPath)}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

@@ -16,9 +16,9 @@ const VEDA_METADATA: Record<string, VedaMeta> = {
     sanskrit: 'ऋग्वेद',
     shortName: 'Rig Veda',
     focus: 'Research & Knowledge Creation',
-    domainCharter: 'Doctoral thesis repository, research output tracking & supervisor allocations',
+    domainCharter: 'ANVESHAN central Supervisor Directory & Research Centre Directory',
     icon: 'book-open',
-    accessLevel: 'Dean (Academic) & Supervisors',
+    accessLevel: 'Dean, Assistant Dean, Manager & VC (Internal)',
   },
   'yajur-veda': {
     sanskrit: 'यजुर्वेद',
@@ -106,7 +106,7 @@ export const AdminModuleToggleCard: React.FC = () => {
                 ? 'अनुदान Console'
                 : mod.key === 'sama-veda'
                 ? 'समीक्षा Portal'
-                : 'PRAMAAN Portal';
+                : 'अन्वेषण Portal';
 
             return (
               <div

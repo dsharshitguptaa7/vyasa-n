@@ -112,6 +112,19 @@ class ApplicantRegisterRequest(BaseModel):
     university_roll_number: str = Field(..., min_length=1, max_length=100, description="University roll number")
     department: Optional[str] = Field(None, max_length=150, description="Academic department")
     subject_id: uuid.UUID = Field(..., description="Canonical subject UUID from institutional catalog")
+    scopus_author_id: Optional[str] = Field(None, max_length=20, description="Optional Scopus Author ID (8-12 digits)")
+
+    @field_validator("scopus_author_id")
+    @classmethod
+    def validate_optional_scopus_id(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        if not re.match(r"^\d{8,12}$", cleaned):
+            raise ValueError("Invalid Scopus Author ID. Must be an 8 to 12-digit numeric identifier.")
+        return cleaned
 
     @model_validator(mode="before")
     @classmethod

@@ -111,7 +111,7 @@ export const AssistantDeanGrievanceDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <PageContainer style={{ padding: '40px 0' }}>
+      <PageContainer>
         <LoadingState message="Loading Assistant Dean grievance dossier..." />
       </PageContainer>
     );
@@ -119,7 +119,7 @@ export const AssistantDeanGrievanceDetailPage: React.FC = () => {
 
   if (!dossier) {
     return (
-      <PageContainer style={{ padding: '40px 0' }}>
+      <PageContainer>
         <Card variant="default">
           <p style={{ color: '#b91c1c', textAlign: 'center' }}>
             Case dossier could not be found or you lack Assistant Dean jurisdiction.
@@ -145,7 +145,7 @@ export const AssistantDeanGrievanceDetailPage: React.FC = () => {
   const categoryDisplayName = (dossier.final_category_name || dossier.category_name || '').replace(/_/g, ' ');
 
   return (
-    <PageContainer style={{ padding: '36px 0 80px' }}>
+    <PageContainer>
       {/* 0. Stately Role Breadcrumb Navigation */}
       <nav
         aria-label="Breadcrumb"

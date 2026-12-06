@@ -1,6 +1,7 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getSharedAuthLoginPath } from '../../utils/personaRouting';
 import { LoadingState, PageContainer } from '@vyasa/ui';
 
 interface AuthenticatedRouteProps {
@@ -9,17 +10,28 @@ interface AuthenticatedRouteProps {
 
 export const AuthenticatedRoute: React.FC<AuthenticatedRouteProps> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return (
-      <PageContainer narrow style={{ padding: '100px 0', textAlign: 'center' }}>
+      <PageContainer narrow style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
         <LoadingState message="Verifying institutional session..." />
       </PageContainer>
     );
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const { loginPath, isSharedPortalRoute } = getSharedAuthLoginPath(location.pathname);
+    return (
+      <Navigate
+        to={loginPath}
+        state={{
+          from: location,
+          portalSwitchHint: isSharedPortalRoute ? 'shared' : undefined,
+        }}
+        replace
+      />
+    );
   }
 
   return <>{children}</>;

@@ -69,7 +69,7 @@ export const NivaranWorkspaceCard: React.FC = () => {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => navigate('/modules/atharva-veda/nivaran/submit')}
+                onClick={() => navigate('/atharva-veda/submit')}
               >
                 + Submit Grievance
               </Button>
@@ -77,7 +77,7 @@ export const NivaranWorkspaceCard: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                onClick={() => navigate('/atharva-veda/my-grievances')}
               >
                 My Grievances
               </Button>
@@ -89,7 +89,7 @@ export const NivaranWorkspaceCard: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/manager/queue')}
+              onClick={() => navigate('/atharva-veda/manager/queue')}
             >
               Manager Triage Queue &rarr;
             </Button>
@@ -100,7 +100,7 @@ export const NivaranWorkspaceCard: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/assistant-dean/cases')}
+              onClick={() => navigate('/atharva-veda/assistant-dean/cases')}
             >
               Assigned Cases &rarr;
             </Button>
@@ -111,7 +111,7 @@ export const NivaranWorkspaceCard: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/associate-dean/cases')}
+              onClick={() => navigate('/atharva-veda/associate-dean/cases')}
             >
               Cluster Cases &rarr;
             </Button>
@@ -122,7 +122,7 @@ export const NivaranWorkspaceCard: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/dean/cases')}
+              onClick={() => navigate('/atharva-veda/dean/cases')}
             >
               Executive Cases &rarr;
             </Button>

@@ -114,6 +114,11 @@ INITIAL_ROLES: List[Dict[str, str]] = [
         "description": "Student, scholar, or applicant accessing ecosystem services and tracking submissions",
         "is_system": True,
     },
+    {
+        "name": "supervisor",
+        "description": "ANVESHAN Ph.D. Supervisor / Faculty Researcher accessing self-service research profile",
+        "is_system": True,
+    },
 ]
 
 VC_ONLY_PERMISSIONS = (

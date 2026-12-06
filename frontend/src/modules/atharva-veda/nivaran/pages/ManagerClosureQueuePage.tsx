@@ -75,7 +75,7 @@ export const ManagerClosureQueuePage: React.FC = () => {
   };
 
   return (
-    <PageContainer style={{ padding: '40px 0' }}>
+    <PageContainer>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
@@ -91,7 +91,7 @@ export const ManagerClosureQueuePage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '10px' }}>
-          <Button variant="outline" onClick={() => navigate('/modules/atharva-veda/nivaran/manager/queue')}>
+          <Button variant="outline" onClick={() => navigate('/atharva-veda/manager/queue')}>
             &larr; Triage Queue
           </Button>
           <Button variant="outline" onClick={() => fetchQueue(page)}>
@@ -208,7 +208,7 @@ export const ManagerClosureQueuePage: React.FC = () => {
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <Button
                       variant="outline"
-                      onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${item.id}`)}
+                      onClick={() => navigate(`/atharva-veda/grievance/${item.id}`)}
                       style={{ fontSize: '12px' }}
                     >
                       View Dossier

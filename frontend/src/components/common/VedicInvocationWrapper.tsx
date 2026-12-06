@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { VedicInvocation, hasInvocationCompleted } from './VedicInvocation';
+import {
+  VedicInvocation,
+  hasInvocationCompleted,
+  setInvocationCompleted,
+} from './VedicInvocation';
 
 export interface VedicInvocationWrapperProps {
   children: React.ReactNode;
@@ -32,7 +36,15 @@ export const VedicInvocationWrapper: React.FC<VedicInvocationWrapperProps> = ({
   const { isLoading } = useAuth();
   const [showOverlay, setShowOverlay] = useState<boolean>(() => {
     if (forceShow) return true;
-    return !hasInvocationCompleted();
+    if (hasInvocationCompleted()) return false;
+    // Do not block direct cold entry to subroutes / utility deep links once auth is not loading
+    const initialPath =
+      typeof window !== 'undefined' && window.location ? window.location.pathname : '/';
+    if (initialPath !== '/' && !isLoading) {
+      setInvocationCompleted();
+      return false;
+    }
+    return true;
   });
 
   const handleComplete = () => {

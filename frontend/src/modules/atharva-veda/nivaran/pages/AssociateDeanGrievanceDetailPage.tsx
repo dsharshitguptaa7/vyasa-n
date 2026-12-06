@@ -188,7 +188,7 @@ export const AssociateDeanGrievanceDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <PageContainer style={{ padding: '40px 0' }}>
+      <PageContainer>
         <LoadingState message="Loading case dossier and jurisdiction records..." />
       </PageContainer>
     );
@@ -196,7 +196,7 @@ export const AssociateDeanGrievanceDetailPage: React.FC = () => {
 
   if (errorMsg || !dossier) {
     return (
-      <PageContainer style={{ padding: '40px 0' }}>
+      <PageContainer>
         <Card style={{ padding: '36px', textAlign: 'center', borderColor: '#fca5a5' }}>
           <div style={{ color: '#ef4444', fontSize: '18px', fontWeight: 600, marginBottom: '8px' }}>
             Access Restricted or Dossier Not Found
@@ -206,7 +206,7 @@ export const AssociateDeanGrievanceDetailPage: React.FC = () => {
           </p>
           <Button
             variant="primary"
-            onClick={() => navigate('/modules/atharva-veda/nivaran/associate-dean/dashboard')}
+            onClick={() => navigate('/atharva-veda/associate-dean/dashboard')}
           >
             Return to Queue
           </Button>

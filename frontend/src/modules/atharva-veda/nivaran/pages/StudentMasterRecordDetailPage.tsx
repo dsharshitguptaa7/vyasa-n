@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Badge, Button, LoadingState, AppIcon } from '@vyasa/ui';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../../context/AuthContext';
+import { getNivaranDestination, safeNavigateBack } from '../../../../utils/personaRouting';
 import { phase6dService } from '../services/phase6dService';
 import { StudentMasterRecordDetailResponse } from '../types/phase6d';
 import './CaseReview.css';
@@ -9,7 +10,10 @@ import './CaseReview.css';
 export const StudentMasterRecordDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isApplicant, isAuthority, isAdmin } = useAuth();
+  const auth = useAuth();
+  const { isApplicant, isAuthority, isAdmin } = auth;
+  const nivaranHome = getNivaranDestination(auth);
+  const backFallbackPath = isApplicant ? nivaranHome : '/atharva-veda/student-records';
 
   const [record, setRecord] = useState<StudentMasterRecordDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,7 +42,7 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
 
   if (isAdmin && !isAuthority && !isApplicant) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 20px' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div className="nivaran-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
           <div
             style={{
@@ -69,7 +73,7 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 20px' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <LoadingState message="Loading official student record..." />
       </div>
     );
@@ -77,7 +81,7 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
 
   if (errorMsg || !record) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 20px' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div className="nivaran-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
           <div
             style={{
@@ -98,7 +102,7 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
           <p style={{ color: 'var(--vyasa-text-secondary, #64748b)', maxWidth: '520px', margin: '0 auto 20px', fontSize: '13.5px' }}>
             {errorMsg || 'Student record was not found or you do not have permission to view it.'}
           </p>
-          <Button variant="outline" onClick={() => navigate(-1)}>
+          <Button variant="outline" onClick={() => safeNavigateBack(navigate, backFallbackPath)}>
             &larr; Go Back
           </Button>
         </div>
@@ -118,7 +122,7 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
   ).length;
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px 20px', boxSizing: 'border-box' }}>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
       {/* 0. Clean Institutional Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -154,9 +158,9 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
           type="button"
           onClick={() => {
             if (isApplicant) {
-              navigate('/modules/atharva-veda/nivaran/my-grievances');
+              navigate(nivaranHome);
             } else {
-              navigate('/modules/atharva-veda/nivaran/student-records');
+              navigate('/atharva-veda/student-records');
             }
           }}
           style={{
@@ -281,9 +285,9 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
               size="sm"
               onClick={() => {
                 if (isApplicant) {
-                  navigate('/modules/atharva-veda/nivaran/my-grievances');
+                  navigate(nivaranHome);
                 } else {
-                  navigate('/modules/atharva-veda/nivaran/student-records');
+                  navigate('/atharva-veda/student-records');
                 }
               }}
             >
@@ -448,7 +452,7 @@ export const StudentMasterRecordDetailPage: React.FC = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${grv.id}`)}
+                      onClick={() => navigate(`/atharva-veda/grievance/${grv.id}`)}
                     >
                       View Case &rarr;
                     </Button>

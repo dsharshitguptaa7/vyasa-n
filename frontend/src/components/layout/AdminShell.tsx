@@ -1,6 +1,11 @@
 import React from 'react';
 import { WorkspaceShell } from './WorkspaceShell';
 import { AdminSidebar } from '../../admin/components/AdminSidebar';
+import {
+  ShellPresenceProvider,
+  useRegisterShellCallbacks,
+  useShellContext,
+} from './ShellContext';
 
 export interface AdminShellProps {
   children: React.ReactNode;
@@ -22,28 +27,38 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   className = '',
   style,
 }) => {
+  const { isInsideAdminShell } = useShellContext();
+
+  useRegisterShellCallbacks(isInsideAdminShell, { onAddAuthority });
+
+  if (isInsideAdminShell) {
+    return <>{children}</>;
+  }
+
   return (
-    <WorkspaceShell
-      currentTab="governance"
-      className={`vyasa-admin-shell ${className}`}
-      style={style}
-      sidebar={
-        <AdminSidebar
-          activeTab={activeTab}
-          onAddAuthority={onAddAuthority}
-        />
-      }
-    >
-      <div
-        className="vyasa-admin-canvas-inner"
-        style={{
-          width: '100%',
-          minWidth: 0,
-          boxSizing: 'border-box',
-        }}
+    <ShellPresenceProvider isAdminShell>
+      <WorkspaceShell
+        currentTab="governance"
+        className={`vyasa-admin-shell ${className}`}
+        style={style}
+        sidebar={
+          <AdminSidebar
+            activeTab={activeTab}
+            onAddAuthority={onAddAuthority}
+          />
+        }
       >
-        {children}
-      </div>
-    </WorkspaceShell>
+        <div
+          className="vyasa-admin-canvas-inner"
+          style={{
+            width: '100%',
+            minWidth: 0,
+            boxSizing: 'border-box',
+          }}
+        >
+          {children}
+        </div>
+      </WorkspaceShell>
+    </ShellPresenceProvider>
   );
 };

@@ -11,11 +11,11 @@ export interface ModuleNavItem {
 export const VEDA_MODULE_NAV: ModuleNavItem[] = [
   {
     key: 'rig-veda',
-    name: 'Rig Veda',
-    path: '/modules/rig-veda',
+    name: 'Rig Veda (अन्वेषण)',
+    path: '/modules/anveshan',
     vedaDomain: 'rig-veda',
     description: 'Research & Knowledge Creation',
-    isEnabled: false,
+    isEnabled: true,
   },
   {
     key: 'yajur-veda',

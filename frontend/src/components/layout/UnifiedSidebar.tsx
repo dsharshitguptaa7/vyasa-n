@@ -9,10 +9,12 @@ import {
   vcDirectiveService,
 } from '../../services/vcDirectiveService';
 import {
+  getAnveshanNavItems,
   getNivaranNavItems,
   getSamikshaNavItems,
   getAnudaanNavItems,
 } from '../../config/navigation';
+import { useShellContext } from './ShellContext';
 
 export interface UnifiedSidebarProps {
   activeItem?: string;
@@ -132,6 +134,12 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         location.pathname.startsWith('/admin/atharva'))
   );
 
+  const isInsideAnveshan = Boolean(
+    location?.pathname &&
+      (location.pathname.startsWith('/modules/anveshan') ||
+        location.pathname.startsWith('/anveshan'))
+  );
+
   const isInsideSamiksha = Boolean(
     location?.pathname &&
       (location.pathname.startsWith('/modules/sama-veda') ||
@@ -144,9 +152,11 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     location?.pathname &&
       (location.pathname.startsWith('/modules/yajur-veda') ||
         location.pathname.startsWith('/yajur-veda') ||
-        location.pathname.startsWith('/anudaan'))
+        location.pathname.startsWith('/anudaan') ||
+        location.pathname.startsWith('/admin/anudaan'))
   );
 
+  const [isAnveshanOpen, setIsAnveshanOpen] = useState(isInsideAnveshan);
   const [isNivaranOpen, setIsNivaranOpen] = useState(true);
   const [isSamikshaOpen, setIsSamikshaOpen] = useState(isInsideSamiksha);
   const [isAnudaanOpen, setIsAnudaanOpen] = useState(isInsideAnudaan);
@@ -204,11 +214,12 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
 
   // Sync accordion expansion on route changes
   useEffect(() => {
+    if (isInsideAnveshan) setIsAnveshanOpen(true);
     if (isInsideNivaran) setIsNivaranOpen(true);
     if (isInsideSamiksha) setIsSamikshaOpen(true);
     if (isInsideAnudaan) setIsAnudaanOpen(true);
     setIsMobileOpen(false);
-  }, [location?.pathname, isInsideNivaran, isInsideSamiksha, isInsideAnudaan]);
+  }, [location?.pathname, isInsideAnveshan, isInsideNivaran, isInsideSamiksha, isInsideAnudaan]);
 
   // Notifications live polling — strictly gated on authenticated session readiness
   useEffect(() => {
@@ -332,11 +343,12 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     };
   }, [shouldTrackDirectivesUnread, auth?.user?.id]);
 
-  // Keyboard accessibility: Escape closes mobile drawer
+  // Keyboard accessibility: Escape closes mobile drawer and restores focus
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isMobileOpen) {
         setIsMobileOpen(false);
+        mobileToggleRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -364,33 +376,42 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     }
   };
 
+  const { getCallbacks, hasSettingsCallback } = useShellContext();
+
   const handleProfileClick = (e?: React.MouseEvent) => {
     setIsMobileOpen(false);
-    if (onSelectProfile) {
+    const registered = getCallbacks();
+    const targetSelectProfile = onSelectProfile ?? registered.onSelectProfile;
+    const targetOpenProfile = onOpenProfile ?? registered.onOpenProfile;
+    if (targetSelectProfile) {
       if (e) e.preventDefault();
-      onSelectProfile();
-    } else if (onOpenProfile) {
+      targetSelectProfile();
+    } else if (targetOpenProfile) {
       if (e) e.preventDefault();
-      onOpenProfile();
+      targetOpenProfile();
     }
   };
 
   const handleHelpClick = (e?: React.MouseEvent) => {
     setIsMobileOpen(false);
-    if (onSelectHelp) {
+    const registered = getCallbacks();
+    const targetSelectHelp = onSelectHelp ?? registered.onSelectHelp;
+    const targetOpenHelp = onOpenHelp ?? registered.onOpenHelp;
+    if (targetSelectHelp) {
       if (e) e.preventDefault();
-      onSelectHelp();
-    } else if (onOpenHelp) {
+      targetSelectHelp();
+    } else if (targetOpenHelp) {
       if (e) e.preventDefault();
-      onOpenHelp();
+      targetOpenHelp();
     }
   };
 
   const handleSettingsClick = (e?: React.MouseEvent) => {
     setIsMobileOpen(false);
-    if (onSelectSettings) {
+    const targetSelectSettings = onSelectSettings ?? getCallbacks().onSelectSettings;
+    if (targetSelectSettings) {
       if (e) e.preventDefault();
-      onSelectSettings();
+      targetSelectSettings();
     }
   };
 
@@ -401,19 +422,23 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
   const handleNivaranToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     setIsNivaranOpen((prev) => !prev);
-    if (
-      !location?.pathname?.startsWith('/atharva-veda') &&
-      !location?.pathname?.startsWith('/modules/atharva-veda/nivaran') &&
-      location?.pathname !== nivaranDestination
-    ) {
+    if (!isInsideNivaran && location?.pathname !== nivaranDestination) {
       navigate(nivaranDestination);
+    }
+  };
+
+  const handleAnveshanToggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsAnveshanOpen((prev) => !prev);
+    if (!isInsideAnveshan) {
+      navigate('/modules/anveshan/supervisors');
     }
   };
 
   const handleSamikshaToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     setIsSamikshaOpen((prev) => !prev);
-    if (!location?.pathname?.startsWith('/modules/sama-veda')) {
+    if (!isInsideSamiksha) {
       navigate('/modules/sama-veda');
     }
   };
@@ -421,40 +446,64 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
   const handleAnudaanToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     setIsAnudaanOpen((prev) => !prev);
-    if (!location?.pathname?.startsWith('/modules/yajur-veda/anudaan')) {
+    if (!isInsideAnudaan) {
       navigate('/modules/yajur-veda/anudaan');
     }
   };
+
+  // Overview / landing base paths that must match exactly so child routes don't dual-highlight
+  const exactMatchPaths = useMemo(
+    () =>
+      new Set([
+        '/dashboard',
+        '/admin',
+        '/profile',
+        '/phd-admission',
+        '/modules/anveshan',
+        '/modules/yajur-veda/anudaan',
+        '/admin/anudaan',
+        '/modules/sama-veda',
+        '/admin/sama',
+        '/atharva-veda/workspace',
+      ]),
+    []
+  );
 
   // Helper to determine active state
   const isPathActive = (targetPath: string, itemId?: string) => {
     if (activeItem && itemId && activeItem === itemId) return true;
     if (activeTab && itemId && activeTab === itemId) return true;
-    if (location?.pathname === targetPath) return true;
+
+    const normalizedTarget = targetPath.length > 1 ? targetPath.replace(/\/+$/, '') : targetPath;
+    if (itemId === 'settings' && (normalizedTarget === '/profile' || normalizedTarget === '/admin')) {
+      return false;
+    }
+
+    const rawPath = location?.pathname || '';
+    const currentPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
+    if (!currentPath) return false;
+    if (currentPath === normalizedTarget) return true;
+
     if (
-      (itemId === 'researchers' || itemId === 'authors') &&
-      (location?.pathname === '/modules/sama-veda/researchers' || location?.pathname === '/modules/sama-veda/authors')
+      itemId === 'anveshan-supervisors' &&
+      (currentPath === '/modules/anveshan' || currentPath === '/modules/anveshan/supervisors')
     ) {
       return true;
     }
     if (
       (itemId === 'certificates' || itemId === 'felicitation') &&
-      (location?.pathname === '/modules/sama-veda/certificates' || location?.pathname === '/modules/sama-veda/felicitation')
+      (currentPath === '/modules/sama-veda/certificates' || currentPath === '/modules/sama-veda/felicitation')
     ) {
       return true;
     }
-    if (
-      targetPath !== '/dashboard' &&
-      targetPath !== '/admin' &&
-      targetPath !== '/profile' &&
-      location?.pathname?.startsWith(targetPath)
-    ) {
+    if (!exactMatchPaths.has(normalizedTarget) && currentPath.startsWith(`${normalizedTarget}/`)) {
       return true;
     }
     return false;
   };
 
   // Centralized Navigation Configurations
+  const anveshanItems = useMemo(() => getAnveshanNavItems(auth), [auth]);
   const nivaranItems = useMemo(() => getNivaranNavItems(auth), [auth]);
   const samikshaItems = useMemo(() => getSamikshaNavItems(auth), [auth]);
   const anudaanItems = useMemo(() => getAnudaanNavItems(auth), [auth]);
@@ -620,6 +669,87 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         >
           SERVICES
         </div>
+
+        {/* ANVESHAN Accordion (First Pillar: Research & Knowledge Creation) */}
+        {anveshanItems.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '4px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                width: '100%',
+                borderRadius: '7px',
+                backgroundColor: isInsideAnveshan ? 'rgba(15, 43, 72, 0.06)' : 'transparent',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <NavLink
+                to="/modules/anveshan/supervisors"
+                data-testid="sidebar-anveshan-link"
+                onClick={() => setIsMobileOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '11px',
+                  flex: 1,
+                  padding: '8px 8px 8px 12px',
+                  color: isInsideAnveshan ? 'var(--vyasa-primary, #0f2b48)' : 'var(--vyasa-text-secondary, #4b5565)',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  textDecoration: 'none',
+                }}
+              >
+                <AppIcon name="book-open" size={16} color="var(--vyasa-primary, #0f2b48)" />
+                <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                  <span>अन्वेषण (ANVESHAN)</span>
+                  <span style={{ fontSize: '10.5px', fontWeight: 500, color: 'var(--vyasa-text-muted, #64748b)' }}>
+                    Research &amp; Knowledge Creation
+                  </span>
+                </div>
+              </NavLink>
+              <button
+                type="button"
+                data-testid="sidebar-anveshan-toggle"
+                aria-label="Toggle ANVESHAN अन्वेषण sections"
+                aria-expanded={isAnveshanOpen}
+                onClick={handleAnveshanToggle}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '8px 10px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  color: 'var(--vyasa-text-muted, #64748b)',
+                }}
+              >
+                <AppIcon
+                  name={isAnveshanOpen ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color="var(--vyasa-text-muted, #64748b)"
+                />
+              </button>
+            </div>
+
+            {isAnveshanOpen && (
+              <div
+                style={{
+                  marginLeft: '16px',
+                  paddingLeft: '10px',
+                  borderLeft: '1.5px solid var(--vyasa-border, #e3dcd1)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                  marginTop: '2px',
+                }}
+              >
+                {anveshanItems.map((item) =>
+                  renderNavLink(item.id, item.label, item.path, item.icon)
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* NIVARAN Accordion */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -896,8 +1026,9 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
           )}
         </NavLink>
 
-        {/* Settings */}
-        {renderNavLink('settings', 'Settings', isAdministrator ? '/admin' : '/profile', 'settings', handleSettingsClick)}
+        {/* Settings (only shown when a dedicated handler is provided to avoid duplicating Profile/Admin routes) */}
+        {Boolean(onSelectSettings || hasSettingsCallback) &&
+          renderNavLink('settings', 'Settings', isAdministrator ? '/admin' : '/profile', 'settings', handleSettingsClick)}
 
         {/* Guidelines & Help */}
         {renderNavLink('help', 'Guidelines & Help', '/phd-admission', 'info', handleHelpClick)}
@@ -1049,7 +1180,10 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
           bottom: '18px',
           left: '18px',
           zIndex: 70,
-          padding: '10px',
+          width: '44px',
+          height: '44px',
+          alignItems: 'center',
+          justifyContent: 'center',
           borderRadius: '50%',
           backgroundColor: 'var(--vyasa-primary, #0f2b48)',
           color: '#ffffff',
@@ -1061,8 +1195,8 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         <AppIcon name={isMobileOpen ? 'close' : 'menu'} size={20} color="#ffffff" />
       </button>
 
-      {/* Desktop Sidebar (Default) */}
-      <div className="vyasa-sidebar-desktop-container" style={{ height: '100%' }}>
+      {/* Desktop Sidebar (hidden below 1025px via CSS) */}
+      <div className="vyasa-sidebar-desktop-container">
         {sidebarMarkup}
       </div>
 
@@ -1079,7 +1213,10 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         >
           <div
             className="vyasa-mobile-backdrop"
-            onClick={() => setIsMobileOpen(false)}
+            onClick={() => {
+              setIsMobileOpen(false);
+              mobileToggleRef.current?.focus();
+            }}
             aria-hidden="true"
             style={{
               position: 'absolute',
@@ -1100,13 +1237,59 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
               width: '280px',
               maxWidth: '85vw',
               height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
               backgroundColor: '#ffffff',
               boxShadow: '4px 0 24px rgba(0,0,0,0.2)',
               zIndex: 90,
               outline: 'none',
             }}
           >
-            {sidebarMarkup}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 16px',
+                borderBottom: '1px solid var(--vyasa-border, #e3dcd1)',
+                flexShrink: 0,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  color: 'var(--vyasa-primary, #0f2b48)',
+                }}
+              >
+                VYASAⁿ Navigation
+              </span>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => {
+                  setIsMobileOpen(false);
+                  mobileToggleRef.current?.focus();
+                }}
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '6px',
+                  border: '1px solid var(--vyasa-border, #e2e8f0)',
+                  backgroundColor: '#f8fafc',
+                  color: 'var(--vyasa-primary, #0f2b48)',
+                  cursor: 'pointer',
+                }}
+              >
+                <AppIcon name="close" size={16} color="currentColor" />
+              </button>
+            </div>
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+              {sidebarMarkup}
+            </div>
           </div>
         </div>
       )}

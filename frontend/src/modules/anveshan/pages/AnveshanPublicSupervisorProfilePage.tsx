@@ -1,0 +1,996 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Badge, Button, Card, EmptyState } from '@vyasa/ui';
+import { config } from '../../../config';
+import { AnveshanScopusCitationAnalytics } from '../components/AnveshanScopusCitationAnalytics';
+import { AnveshanBreadcrumbItem, PublicPublicationsList } from '../components/AnveshanPublicCards';
+import {
+  AnveshanPublicProfileWorkspace,
+  ProfileWorkspaceSectionItem,
+  ProfileWorkspaceType,
+} from '../components/AnveshanPublicProfileWorkspace';
+import { PublicProfileUpdateModal } from '../components/PublicProfileUpdateModal';
+import { anveshanService } from '../services/anveshanService';
+import { PublicSupervisorProfile } from '../types/publicRepository';
+import { SCHOLAR_STATUS_LABELS } from '../types/scholars';
+import '../../sama-veda/phd/components/phdTracking.css';
+import './anveshanPublicRepository.css';
+
+type PortfolioSectionId =
+  | 'overview'
+  | 'background'
+  | 'research'
+  | 'identifiers'
+  | 'publications'
+  | 'trends'
+  | 'projects'
+  | 'ip'
+  | 'supervision'
+  | 'awards'
+  | 'cv';
+
+function getSupervisionRoleBadge(role?: string | null): {
+  label: string;
+  variant: 'primary' | 'teal' | 'neutral';
+} {
+  const norm = (role || '').trim().toUpperCase();
+  if (norm === 'SUPERVISOR') {
+    return { label: 'Supervisor', variant: 'primary' };
+  }
+  if (norm === 'CO_SUPERVISOR') {
+    return { label: 'Co-Supervisor', variant: 'teal' };
+  }
+  return { label: 'Role not recorded', variant: 'neutral' };
+}
+
+export interface AnveshanPublicSupervisorPortfolioViewProps {
+  profile: PublicSupervisorProfile | null;
+  loading: boolean;
+  errMsg: string | null;
+  onReload: () => Promise<void> | void;
+  idOrSlug?: string;
+  activeNav?: 'supervisors' | 'researchers';
+  profileType?: ProfileWorkspaceType;
+  eyebrow?: string;
+  bannerTitle?: string;
+  hindiTag?: string;
+  bannerDescription?: string;
+  breadcrumbs?: AnveshanBreadcrumbItem[];
+  allowSelfUpdate?: boolean;
+  sidebarTestId?: string;
+}
+
+export const AnveshanPublicSupervisorPortfolioView: React.FC<
+  AnveshanPublicSupervisorPortfolioViewProps
+> = ({
+  profile,
+  loading,
+  errMsg,
+  onReload,
+  idOrSlug,
+  activeNav = 'supervisors',
+  profileType = 'supervisor',
+  eyebrow = 'Academic Supervisor Portfolio',
+  bannerTitle = 'Academic Supervisor Profile',
+  hindiTag = 'शोध पर्यवेक्षक प्रोफ़ाइल',
+  bannerDescription = 'Official approved university academic portfolio. Private contact details, personal records, and unapproved documents are excluded.',
+  breadcrumbs,
+  allowSelfUpdate = true,
+  sidebarTestId = 'main-profile-nav',
+}) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+
+  const visibleSections = useMemo<ProfileWorkspaceSectionItem<PortfolioSectionId>[]>(() => {
+    if (!profile) return [];
+    const pubCount = profile.publications?.length ?? 0;
+    const supCount =
+      (profile.associated_scholars?.length ?? 0) + (profile.historical_scholars?.length ?? 0);
+    const projCount = profile.projects?.length ?? 0;
+    const ipCount =
+      (profile.patents?.length ?? 0) +
+      (profile.copyrights?.length ?? 0) +
+      (profile.consultancies?.length ?? 0);
+    const awardsCount =
+      (profile.awards?.length ?? 0) +
+      (profile.fellowships?.length ?? 0) +
+      (profile.memberships?.length ?? 0);
+
+    return [
+      {
+        id: 'overview',
+        label: 'Overview',
+        icon: 'overview',
+        description: 'Academic summary, institutional role, and recent highlights.',
+        available: true,
+      },
+      {
+        id: 'background',
+        label: 'Academic Background',
+        icon: 'background',
+        description: 'Approved academic qualifications and institutional appointment.',
+        available: Boolean(
+          profile.academic_qualifications || profile.designation || profile.department_or_subject
+        ),
+      },
+      {
+        id: 'research',
+        label: 'Research & Specialization',
+        icon: 'research',
+        description: 'Primary research areas, interests, expertise, and Scopus subject areas.',
+        available: Boolean(
+          profile.primary_research_area ||
+            profile.research_interests ||
+            profile.research_expertise ||
+            (profile.scopus_subject_areas?.length ?? 0) > 0
+        ),
+      },
+      {
+        id: 'identifiers',
+        label: 'Research Identifiers',
+        icon: 'identifiers',
+        description: 'Verified Scopus Author ID, ORCID, Web of Science, and Google Scholar.',
+        available: Boolean(
+          profile.verified_scopus_id ||
+            profile.orcid ||
+            profile.wos_researcher_id ||
+            profile.google_scholar_url
+        ),
+      },
+      {
+        id: 'publications',
+        label: 'Publications',
+        icon: 'publications',
+        count: pubCount,
+        description: 'Verified Scopus, SAMIKSHA CMS, and approved manual publications.',
+        available: pubCount > 0,
+      },
+      {
+        id: 'trends',
+        label: 'Yearly Citation Trends',
+        icon: 'trends',
+        description: 'Chronological annual Scopus citation trajectory and publication breakdown.',
+        available: Boolean(profile.scopus_verified && profile.annual_citations_available),
+      },
+      {
+        id: 'supervision',
+        label: 'Ph.D. Supervision',
+        icon: 'supervision',
+        count: supCount,
+        description: 'Institutional doctoral scholars and historical supervision records.',
+        available: supCount > 0,
+      },
+      {
+        id: 'projects',
+        label: 'Projects & Grants',
+        icon: 'projects',
+        count: projCount,
+        description: 'Sponsored research projects, funding agencies, and sanctioned grants.',
+        available: projCount > 0,
+      },
+      {
+        id: 'ip',
+        label: 'Patents & Consultancy',
+        icon: 'ip',
+        count: ipCount,
+        description: 'Approved patents, copyrights, and institutional consultancy records.',
+        available: ipCount > 0,
+      },
+      {
+        id: 'awards',
+        label: 'Awards & Memberships',
+        icon: 'awards',
+        count: awardsCount,
+        description: 'Academic awards, fellowships, recognitions, and professional memberships.',
+        available: awardsCount > 0 || Boolean(profile.professional_recognitions),
+      },
+      {
+        id: 'cv',
+        label: 'CV & Documents',
+        icon: 'cv',
+        description: 'Manager-approved public Curriculum Vitae and academic documents.',
+        available: Boolean(profile.has_public_cv),
+      },
+    ];
+  }, [profile]);
+
+  const requestedSection = (searchParams.get('section') || 'overview') as PortfolioSectionId;
+  const activeSection: PortfolioSectionId = visibleSections.some((s) => s.id === requestedSection)
+    ? requestedSection
+    : 'overview';
+
+  const selectSection = (sec: PortfolioSectionId) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('section', sec);
+    setSearchParams(next);
+  };
+
+  return (
+    <AnveshanPublicProfileWorkspace
+      profileType={profileType}
+      activeNav={activeNav}
+      eyebrow={eyebrow}
+      bannerTitle={bannerTitle}
+      hindiTag={hindiTag}
+      bannerDescription={bannerDescription}
+      breadcrumbs={
+        breadcrumbs || [
+          { label: 'Home', to: '/' },
+          { label: 'ANVESHAN', to: '/anveshan' },
+          { label: 'Supervisor Directory', to: '/anveshan/supervisors' },
+          { label: profile?.full_name || 'Academic Profile' },
+        ]
+      }
+      loading={loading}
+      loadingMessage="Loading supervisor portfolio..."
+      errorMessage={errMsg}
+      hasProfile={Boolean(profile)}
+      emptyTitle="Public supervisor profile unavailable"
+      emptyDescription="This supervisor profile is either unavailable or not currently published for public visibility."
+      identity={
+        profile
+          ? {
+              fullName: profile.full_name,
+              photoUrl: profile.photo_url,
+              roleLine: `${profile.designation || 'Research Supervisor'}${
+                profile.department_or_subject ? ` • ${profile.department_or_subject}` : ''
+              }`,
+              affiliationLine: `${profile.research_centre_name || 'University Research Centre'}${
+                profile.campus_or_college ? ` • ${profile.campus_or_college}` : ''
+              }`,
+              scopusVerified: profile.scopus_verified,
+              verifiedScopusId: profile.verified_scopus_id,
+              scopusProfileUrl: profile.scopus_profile_url,
+              orcid: profile.orcid,
+              wosResearcherId: profile.wos_researcher_id,
+              googleScholarUrl: profile.google_scholar_url,
+              totalPublications: profile.total_publications,
+              totalCitations: profile.total_citations,
+              hIndex: profile.h_index,
+              lastSyncedAt: profile.last_scopus_sync_at,
+              attribution: profile.attribution,
+              headerAction: allowSelfUpdate ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="public-update-profile-btn"
+                  onClick={() => setUpdateModalOpen(true)}
+                >
+                  Update Profile
+                </Button>
+              ) : undefined,
+            }
+          : undefined
+      }
+      sections={visibleSections}
+      activeSection={activeSection}
+      onSelectSection={selectSection}
+      sidebarAriaLabel="Supervisor Portfolio Sections"
+      sidebarTestId={sidebarTestId}
+      panelTestId={`portfolio-section-${activeSection}`}
+      modals={
+        allowSelfUpdate && profile && idOrSlug ? (
+          <PublicProfileUpdateModal
+            idOrSlug={idOrSlug}
+            supervisorName={profile.full_name}
+            isOpen={updateModalOpen}
+            onClose={() => setUpdateModalOpen(false)}
+            onProfileUpdated={onReload}
+          />
+        ) : undefined
+      }
+    >
+      {profile && (
+        <>
+          {activeSection === 'overview' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <section className="anveshan-portfolio-section-card">
+                    <div className="anveshan-portfolio-kv-grid">
+                      <div>
+                        <div className="anveshan-portfolio-kv-label">Designation</div>
+                        <div className="anveshan-portfolio-kv-value">
+                          {profile.designation || 'Research Supervisor'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="anveshan-portfolio-kv-label">Department / Subject</div>
+                        <div className="anveshan-portfolio-kv-value">
+                          {profile.department_or_subject || '—'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="anveshan-portfolio-kv-label">Research Centre</div>
+                        <div className="anveshan-portfolio-kv-value">
+                          {profile.research_centre_name || 'University Research Centre'}
+                        </div>
+                      </div>
+                      {profile.campus_or_college && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Campus / College</div>
+                          <div className="anveshan-portfolio-kv-value">
+                            {profile.campus_or_college}
+                          </div>
+                        </div>
+                      )}
+                      {profile.academic_qualifications && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Academic Qualifications</div>
+                          <div className="anveshan-portfolio-kv-value">
+                            {profile.academic_qualifications}
+                          </div>
+                        </div>
+                      )}
+                      <div>
+                        <div className="anveshan-portfolio-kv-label">Guided Scholars</div>
+                        <div className="anveshan-portfolio-kv-value">
+                          {profile.public_scholars_count}{' '}
+                          {profile.public_scholars_count === 1 ? 'Scholar' : 'Scholars'}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {(profile.public_bio ||
+                    profile.research_interests ||
+                    profile.research_expertise ||
+                    profile.public_achievements) && (
+                    <div className="anveshan-portfolio-kv-grid">
+                      {profile.public_bio && (
+                        <section className="anveshan-portfolio-section-card">
+                          <div className="anveshan-portfolio-section-head">
+                            <h3 className="anveshan-portfolio-section-title">Academic Biography</h3>
+                          </div>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontSize: '0.9rem',
+                              lineHeight: 1.6,
+                              color: '#19202a',
+                            }}
+                          >
+                            {profile.public_bio}
+                          </p>
+                        </section>
+                      )}
+                      {(profile.research_interests || profile.research_expertise) && (
+                        <section className="anveshan-portfolio-section-card">
+                          <div className="anveshan-portfolio-section-head">
+                            <h3 className="anveshan-portfolio-section-title">
+                              Research Focus &amp; Expertise
+                            </h3>
+                          </div>
+                          {profile.research_interests && (
+                            <div style={{ marginBottom: profile.research_expertise ? '0.65rem' : 0 }}>
+                              <div className="anveshan-portfolio-kv-label">Research Interests</div>
+                              <div className="anveshan-portfolio-kv-value">
+                                {profile.research_interests}
+                              </div>
+                            </div>
+                          )}
+                          {profile.research_expertise && (
+                            <div>
+                              <div className="anveshan-portfolio-kv-label">Research Expertise</div>
+                              <div className="anveshan-portfolio-kv-value">
+                                {profile.research_expertise}
+                              </div>
+                            </div>
+                          )}
+                        </section>
+                      )}
+                      {profile.public_achievements && (
+                        <section className="anveshan-portfolio-section-card">
+                          <div className="anveshan-portfolio-section-head">
+                            <h3 className="anveshan-portfolio-section-title">
+                              Research Highlights &amp; Achievements
+                            </h3>
+                          </div>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontSize: '0.9rem',
+                              lineHeight: 1.6,
+                              color: '#19202a',
+                            }}
+                          >
+                            {profile.public_achievements}
+                          </p>
+                        </section>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeSection === 'background' && (
+                <section className="anveshan-portfolio-section-card">
+                  {profile.academic_qualifications ||
+                  profile.designation ||
+                  profile.department_or_subject ||
+                  profile.research_centre_name ? (
+                    <div className="anveshan-portfolio-kv-grid">
+                      {profile.academic_qualifications && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Academic Qualifications</div>
+                          <div className="anveshan-portfolio-kv-value">
+                            {profile.academic_qualifications}
+                          </div>
+                        </div>
+                      )}
+                      {profile.designation && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Designation</div>
+                          <div className="anveshan-portfolio-kv-value">{profile.designation}</div>
+                        </div>
+                      )}
+                      {profile.department_or_subject && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Department / Subject</div>
+                          <div className="anveshan-portfolio-kv-value">
+                            {profile.department_or_subject}
+                          </div>
+                        </div>
+                      )}
+                      {profile.research_centre_name && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Research Centre</div>
+                          <div className="anveshan-portfolio-kv-value">
+                            {profile.research_centre_name}
+                            {profile.campus_or_college ? ` (${profile.campus_or_college})` : ''}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No public academic background details"
+                      description="Approved academic qualifications and institutional background appear here once published."
+                    />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'research' && (
+                <section className="anveshan-portfolio-section-card">
+                  {profile.primary_research_area ||
+                  (profile.research_areas?.length ?? 0) > 0 ||
+                  profile.research_expertise ||
+                  profile.research_interests ||
+                  (profile.research_keywords?.length ?? 0) > 0 ||
+                  (profile.scopus_subject_areas?.length ?? 0) > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      {profile.primary_research_area && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Primary Research Area</div>
+                          <div className="anveshan-portfolio-kv-value" style={{ fontWeight: 600 }}>
+                            {profile.primary_research_area}
+                          </div>
+                        </div>
+                      )}
+                      {(profile.research_areas?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Research Areas</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.35rem' }}>
+                            {profile.research_areas!.map((a) => (
+                              <Badge key={a} variant="neutral" size="sm">
+                                {a}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {profile.research_expertise && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Areas of Specialization</div>
+                          <div className="anveshan-portfolio-kv-value">{profile.research_expertise}</div>
+                        </div>
+                      )}
+                      {profile.research_interests && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Research Interests</div>
+                          <div className="anveshan-portfolio-kv-value">{profile.research_interests}</div>
+                        </div>
+                      )}
+                      {(profile.research_keywords?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Research Keywords</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.35rem' }}>
+                            {profile.research_keywords!.map((k) => (
+                              <Badge key={k} variant="info" size="sm">
+                                {k}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {(profile.scopus_subject_areas?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Scopus Subject Areas</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.35rem' }}>
+                            {profile.scopus_subject_areas.map((area) => (
+                              <Badge key={area} variant="success" size="sm">
+                                {area}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No research specializations published"
+                      description="Research areas, specializations, and interests appear here once approved for public display."
+                    />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'identifiers' && (
+                <section className="anveshan-portfolio-section-card">
+                  {profile.orcid ||
+                  (profile.scopus_verified && profile.verified_scopus_id) ||
+                  profile.wos_researcher_id ||
+                  profile.google_scholar_url ? (
+                    <div className="anveshan-portfolio-kv-grid">
+                      {profile.scopus_verified && profile.verified_scopus_id && (
+                        <div className="anveshan-portfolio-section-card" style={{ borderColor: '#bbf7d0', background: '#f0fdf4' }}>
+                          <div className="anveshan-portfolio-kv-label" style={{ color: '#15803d' }}>
+                            Verified Scopus Author ID
+                          </div>
+                          <a
+                            href={
+                              profile.scopus_profile_url ||
+                              `https://www.scopus.com/authid/detail.uri?authorId=${profile.verified_scopus_id}`
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ marginTop: '0.3rem', display: 'inline-block', fontWeight: 700, color: '#14532d' }}
+                          >
+                            {profile.verified_scopus_id} &rarr;
+                          </a>
+                        </div>
+                      )}
+                      {profile.orcid && (
+                        <div className="anveshan-portfolio-section-card">
+                          <div className="anveshan-portfolio-kv-label">ORCID</div>
+                          <a
+                            href={`https://orcid.org/${profile.orcid}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ marginTop: '0.3rem', display: 'inline-block', fontWeight: 700, color: '#0f2b48' }}
+                          >
+                            {profile.orcid} &rarr;
+                          </a>
+                        </div>
+                      )}
+                      {profile.wos_researcher_id && (
+                        <div className="anveshan-portfolio-section-card">
+                          <div className="anveshan-portfolio-kv-label">Web of Science ResearcherID</div>
+                          <div className="anveshan-portfolio-kv-value" style={{ fontWeight: 600 }}>
+                            {profile.wos_researcher_id}
+                          </div>
+                        </div>
+                      )}
+                      {profile.google_scholar_url && (
+                        <div className="anveshan-portfolio-section-card">
+                          <div className="anveshan-portfolio-kv-label">Google Scholar Profile</div>
+                          <a
+                            href={profile.google_scholar_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ marginTop: '0.3rem', display: 'inline-block', fontWeight: 700, color: '#0f2b48' }}
+                          >
+                            Open Google Scholar &rarr;
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No public research identifiers published"
+                      description="Verified Scopus IDs, ORCID, Web of Science, and Google Scholar links appear here once approved."
+                    />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'publications' && (
+                <section className="anveshan-portfolio-section-card">
+                  {profile.publications.length === 0 ? (
+                    <EmptyState
+                      title="No public publications listed"
+                      description="Published journal articles, books, book chapters, and conference papers appear here once synced or approved."
+                    />
+                  ) : (
+                    <PublicPublicationsList publications={profile.publications} />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'projects' && (
+                <section className="anveshan-portfolio-section-card">
+                  {(profile.projects?.length ?? 0) > 0 ? (
+                    <div className="anveshan-portfolio-kv-grid">
+                      {profile.projects!.map((pr) => (
+                        <Card key={pr.id}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="font-semibold text-sm text-slate-900">{pr.title}</div>
+                            <Badge variant={pr.status === 'ONGOING' ? 'info' : 'success'} size="sm">
+                              {pr.status}
+                            </Badge>
+                          </div>
+                          <div className="mt-1.5 text-xs text-slate-600 space-y-0.5">
+                            <div>
+                              Funding Agency: <strong>{pr.funding_agency}</strong>
+                            </div>
+                            <div>Role: {pr.role.replace(/_/g, ' ')}</div>
+                            {pr.sanctioned_amount && (
+                              <div>
+                                Sanctioned Amount: {pr.currency || 'INR'} {pr.sanctioned_amount}
+                              </div>
+                            )}
+                            {pr.duration && <div>Duration: {pr.duration}</div>}
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No public projects or grants"
+                      description="Approved research projects and grants appear here once published."
+                    />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'ip' && (
+                <section className="anveshan-portfolio-section-card">
+                  {(profile.patents?.length ?? 0) +
+                    (profile.copyrights?.length ?? 0) +
+                    (profile.consultancies?.length ?? 0) >
+                  0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      {(profile.patents?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label" style={{ marginBottom: '0.5rem' }}>
+                            Patents ({profile.patents!.length})
+                          </div>
+                          <div className="anveshan-portfolio-kv-grid">
+                            {profile.patents!.map((pt) => (
+                              <div key={pt.id} className="anveshan-portfolio-section-card">
+                                <div className="font-semibold text-sm text-slate-900">{pt.title}</div>
+                                <div className="mt-1 text-xs text-slate-600">
+                                  {pt.current_status} • {pt.country}
+                                  {pt.patent_number ? ` • No: ${pt.patent_number}` : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {(profile.copyrights?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label" style={{ marginBottom: '0.5rem' }}>
+                            Copyrights ({profile.copyrights!.length})
+                          </div>
+                          <div className="anveshan-portfolio-kv-grid">
+                            {profile.copyrights!.map((cp) => (
+                              <div key={cp.id} className="anveshan-portfolio-section-card">
+                                <div className="font-semibold text-sm text-slate-900">{cp.title}</div>
+                                <div className="mt-1 text-xs text-slate-600">
+                                  {cp.category}
+                                  {cp.registration_number ? ` • Reg: ${cp.registration_number}` : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {(profile.consultancies?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label" style={{ marginBottom: '0.5rem' }}>
+                            Consultancy ({profile.consultancies!.length})
+                          </div>
+                          <div className="anveshan-portfolio-kv-grid">
+                            {profile.consultancies!.map((cn) => (
+                              <div key={cn.id} className="anveshan-portfolio-section-card">
+                                <div className="font-semibold text-sm text-slate-900">{cn.title}</div>
+                                <div className="mt-1 text-xs text-slate-600">
+                                  {cn.organization} • {cn.supervisor_role}
+                                  {cn.duration ? ` • ${cn.duration}` : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No public IP or consultancy records"
+                      description="Approved patents, copyrights, and consultancies appear here once published."
+                    />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'supervision' && (
+                <section className="anveshan-portfolio-section-card">
+                  {(profile.associated_scholars?.length ?? 0) +
+                    (profile.historical_scholars?.length ?? 0) >
+                  0 ? (
+                    <div className="space-y-4">
+                      {(
+                        [
+                          ['CURRENTLY_ENROLLED', 'Currently Enrolled Scholars'],
+                          ['THESIS_SUBMITTED', 'Thesis Submitted Scholars'],
+                          ['DEGREE_AWARDED', 'Degree Awarded Scholars'],
+                        ] as const
+                      ).map(([grpKey, grpTitle]) => {
+                        const canon = profile.associated_scholars.filter((s) => {
+                          const st = (s.research_status || '').toUpperCase();
+                          if (grpKey === 'DEGREE_AWARDED') return st === 'AWARDED' || st === 'COMPLETED';
+                          if (grpKey === 'THESIS_SUBMITTED') return st === 'THESIS_SUBMITTED';
+                          return st !== 'AWARDED' && st !== 'COMPLETED' && st !== 'THESIS_SUBMITTED';
+                        });
+                        const hist = (profile.historical_scholars || []).filter(
+                          (h) => h.current_status === grpKey
+                        );
+                        if (canon.length + hist.length === 0) return null;
+                        return (
+                          <div key={grpKey}>
+                            <div className="anveshan-portfolio-kv-label" style={{ marginBottom: '0.5rem' }}>
+                              {grpTitle} ({canon.length + hist.length})
+                            </div>
+                            <div className="space-y-2 text-xs">
+                              {canon.map((sc) => {
+                                const roleBadge = getSupervisionRoleBadge(sc.supervision_role);
+                                return (
+                                  <div
+                                    key={`${sc.id}-${sc.supervision_role || 'none'}`}
+                                    className="anveshan-portfolio-section-card flex flex-wrap justify-between gap-2"
+                                  >
+                                    <div>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <Link
+                                          to={`/anveshan/scholars/${sc.slug || sc.id}`}
+                                          style={{ fontWeight: 700, color: '#0f2b48', textDecoration: 'none' }}
+                                        >
+                                          {sc.full_name}
+                                        </Link>
+                                        <Badge variant={roleBadge.variant} size="sm">
+                                          {roleBadge.label}
+                                        </Badge>
+                                      </div>
+                                      <div className="text-slate-600">
+                                        {sc.research_area || '—'}
+                                        {sc.registration_year ? ` • Registered ${sc.registration_year}` : ''}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <Badge variant="neutral" size="sm">
+                                        Institutional Record
+                                      </Badge>
+                                      <Badge variant={sc.is_current ? 'info' : 'success'} size="sm">
+                                        {SCHOLAR_STATUS_LABELS[sc.research_status] || sc.research_status}
+                                      </Badge>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                              {hist.map((hs) => {
+                                const roleBadge = getSupervisionRoleBadge(hs.supervision_role);
+                                return (
+                                  <div
+                                    key={hs.id}
+                                    className="anveshan-portfolio-section-card flex flex-wrap justify-between gap-2"
+                                  >
+                                    <div>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-semibold text-slate-900">{hs.scholar_name}</span>
+                                        <Badge variant={roleBadge.variant} size="sm">
+                                          {roleBadge.label}
+                                        </Badge>
+                                      </div>
+                                      <div className="text-slate-600">
+                                        {hs.department || '—'}
+                                        {hs.research_topic ? ` • ${hs.research_topic}` : ''}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <Badge variant="neutral" size="sm">
+                                        Historical / External
+                                      </Badge>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No public supervision records"
+                      description="Approved doctoral scholars and historical supervision records appear here once published."
+                    />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'awards' && (
+                <section className="anveshan-portfolio-section-card">
+                  {(profile.awards?.length ?? 0) +
+                    (profile.fellowships?.length ?? 0) +
+                    (profile.memberships?.length ?? 0) >
+                    0 || profile.professional_recognitions ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      {profile.professional_recognitions && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label">Professional Recognitions</div>
+                          <div className="anveshan-portfolio-kv-value">
+                            {profile.professional_recognitions}
+                          </div>
+                        </div>
+                      )}
+                      {(profile.awards?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label" style={{ marginBottom: '0.5rem' }}>
+                            Awards ({profile.awards!.length})
+                          </div>
+                          <div className="anveshan-portfolio-kv-grid">
+                            {profile.awards!.map((aw) => (
+                              <div key={aw.id} className="anveshan-portfolio-section-card">
+                                <div className="font-semibold text-sm text-slate-900">{aw.award_name}</div>
+                                <div className="mt-1 text-xs text-slate-600">
+                                  {aw.awarding_organization} • {aw.award_year}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {(profile.fellowships?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label" style={{ marginBottom: '0.5rem' }}>
+                            Fellowships ({profile.fellowships!.length})
+                          </div>
+                          <div className="anveshan-portfolio-kv-grid">
+                            {profile.fellowships!.map((fw) => (
+                              <div key={fw.id} className="anveshan-portfolio-section-card">
+                                <div className="font-semibold text-sm text-slate-900">
+                                  {fw.fellowship_name}
+                                </div>
+                                <div className="mt-1 text-xs text-slate-600">
+                                  {fw.funding_organization} • {fw.award_year}
+                                  {fw.duration ? ` • ${fw.duration}` : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {(profile.memberships?.length ?? 0) > 0 && (
+                        <div>
+                          <div className="anveshan-portfolio-kv-label" style={{ marginBottom: '0.5rem' }}>
+                            Professional Memberships ({profile.memberships!.length})
+                          </div>
+                          <div className="anveshan-portfolio-kv-grid">
+                            {profile.memberships!.map((mb) => (
+                              <div key={mb.id} className="anveshan-portfolio-section-card">
+                                <div className="font-semibold text-sm text-slate-900">
+                                  {mb.organization}
+                                </div>
+                                <div className="mt-1 text-xs text-slate-600">
+                                  {mb.membership_type} • {mb.current_status}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No public awards or memberships"
+                      description="Approved academic awards, fellowships, and professional memberships appear here once published."
+                    />
+                  )}
+                </section>
+              )}
+
+              {activeSection === 'trends' && (
+                <section className="anveshan-portfolio-section-card">
+                  <AnveshanScopusCitationAnalytics
+                    scopusVerified={profile.scopus_verified}
+                    verifiedScopusId={profile.verified_scopus_id}
+                    scopusProfileUrl={profile.scopus_profile_url}
+                    totalPublications={profile.total_publications}
+                    totalCitations={profile.total_citations}
+                    hIndex={profile.h_index}
+                    trends={profile.yearly_trends}
+                    annualCitationsAvailable={profile.annual_citations_available}
+                    citationsEntitlementStatus={profile.citations_entitlement_status}
+                    metricSnapshots={profile.metric_snapshots}
+                    publications={profile.publications}
+                    attribution={profile.attribution}
+                    lastSyncedAt={profile.last_scopus_sync_at}
+                  />
+                </section>
+              )}
+
+              {activeSection === 'cv' && (
+                <section className="anveshan-portfolio-section-card">
+                  {profile.has_public_cv ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="font-semibold text-sm text-slate-900">
+                          Approved Academic Curriculum Vitae (PDF)
+                        </div>
+                        <div className="mt-0.5 text-xs text-slate-600">
+                          {profile.public_cv_updated_at
+                            ? `Last approved update: ${new Date(profile.public_cv_updated_at).toLocaleDateString()}`
+                            : 'Approved for public academic viewing.'}
+                        </div>
+                      </div>
+                      <a
+                        href={`${config.apiBaseUrl}/modules/anveshan/public/supervisors/${encodeURIComponent(profile.slug || profile.id)}/cv`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="vyasa-btn vyasa-btn--primary vyasa-btn--sm"
+                      >
+                        Download / View Approved CV &rarr;
+                      </a>
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No public CV or documents available"
+                      description="Only Manager-approved and publicly opted-in academic CVs are accessible here."
+                    />
+                  )}
+                </section>
+              )}
+        </>
+      )}
+    </AnveshanPublicProfileWorkspace>
+  );
+};
+
+export const AnveshanPublicSupervisorProfilePage: React.FC = () => {
+  const { supervisorIdOrSlug } = useParams<{ supervisorIdOrSlug: string }>();
+  const [profile, setProfile] = useState<PublicSupervisorProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+
+  const loadProfile = useCallback(async () => {
+    if (!supervisorIdOrSlug) return;
+    setLoading(true);
+    setErrMsg(null);
+    try {
+      const res = await anveshanService.getPublicSupervisorProfile(supervisorIdOrSlug);
+      setProfile(res);
+    } catch (err: any) {
+      setProfile(null);
+      setErrMsg(
+        err?.response?.data?.message || err?.message || 'Public supervisor profile unavailable.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [supervisorIdOrSlug]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
+  return (
+    <AnveshanPublicSupervisorPortfolioView
+      profile={profile}
+      loading={loading}
+      errMsg={errMsg}
+      onReload={loadProfile}
+      idOrSlug={supervisorIdOrSlug}
+    />
+  );
+};

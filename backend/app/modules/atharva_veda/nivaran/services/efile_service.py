@@ -188,6 +188,8 @@ class EFileService:
             select(EFile).where(EFile.grievance_id == grievance.id)
         )
         if existing_efile:
+            if not grievance.student_record_id and existing_efile.student_record_id:
+                grievance.student_record_id = existing_efile.student_record_id
             logger.info(f"[EFILE] Returning existing E-File {existing_efile.e_file_number} for grievance {grievance.grievance_id}")
             return existing_efile
 
@@ -221,11 +223,19 @@ class EFileService:
         temp_dir.mkdir(parents=True, exist_ok=True)
         temp_pdf_path = temp_dir / f"tmp_{uuid.uuid4().hex}_{pdf_filename}"
 
-        page_count = create_efile_pdf(snapshot=snapshot, output_path=str(temp_pdf_path))
+        try:
+            page_count = create_efile_pdf(snapshot=snapshot, output_path=str(temp_pdf_path))
 
-        # 6. Read compiled bytes and persist to centralized object storage
-        with open(temp_pdf_path, "rb") as f:
-            pdf_bytes = f.read()
+            # 6. Read compiled bytes, compute SHA-256 digest, and persist to centralized object storage
+            with open(temp_pdf_path, "rb") as f:
+                pdf_bytes = f.read()
+        finally:
+            try:
+                temp_pdf_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+        content_hash = hashlib.sha256(pdf_bytes).hexdigest()
 
         storage_res = storage_service.save_file(
             content=pdf_bytes,
@@ -234,94 +244,103 @@ class EFileService:
             allowed_mime_types=["application/pdf"],
             mime_type="application/pdf",
         )
-
-        # Cleanup temporary file
-        try:
-            temp_pdf_path.unlink(missing_ok=True)
-        except OSError:
-            pass
-
-        # 7. Persist EFile record
-        efile = EFile(
-            id=uuid.uuid4(),
-            e_file_number=e_file_number,
-            grievance_id=grievance.id,
-            applicant_vyasa_user_id=grievance.applicant_vyasa_user_id,
-            student_record_id=smr.id,
-            status=EFileStatus.FINALIZED,
-            file_path=storage_res.storage_key,
-            content_hash=storage_res.sha256_checksum,
-            page_count=page_count,
-            is_sealed=True,
-            sealed_at=now,
-            sealed_by_authority_id=sealed_by_authority.id if sealed_by_authority else None,
-            created_at=now,
-        )
-        db.add(efile)
-        db.flush()
-
-        # 8. Populate nivaran_efile_documents for evidence attachments
-        docs = db.scalars(
-            select(Document).where(Document.grievance_id == grievance.id).order_by(Document.created_at.asc())
-        ).all()
-
-        for idx, doc in enumerate(docs, start=1):
-            doc_hash = doc.content_hash or hashlib.sha256(doc.file_name.encode("utf-8")).hexdigest()
-            ef_doc = EFileDocument(
-                id=uuid.uuid4(),
-                efile_id=efile.id,
-                document_id=doc.id,
-                document_sha256_snapshot=doc_hash,
-                section_order=idx,
+        if storage_res.sha256_checksum and storage_res.sha256_checksum.lower() != content_hash.lower():
+            try:
+                storage_service.delete_file(storage_res.storage_key)
+            except Exception:
+                logger.warning(f"[EFILE] Failed to clean up mismatched stored file {storage_res.storage_key}")
+            raise StorageError(
+                f"E-File content hash mismatch after storage persistence for {e_file_number}"
             )
-            db.add(ef_doc)
 
-        # 9. AuditLog entry
-        audit_entry = AuditLog(
-            id=uuid.uuid4(),
-            user_id=sealed_by_authority.vyasa_user_id if sealed_by_authority else None,
-            module="atharva_veda",
-            action="EFILE_GENERATED",
-            entity_name="EFile",
-            entity_id=str(efile.id),
-            details={
-                "e_file_number": efile.e_file_number,
-                "grievance_id": grievance.grievance_id,
-                "content_hash": content_hash,
-                "page_count": page_count,
-                "is_sealed": True,
-            },
-            created_at=now,
-        )
-        db.add(audit_entry)
+        try:
+            # 7. Persist EFile record
+            efile = EFile(
+                id=uuid.uuid4(),
+                e_file_number=e_file_number,
+                grievance_id=grievance.id,
+                applicant_vyasa_user_id=grievance.applicant_vyasa_user_id,
+                student_record_id=smr.id,
+                status=EFileStatus.FINALIZED,
+                file_path=storage_res.storage_key,
+                content_hash=content_hash,
+                page_count=page_count,
+                is_sealed=True,
+                sealed_at=now,
+                sealed_by_authority_id=sealed_by_authority.id if sealed_by_authority else None,
+                created_at=now,
+            )
+            db.add(efile)
+            db.flush()
 
-        # 10. In-App Notification to applicant
-        notif = Notification(
-            id=uuid.uuid4(),
-            user_id=grievance.applicant_vyasa_user_id,
-            source_pillar="NIVARAN",
-            event_type="grievance.efile_generated",
-            title="Official E-File Generated",
-            message=(
-                f"Official E-File {efile.e_file_number} has been generated and sealed for grievance "
-                f"{grievance.grievance_id}. You can now view and download your sealed dossier."
-            ),
-            type="workflow",
-            priority="MEDIUM",
-            action_route=f"/modules/atharva-veda/nivaran/grievance/{grievance.id}",
-            action_required=False,
-            entity_type="efile",
-            entity_id=str(efile.id),
-            metadata_json={
-                "module": "atharva_veda",
-                "event": "EFILE_GENERATED",
-                "efile_id": str(efile.id),
-                "e_file_number": efile.e_file_number,
-                "grievance_id": str(grievance.id),
-            },
-            created_at=now,
-        )
-        db.add(notif)
+            # 8. Populate nivaran_efile_documents for evidence attachments
+            docs = db.scalars(
+                select(Document).where(Document.grievance_id == grievance.id).order_by(Document.created_at.asc())
+            ).all()
+
+            for idx, doc in enumerate(docs, start=1):
+                doc_hash = doc.content_hash or hashlib.sha256(doc.file_name.encode("utf-8")).hexdigest()
+                ef_doc = EFileDocument(
+                    id=uuid.uuid4(),
+                    efile_id=efile.id,
+                    document_id=doc.id,
+                    document_sha256_snapshot=doc_hash,
+                    section_order=idx,
+                )
+                db.add(ef_doc)
+
+            # 9. AuditLog entry
+            audit_entry = AuditLog(
+                id=uuid.uuid4(),
+                user_id=sealed_by_authority.vyasa_user_id if sealed_by_authority else None,
+                module="atharva_veda",
+                action="EFILE_GENERATED",
+                entity_name="EFile",
+                entity_id=str(efile.id),
+                details={
+                    "e_file_number": efile.e_file_number,
+                    "grievance_id": grievance.grievance_id,
+                    "content_hash": content_hash,
+                    "page_count": page_count,
+                    "is_sealed": True,
+                },
+                created_at=now,
+            )
+            db.add(audit_entry)
+
+            # 10. In-App Notification to applicant
+            notif = Notification(
+                id=uuid.uuid4(),
+                user_id=grievance.applicant_vyasa_user_id,
+                source_pillar="NIVARAN",
+                event_type="grievance.efile_generated",
+                title="Official E-File Generated",
+                message=(
+                    f"Official E-File {efile.e_file_number} has been generated and sealed for grievance "
+                    f"{grievance.grievance_id}. You can now view and download your sealed dossier."
+                ),
+                type="workflow",
+                priority="MEDIUM",
+                action_route=f"/modules/atharva-veda/nivaran/grievance/{grievance.id}",
+                action_required=False,
+                entity_type="efile",
+                entity_id=str(efile.id),
+                metadata_json={
+                    "module": "atharva_veda",
+                    "event": "EFILE_GENERATED",
+                    "efile_id": str(efile.id),
+                    "e_file_number": efile.e_file_number,
+                    "grievance_id": str(grievance.id),
+                },
+                created_at=now,
+            )
+            db.add(notif)
+        except Exception:
+            try:
+                storage_service.delete_file(storage_res.storage_key)
+            except Exception:
+                logger.warning(f"[EFILE] Failed to clean up orphaned E-File {storage_res.storage_key} after DB error")
+            raise
 
         return efile
 

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Badge, Button, AppIcon } from '@vyasa/ui';
 import { useAuth } from '../../../../context/AuthContext';
+import { getNivaranDestination, getNivaranGrievanceDetailPath } from '../../../../utils/personaRouting';
 import { committeeService } from '../services/committeeService';
 import './CaseReview.css';
 import {
@@ -23,7 +24,9 @@ type TabKey =
 export const CommitteeWorkspacePage: React.FC = () => {
   const { id: committeeId } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, isDean, isAssociateDean, isAssistantDean, displayName } = useAuth();
+  const auth = useAuth();
+  const { user, isDean, displayName } = auth;
+  const nivaranHome = getNivaranDestination(auth);
 
   const [workspace, setWorkspace] = useState<CommitteeWorkspaceDetail | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
@@ -545,7 +548,7 @@ export const CommitteeWorkspacePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px 20px', boxSizing: 'border-box' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
         <div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--vyasa-text-secondary)' }}>
           <div style={{ fontSize: '18px', fontWeight: 600, marginBottom: '8px' }}>
             Loading Committee Workspace...
@@ -558,13 +561,13 @@ export const CommitteeWorkspacePage: React.FC = () => {
 
   if (errorMsg || !workspace) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px 20px', boxSizing: 'border-box' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
         <Card variant="scholarly" style={{ padding: '32px', textAlign: 'center' }}>
           <div style={{ fontSize: '24px', marginBottom: '12px', color: '#c53030' }}>&bull; Access Restricted</div>
           <p style={{ color: 'var(--vyasa-text-secondary)', marginBottom: '24px' }}>
             {errorMsg || 'You do not have authorization to view this confidential committee workspace.'}
           </p>
-          <Button variant="primary" onClick={() => navigate('/modules/atharva-veda/nivaran/committees')}>
+          <Button variant="primary" onClick={() => navigate('/atharva-veda/committees')}>
             &larr; Return to Committees Directory
           </Button>
         </Card>
@@ -575,7 +578,7 @@ export const CommitteeWorkspacePage: React.FC = () => {
   const { committee } = workspace;
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px 20px', boxSizing: 'border-box' }}>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
 
       {/* 0. Clean Institutional Breadcrumb */}
       <nav
@@ -610,7 +613,7 @@ export const CommitteeWorkspacePage: React.FC = () => {
         <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/assistant-dean/dashboard')}
+          onClick={() => navigate(nivaranHome)}
           style={{
             background: 'none',
             border: 'none',
@@ -625,7 +628,7 @@ export const CommitteeWorkspacePage: React.FC = () => {
         <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/committees')}
+          onClick={() => navigate('/atharva-veda/committees')}
           style={{
             background: 'none',
             border: 'none',
@@ -777,15 +780,7 @@ export const CommitteeWorkspacePage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  if (isAssistantDean) {
-                    navigate(`/modules/atharva-veda/nivaran/assistant-dean/grievance/${committee.grievance_id}`);
-                  } else if (isAssociateDean) {
-                    navigate(`/modules/atharva-veda/nivaran/associate-dean/grievance/${committee.grievance_id}`);
-                  } else {
-                    navigate(`/modules/atharva-veda/nivaran/manager/review/${committee.grievance_id}`);
-                  }
-                }}
+                onClick={() => navigate(getNivaranGrievanceDetailPath(auth, committee.grievance_id))}
               >
                 Related Grievance {committee.grievance_tracking_id ? `(#${committee.grievance_tracking_id})` : ''} &rarr;
               </Button>
@@ -1020,15 +1015,7 @@ export const CommitteeWorkspacePage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  if (isAssistantDean) {
-                    navigate(`/modules/atharva-veda/nivaran/assistant-dean/grievance/${committee.grievance_id}`);
-                  } else if (isAssociateDean) {
-                    navigate(`/modules/atharva-veda/nivaran/associate-dean/grievance/${committee.grievance_id}`);
-                  } else {
-                    navigate(`/modules/atharva-veda/nivaran/manager/review/${committee.grievance_id}`);
-                  }
-                }}
+                onClick={() => navigate(getNivaranGrievanceDetailPath(auth, committee.grievance_id))}
               >
                 Inspect Full Case Docket &rarr;
               </Button>

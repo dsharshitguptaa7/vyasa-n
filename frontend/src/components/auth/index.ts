@@ -5,4 +5,5 @@ export * from './ManagerRoute';
 export * from './AuthorityScopedRoute';
 export * from './AuthenticatedRoute';
 export * from './VcRoute';
+export * from './SupervisorRoute';
 

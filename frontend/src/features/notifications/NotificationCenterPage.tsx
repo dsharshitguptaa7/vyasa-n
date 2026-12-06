@@ -220,7 +220,7 @@ export const NotificationCenterPage: React.FC = () => {
   const hasMore = items.length < totalCount;
 
   return (
-    <PageContainer style={{ padding: '32px 0 80px' }}>
+    <PageContainer>
       <div className="vyasa-notif-container">
         {/* 1. Header */}
         <div className="vyasa-notif-header">

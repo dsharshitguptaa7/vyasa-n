@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AppIcon, IconName, CsjmuLogo } from '@vyasa/ui';
 import { useAuth } from '../../context/AuthContext';
+import { useShellContext } from '../../components/layout/ShellContext';
 
 export interface AdminSidebarProps {
   activeTab?: string;
@@ -31,6 +32,31 @@ interface NavSection {
   items: NavItem[];
 }
 
+const EXACT_MATCH_ADMIN_PATHS = new Set([
+  '/admin',
+  '/admin/sama',
+  '/admin/anudaan',
+  '/admin/knowledge-centre',
+]);
+
+function normalizeAdminPath(path: string): string {
+  const trimmed = path.replace(/\/+$/, '');
+  return trimmed || '/';
+}
+
+/**
+ * Segment-aware route matcher for AdminSidebar items so nested child routes
+ * highlight their parent item without colliding across sibling prefixes.
+ */
+function matchesAdminRoute(currentPathname: string, itemPath: string): boolean {
+  const current = normalizeAdminPath(currentPathname);
+  const target = normalizeAdminPath(itemPath);
+  if (EXACT_MATCH_ADMIN_PATHS.has(target)) {
+    return current === target;
+  }
+  return current === target || current.startsWith(`${target}/`);
+}
+
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   activeTab,
   onAddAuthority,
@@ -40,6 +66,67 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const navigate = useNavigate();
   const [authoritiesOpen, setAuthoritiesOpen] = useState(true);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setIsMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusables = mobileDrawerRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (focusables && focusables.length > 0) {
+      focusables[0].focus();
+    } else {
+      mobileDrawerRef.current?.focus();
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileOpen(false);
+        mobileToggleRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMobileOpen]);
+
+  const handleDrawerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      setIsMobileOpen(false);
+      mobileToggleRef.current?.focus();
+      return;
+    }
+    if (e.key === 'Tab' && mobileDrawerRef.current) {
+      const focusables = mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusables || focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !mobileDrawerRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last || !mobileDrawerRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  };
 
   const { user, isSuperAdmin, logout } = useAuth();
   const userRoles = useMemo(() => (user?.roles || []).map((r) => r.toLowerCase()), [user]);
@@ -47,7 +134,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     () => (((user as any)?.permissions as string[]) || []).map((p) => p.toLowerCase()),
     [user]
   );
-  const isAdministrator = isSuperAdmin || userRoles.includes('super_admin') || userRoles.includes('administrator');
+  const isSuperAdminOnly = isSuperAdmin || userRoles.includes('super_admin');
+  const isAdministrator = isSuperAdminOnly || userRoles.includes('administrator');
   const isSamaAdmin = isAdministrator || userRoles.includes('sama_content_admin');
   const isSamaEditor = isSamaAdmin || userRoles.includes('sama_content_editor');
 
@@ -80,7 +168,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             path: '/admin',
             icon: 'layout-dashboard',
           },
-          ...(isAdministrator
+          ...(isSuperAdminOnly
             ? [
                 {
                   id: 'vc-accounts',
@@ -88,17 +176,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   path: '/admin/vc',
                   icon: 'shield' as IconName,
                 },
+              ]
+            : []),
+          ...(isAdministrator
+            ? [
                 {
                   id: 'audit-logs',
                   label: 'Audit Explorer',
                   path: '/admin/atharva/audit-logs',
                   icon: 'file-text' as IconName,
-                },
-                {
-                  id: 'settings',
-                  label: 'System Settings',
-                  path: '/admin',
-                  icon: 'settings' as IconName,
                 },
               ]
             : []),
@@ -185,9 +271,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             subitems: [
               { id: 'all-authorities', label: 'All Authorities', path: '/admin/atharva/authorities' },
               { id: 'add-authority', label: 'Add Authority', path: '/admin/atharva/authorities', action: 'add-authority' },
-              { id: 'bulk-upload', label: 'Import / Bulk Upload', path: '/admin/atharva/authorities' },
-              { id: 'role-assignments', label: 'Role Assignments', path: '/admin/atharva/authorities' },
-              { id: 'assignment-history', label: 'Assignment History', path: '/admin/atharva/audit-logs' },
             ],
           },
           {
@@ -249,6 +332,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: 'layers',
         });
       }
+      if (isAnudaanConfig) {
+        anudaanItems.push({
+          id: 'anudaan-config',
+          label: 'Showcase Configuration',
+          path: '/admin/anudaan/config',
+          icon: 'settings',
+        });
+      }
 
       sections.push({
         id: 'anudaan-management',
@@ -306,21 +397,23 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     }
 
     return sections;
-  }, [isSuperAdmin, userRoles, isAdministrator, isSamaAdmin, isSamaEditor, isAnudaanFinance, isAnudaanGallery, isAnudaanConfig]);
+  }, [isSuperAdmin, isSuperAdminOnly, userRoles, isAdministrator, isSamaAdmin, isSamaEditor, isAnudaanFinance, isAnudaanGallery, isAnudaanConfig]);
+
+  const { getCallbacks } = useShellContext();
 
   const handleSubitemClick = (sub: { id: string; path: string; action?: string }, e: React.MouseEvent) => {
-    if (sub.action === 'add-authority' && onAddAuthority) {
+    const effectiveAddAuthority = onAddAuthority ?? getCallbacks().onAddAuthority;
+    if (sub.action === 'add-authority' && effectiveAddAuthority) {
       e.preventDefault();
-      onAddAuthority();
+      effectiveAddAuthority();
     }
   };
 
   const isCurrentActive = (item: NavItem) => {
-    if (activeTab && activeTab === item.id) return true;
-    if (item.path === '/admin' || item.path === '/admin/sama' || item.path === '/admin/anudaan' || item.path === '/admin/knowledge-centre') {
-      return location.pathname === item.path;
+    if (activeTab) {
+      return activeTab === item.id;
     }
-    return location.pathname.startsWith(item.path);
+    return matchesAdminRoute(location.pathname, item.path);
   };
 
   const displayName =
@@ -339,8 +432,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   }, [displayName]);
 
   const handleLogout = () => {
+    setIsMobileOpen(false);
+    try {
+      sessionStorage.setItem('vyasa_clear_redirect', '1');
+    } catch {
+      // Safe fallback when storage is unavailable
+    }
+    // Navigate before clearing auth state so AdminRoute does not flash or preserve prior protected path
+    navigate('/authority/login', { replace: true });
     logout();
-    navigate('/authority/login');
   };
 
   const sidebarContent = (
@@ -530,7 +630,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   >
                     <NavLink
                       to={item.path}
-                      end={item.path === '/admin'}
+                      end={EXACT_MATCH_ADMIN_PATHS.has(normalizeAdminPath(item.path))}
                       style={{
                         flex: 1,
                         display: 'flex',
@@ -598,37 +698,40 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       }}
                     >
                       {item.subitems!.map((sub) => {
-                        const isAllSelected = sub.id === 'all-authorities';
+                        const isSubActive =
+                          sub.action !== 'add-authority' &&
+                          matchesAdminRoute(location.pathname, sub.path);
                         return (
                           <NavLink
                             key={sub.id}
                             to={sub.path}
+                            end
                             onClick={(e) => handleSubitemClick(sub, e)}
                             style={{
                               display: 'block',
                               padding: '6px 10px',
                               fontSize: '12.5px',
-                              color: isAllSelected ? 'var(--vyasa-primary, #0f2b48)' : 'var(--vyasa-text-muted, #64748b)',
-                              fontWeight: isAllSelected ? 600 : 400,
-                              backgroundColor: isAllSelected ? 'var(--vyasa-primary-surface, #eff5fa)' : 'transparent',
+                              color: isSubActive ? 'var(--vyasa-primary, #0f2b48)' : 'var(--vyasa-text-muted, #64748b)',
+                              fontWeight: isSubActive ? 600 : 400,
+                              backgroundColor: isSubActive ? 'var(--vyasa-primary-surface, #eff5fa)' : 'transparent',
                               borderRadius: '6px',
                               textDecoration: 'none',
                               transition: 'all 0.12s ease',
                             }}
                             onMouseEnter={(e) => {
-                              if (!isAllSelected) {
+                              if (!isSubActive) {
                                 e.currentTarget.style.backgroundColor = '#f1f5f9';
                                 e.currentTarget.style.color = '#1e293b';
                               }
                             }}
                             onMouseLeave={(e) => {
-                              if (!isAllSelected) {
+                              if (!isSubActive) {
                                 e.currentTarget.style.backgroundColor = 'transparent';
                                 e.currentTarget.style.color = '#64748b';
                               }
                             }}
                           >
-                            {isAllSelected ? `• ${sub.label}` : sub.label}
+                            {isSubActive ? `• ${sub.label}` : sub.label}
                           </NavLink>
                         );
                       })}
@@ -847,7 +950,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       <div
         className="vyasa-admin-mobile-bar"
         style={{
-          display: 'none',
           padding: '10px 16px',
           backgroundColor: '#ffffff',
           borderBottom: '1px solid #e2e8f0',
@@ -856,7 +958,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         }}
       >
         <button
+          ref={mobileToggleRef}
           type="button"
+          aria-label="Toggle admin navigation menu"
+          aria-expanded={isMobileOpen}
           onClick={() => setIsMobileOpen((prev) => !prev)}
           style={{
             display: 'flex',
@@ -865,7 +970,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             background: 'none',
             border: '1px solid #cbd5e1',
             borderRadius: '6px',
-            padding: '6px 12px',
+            padding: '8px 12px',
+            minWidth: '44px',
+            minHeight: '44px',
             fontSize: '13px',
             color: '#0f2b48',
             fontWeight: 600,
@@ -881,7 +988,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       </div>
 
       {/* Render Desktop Sidebar */}
-      <div className="vyasa-admin-desktop-sidebar-container" style={{ display: 'flex' }}>
+      <div className="vyasa-admin-desktop-sidebar-container">
         {sidebarContent}
       </div>
 
@@ -895,22 +1002,74 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.4)',
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(2px)',
             zIndex: 9999,
             display: 'flex',
           }}
-          onClick={() => setIsMobileOpen(false)}
+          onClick={() => {
+            setIsMobileOpen(false);
+            mobileToggleRef.current?.focus();
+          }}
         >
           <div
+            ref={mobileDrawerRef}
+            tabIndex={-1}
+            onKeyDown={handleDrawerKeyDown}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Admin Navigation Menu"
             style={{
               width: '280px',
+              maxWidth: '85vw',
               height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
               backgroundColor: '#ffffff',
               boxShadow: '4px 0 24px rgba(0,0,0,0.15)',
+              outline: 'none',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {sidebarContent}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 16px',
+                borderBottom: '1px solid #e2e8f0',
+                flexShrink: 0,
+              }}
+            >
+              <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f2b48' }}>
+                Admin Navigation
+              </span>
+              <button
+                type="button"
+                aria-label="Close admin navigation menu"
+                onClick={() => {
+                  setIsMobileOpen(false);
+                  mobileToggleRef.current?.focus();
+                }}
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '6px',
+                  border: '1px solid #e2e8f0',
+                  backgroundColor: '#f8fafc',
+                  color: '#0f2b48',
+                  cursor: 'pointer',
+                }}
+              >
+                <AppIcon name="close" size={16} color="currentColor" />
+              </button>
+            </div>
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+              {sidebarContent}
+            </div>
           </div>
         </div>
       )}

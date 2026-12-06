@@ -372,14 +372,14 @@ export const DeanExecutiveReportsPage: React.FC = () => {
 
   if (initialLoading) {
     return (
-      <PageContainer style={{ padding: '32px 0 60px' }}>
+      <PageContainer>
         <LoadingState message="Discovering VYASAⁿ governance pillars and loading central report history..." />
       </PageContainer>
     );
   }
 
   return (
-    <PageContainer style={{ padding: '32px 0 60px' }}>
+    <PageContainer>
       {/* HEADER */}
       <div
         style={{

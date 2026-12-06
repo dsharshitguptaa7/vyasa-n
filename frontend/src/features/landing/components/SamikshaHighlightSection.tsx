@@ -33,7 +33,7 @@ export const SamikshaHighlightSection: React.FC = () => {
       description:
         'Discover researcher profiles with verified department affiliations, Scopus metrics, publication records, and collaborative academic dossiers.',
       icon: 'users' as const,
-      route: '/modules/sama-veda/authors',
+      route: '/anveshan',
       actionLabel: 'Explore Directory',
     },
     {

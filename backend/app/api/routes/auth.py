@@ -1375,6 +1375,40 @@ def register_applicant(
             subject_name=resolved_subject_name,
         )
         db.add(new_profile)
+        db.flush()
+
+        if getattr(payload, "scopus_author_id", None):
+            from app.modules.anveshan.scopus_models import (
+                AnveshanScopusLinkHistory,
+                AnveshanScopusProfile,
+                ScopusVerificationStatus,
+            )
+
+            submitted_scopus = payload.scopus_author_id.strip()
+            scopus_prof = AnveshanScopusProfile(
+                user_id=new_user.id,
+                applicant_profile_id=new_profile.id,
+                candidate_submitted_scopus_id=submitted_scopus,
+                candidate_submitted_at=datetime.now(timezone.utc),
+                pending_review_scopus_id=submitted_scopus,
+                verification_status=ScopusVerificationStatus.PENDING_VERIFICATION.value,
+            )
+            db.add(scopus_prof)
+            db.flush()
+            db.add(
+                AnveshanScopusLinkHistory(
+                    scopus_profile_id=scopus_prof.id,
+                    action_type="CANDIDATE_SUBMITTED",
+                    previous_scopus_id=None,
+                    new_scopus_id=submitted_scopus,
+                    previous_status=ScopusVerificationStatus.UNLINKED.value,
+                    new_status=ScopusVerificationStatus.PENDING_VERIFICATION.value,
+                    actor_user_id=new_user.id,
+                    actor_role="APPLICANT",
+                    reason="Optional Scopus Author ID submitted during scholar registration",
+                )
+            )
+
         db.commit()
         db.refresh(new_user)
         db.refresh(new_profile)

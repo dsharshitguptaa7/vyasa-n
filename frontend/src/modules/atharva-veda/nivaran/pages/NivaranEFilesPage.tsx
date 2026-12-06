@@ -4,13 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import { ApplicantLayout } from '../../../../features/applicant';
 import { WorkspaceShell } from '../../../../components/layout/WorkspaceShell';
 import { useAuth } from '../../../../context/AuthContext';
+import { getNivaranDestination } from '../../../../utils/personaRouting';
 import { phase6dService } from '../services/phase6dService';
 import { EFileResponse, EFileVerificationResponse } from '../types/phase6d';
 import './CaseReview.css';
 
 export const NivaranEFilesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, displayName, authorityDesignation, isApplicant, isAuthority, isDean, isAssociateDean, isAssistantDean, isManager, isAdmin } = useAuth();
+  const auth = useAuth();
+  const { user, displayName, authorityDesignation, isApplicant, isAuthority, isDean, isAssociateDean, isAssistantDean, isManager, isAdmin } = auth;
+  const nivaranHome = getNivaranDestination(auth);
 
   const [efiles, setEfiles] = useState<EFileResponse[]>([]);
   const [total, setTotal] = useState(0);
@@ -129,7 +132,7 @@ export const NivaranEFilesPage: React.FC = () => {
               <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
               <button
                 type="button"
-                onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                onClick={() => navigate('/atharva-veda/my-grievances')}
                 style={{
                   background: 'none',
                   border: 'none',
@@ -151,7 +154,7 @@ export const NivaranEFilesPage: React.FC = () => {
     }
     return (
       <WorkspaceShell currentTab="governance">
-        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px 20px', boxSizing: 'border-box' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
           {/* 0. Clean Institutional Breadcrumb */}
           <nav
             aria-label="Breadcrumb"
@@ -185,7 +188,7 @@ export const NivaranEFilesPage: React.FC = () => {
             <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
             <button
               type="button"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/assistant-dean/dashboard')}
+              onClick={() => navigate(nivaranHome)}
               style={{
                 background: 'none',
                 border: 'none',
@@ -209,7 +212,7 @@ export const NivaranEFilesPage: React.FC = () => {
   if (isAdmin && !isAuthority && !isApplicant) {
     return (
       <WorkspaceShell currentTab="governance">
-        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 20px' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
           <div className="nivaran-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
             <div
               style={{
@@ -367,7 +370,7 @@ export const NivaranEFilesPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                onClick={() => navigate('/atharva-veda/my-grievances')}
               >
                 My Grievances &rarr;
               </Button>
@@ -437,7 +440,7 @@ export const NivaranEFilesPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => navigate('/modules/atharva-veda/nivaran/student-records')}
+            onClick={() => navigate('/atharva-veda/student-records')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -627,7 +630,7 @@ export const NivaranEFilesPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
               <Button
                 variant="primary"
-                onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+                onClick={() => navigate('/atharva-veda/my-grievances')}
                 style={{ fontSize: '13px' }}
               >
                 View Active Grievances &rarr;
@@ -668,7 +671,7 @@ export const NivaranEFilesPage: React.FC = () => {
                           Grievance Ref:{' '}
                           <button
                             type="button"
-                            onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${ef.grievance_id}`)}
+                            onClick={() => navigate(`/atharva-veda/grievance/${ef.grievance_id}`)}
                             style={{
                               background: 'none',
                               border: 'none',
@@ -796,7 +799,7 @@ export const NivaranEFilesPage: React.FC = () => {
                         variant="outline"
                         size="sm"
                         style={{ fontSize: '12.5px' }}
-                        onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${ef.grievance_id}`)}
+                        onClick={() => navigate(`/atharva-veda/grievance/${ef.grievance_id}`)}
                       >
                         View Case Record &rarr;
                       </Button>

@@ -176,7 +176,7 @@ export const AnudaanWizardPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <div style={{ maxWidth: 980, margin: '0 auto', padding: '32px 16px' }}>
+      <div style={{ maxWidth: 980, margin: '0 auto' }}>
         {/* Masthead Ribbon */}
         <div
           style={{

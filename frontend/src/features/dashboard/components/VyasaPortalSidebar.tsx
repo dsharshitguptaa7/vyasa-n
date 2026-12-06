@@ -406,7 +406,7 @@ export const VyasaPortalSidebar: React.FC<VyasaPortalSidebarProps> = ({
         </p>
         <button
           type="button"
-          onClick={onSelectHelp || (() => navigate('/modules/atharva-veda/nivaran/my-grievances'))}
+          onClick={onSelectHelp || (() => navigate('/phd-admission'))}
           style={{
             width: '100%',
             padding: '7px 12px',

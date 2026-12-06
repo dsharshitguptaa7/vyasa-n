@@ -21,7 +21,6 @@ import { SamikshaSpotlightSection } from '../components/SamikshaSpotlightSection
 import { SamikshaErrorBoundary } from '../components/SamikshaErrorBoundary';
 import { SamikshaPublicationsTab } from '../components/SamikshaPublicationsTab';
 import { SamikshaBulletinsTab } from '../components/SamikshaBulletinsTab';
-import { SamikshaResearchersTab } from '../components/SamikshaResearchersTab';
 import { SamikshaFelicitationTab } from '../components/SamikshaFelicitationTab';
 import { SamikshaCamProjectsTab } from '../components/SamikshaCamProjectsTab';
 import { SamikshaFellowshipsTab } from '../components/SamikshaFellowshipsTab';
@@ -31,7 +30,6 @@ type ActiveTab =
   | 'overview'
   | 'publications'
   | 'bulletins'
-  | 'authors'
   | 'certificates'
   | 'cam-projects'
   | 'fellowships';
@@ -40,8 +38,6 @@ const VALID_TABS: Record<string, ActiveTab> = {
   overview: 'overview',
   publications: 'publications',
   bulletins: 'bulletins',
-  authors: 'authors',
-  researchers: 'authors',
   certificates: 'certificates',
   felicitation: 'certificates',
   felicitations: 'certificates',
@@ -92,15 +88,25 @@ export const SamaVedaDashboardPage: React.FC = () => {
     }
   };
 
+  const tabNavRef = useRef<HTMLElement | null>(null);
   const activeTabRef = useRef<HTMLButtonElement | null>(null);
+  const isInitialTabMountRef = useRef<boolean>(true);
 
-  // Automatically scroll active tab into view when selected or on deep-link navigation
+  // Horizontally center the active tab inside the tab strip without scrolling the viewport vertically
   useEffect(() => {
-    if (activeTabRef.current && typeof activeTabRef.current.scrollIntoView === 'function') {
-      activeTabRef.current.scrollIntoView({
+    if (isInitialTabMountRef.current) {
+      isInitialTabMountRef.current = false;
+      if (activeTab === 'overview') {
+        return;
+      }
+    }
+    const nav = tabNavRef.current;
+    const btn = activeTabRef.current;
+    if (nav && btn && typeof nav.scrollTo === 'function') {
+      const targetLeft = btn.offsetLeft - nav.clientWidth / 2 + btn.offsetWidth / 2;
+      nav.scrollTo({
+        left: Math.max(0, targetLeft),
         behavior: 'smooth',
-        block: 'nearest',
-        inline: 'nearest',
       });
     }
   }, [activeTab]);
@@ -110,7 +116,6 @@ export const SamaVedaDashboardPage: React.FC = () => {
 
   // Authoritative Overview Analytics
   const [analyticsData, setAnalyticsData] = useState<OverviewAnalyticsData | null>(null);
-  const [authorVerifiedCount, setAuthorVerifiedCount] = useState<number | null>(null);
 
   // Core Data States
   const [publications, setPublications] = useState<PublicPublication[]>([]);
@@ -140,7 +145,6 @@ export const SamaVedaDashboardPage: React.FC = () => {
   const [pubVolume, setPubVolume] = useState('');
   const [pubIssue, setPubIssue] = useState('');
   const [pubIssueCounts, setPubIssueCounts] = useState<IssuePublicationCount[]>([]);
-  const [authorSearch, setAuthorSearch] = useState('');
 
   // Certificate Verification state
   const [certQuery, setCertQuery] = useState('');
@@ -176,7 +180,6 @@ export const SamaVedaDashboardPage: React.FC = () => {
           if (analyticsResult.value.summary) {
             setTotalPublications(analyticsResult.value.summary.total_publications);
             setTotalAuthors(analyticsResult.value.summary.total_researchers);
-            setAuthorVerifiedCount(analyticsResult.value.summary.verified_faculty);
           }
         }
 
@@ -237,18 +240,13 @@ export const SamaVedaDashboardPage: React.FC = () => {
           setPublicationsUnavailable(true);
         }
 
-        // 6. Authors
+        // 6. Authors (retained for Spotlights, Analytics, Hero telemetry, and Certificate views)
         if (authResult.status === 'fulfilled') {
           setAuthors(authResult.value?.items || []);
           if (authResult.value?.global_total) {
             setTotalAuthors(authResult.value.global_total);
           } else if (authResult.value?.total && !authoritativeAnalytics?.summary?.total_researchers && !analyticsData?.summary?.total_researchers) {
             setTotalAuthors(authResult.value.total);
-          }
-          if (authResult.value?.global_verified_count !== undefined) {
-            setAuthorVerifiedCount(authResult.value.global_verified_count);
-          } else if (authResult.value?.verified_count !== undefined) {
-            setAuthorVerifiedCount(authResult.value.verified_count);
           }
           setAuthorsUnavailable(false);
         } else {
@@ -349,47 +347,6 @@ export const SamaVedaDashboardPage: React.FC = () => {
     }
   }, [activeTab, pubSearch, pubCategory, pubYear, pubVolume, pubIssue]);
 
-  // Fetch authors on tab switch or search
-  useEffect(() => {
-    if (activeTab === 'authors') {
-      let isMounted = true;
-      const fetchAuths = async () => {
-        try {
-          setLoading(true);
-          const res = await samaVedaService.getAuthors({
-            search: authorSearch || undefined,
-            limit: 50,
-          });
-          if (isMounted) {
-            setAuthors(res?.items || []);
-            if (res?.global_total) {
-              setTotalAuthors(res.global_total);
-            } else if (res?.total && !analyticsData?.summary?.total_researchers) {
-              setTotalAuthors(res.total);
-            }
-            if (res?.global_verified_count !== undefined) {
-              setAuthorVerifiedCount(res.global_verified_count);
-            } else if (res?.verified_count !== undefined) {
-              setAuthorVerifiedCount(res.verified_count);
-            }
-          }
-        } catch {
-          if (isMounted) {
-            setAuthors([]);
-          }
-        } finally {
-          if (isMounted) {
-            setLoading(false);
-          }
-        }
-      };
-      fetchAuths();
-      return () => {
-        isMounted = false;
-      };
-    }
-  }, [activeTab, authorSearch, analyticsData]);
-
   const handleVerifyCertificate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!certQuery.trim()) return;
@@ -450,7 +407,6 @@ export const SamaVedaDashboardPage: React.FC = () => {
         value: analyticsData?.summary?.total_researchers ?? (totalAuthors > 0 ? totalAuthors : authors.length > 0 ? authors.length : 0),
         loading,
         unavailable: authorsUnavailable,
-        tabKey: 'authors',
       },
       {
         label: 'Research Bulletins',
@@ -498,12 +454,11 @@ export const SamaVedaDashboardPage: React.FC = () => {
     camProjectsUnavailable,
   ]);
 
-  // Tab Navigation List (strictly preserving all 7 canonical tabs & exact labels)
+  // Tab Navigation List (Researchers Directory moved to ANVESHAN)
   const tabsList = [
     { id: 'overview', label: 'Overview', icon: 'grid' as const },
     { id: 'publications', label: 'Publications Archive', icon: 'book-open' as const },
     { id: 'bulletins', label: 'Research Bulletins', icon: 'file-text' as const },
-    { id: 'authors', label: 'Researcher Directory', icon: 'users' as const },
     { id: 'certificates', label: 'Certificates', icon: 'shield' as const },
     { id: 'cam-projects', label: 'CAM-AI Projects', icon: 'layers' as const },
     { id: 'fellowships', label: 'Fellowship Schemes', icon: 'graduation-cap' as const },
@@ -648,6 +603,7 @@ export const SamaVedaDashboardPage: React.FC = () => {
 
       {/* 3. Navigation Tabs Bar */}
       <nav
+        ref={tabNavRef}
         aria-label="SAMIKSHA Sections"
         className="samiksha-nav-bar"
       >
@@ -684,12 +640,6 @@ export const SamaVedaDashboardPage: React.FC = () => {
               spotlights={spotlights}
               authors={authors}
               loading={spotlightsLoading}
-              onNavigateToDirectory={(researcherName) => {
-                if (researcherName) {
-                  setAuthorSearch(researcherName);
-                }
-                handleTabChange('authors');
-              }}
             />
           </SamikshaErrorBoundary>
 
@@ -723,9 +673,6 @@ export const SamaVedaDashboardPage: React.FC = () => {
               }}
               onSelectBulletin={() => {
                 handleTabChange('bulletins');
-              }}
-              onSelectAuthorsTab={() => {
-                handleTabChange('authors');
               }}
             />
           </SamikshaErrorBoundary>
@@ -782,30 +729,7 @@ export const SamaVedaDashboardPage: React.FC = () => {
         </SamikshaErrorBoundary>
       )}
 
-      {/* TAB 4: RESEARCHER DIRECTORY */}
-      {activeTab === 'authors' && (
-        <SamikshaErrorBoundary title="Researcher Directory">
-          <SamikshaResearchersTab
-            authors={authors}
-            totalAuthors={analyticsData?.summary?.total_researchers ?? totalAuthors}
-            authoritativeVerifiedCount={analyticsData?.summary?.verified_faculty ?? authorVerifiedCount ?? undefined}
-            authoritativeTotalCount={analyticsData?.summary?.total_researchers ?? totalAuthors}
-            authorSearch={authorSearch}
-            onAuthorSearchChange={setAuthorSearch}
-            publications={publications}
-            onSelectAuthorPublications={(authorName) => {
-              setPubSearch(authorName);
-              handleTabChange('publications');
-            }}
-            onSelectAuthorCertificates={(authorName) => {
-              setCertQuery(authorName);
-              handleTabChange('certificates');
-            }}
-          />
-        </SamikshaErrorBoundary>
-      )}
-
-      {/* TAB 5: CERTIFICATE VERIFICATION & FELICITATION */}
+      {/* TAB 4: CERTIFICATE VERIFICATION & FELICITATION */}
       {activeTab === 'certificates' && (
         <SamikshaErrorBoundary title="Certificate Verification & Felicitation">
           <SamikshaFelicitationTab

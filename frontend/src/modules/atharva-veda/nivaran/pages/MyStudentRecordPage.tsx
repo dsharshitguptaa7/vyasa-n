@@ -73,7 +73,7 @@ export const MyStudentRecordPage: React.FC = () => {
           <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
           <button
             type="button"
-            onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+            onClick={() => navigate('/atharva-veda/my-grievances')}
             style={{
               background: 'none',
               border: 'none',
@@ -116,7 +116,7 @@ export const MyStudentRecordPage: React.FC = () => {
               <Button variant="outline" onClick={loadRecord}>
                 Retry
               </Button>
-              <Button variant="primary" onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}>
+              <Button variant="primary" onClick={() => navigate('/atharva-veda/my-grievances')}>
                 &larr; Back to My Grievances
               </Button>
             </div>
@@ -161,7 +161,7 @@ export const MyStudentRecordPage: React.FC = () => {
         <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+          onClick={() => navigate('/atharva-veda/my-grievances')}
           style={{
             background: 'none',
             border: 'none',
@@ -295,7 +295,7 @@ export const MyStudentRecordPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/modules/atharva-veda/nivaran/my-grievances')}
+              onClick={() => navigate('/atharva-veda/my-grievances')}
             >
               My Grievances &rarr;
             </Button>
@@ -589,7 +589,7 @@ export const MyStudentRecordPage: React.FC = () => {
 
                 <Button
                   variant="outline"
-                  onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${grv.id}`)}
+                  onClick={() => navigate(`/atharva-veda/grievance/${grv.id}`)}
                   style={{ fontSize: '12.5px' }}
                 >
                   View Case

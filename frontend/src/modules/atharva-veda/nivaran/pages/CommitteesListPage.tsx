@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Badge, Button, LoadingState, EmptyState, AppIcon } from '@vyasa/ui';
 import { useAuth } from '../../../../context/AuthContext';
+import { getNivaranDestination } from '../../../../utils/personaRouting';
 import { FormCommitteeModal } from '../components/FormCommitteeModal';
 import { RequestCommitteeModal } from '../components/RequestCommitteeModal';
 import { committeeService } from '../services/committeeService';
@@ -15,7 +16,9 @@ import './CaseReview.css';
 
 export const CommitteesListPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, displayName, isDean, isAssociateDean, isAssistantDean, isViceChancellor, authorityDesignation } = useAuth();
+  const auth = useAuth();
+  const { user, displayName, isDean, isAssociateDean, isAssistantDean, isViceChancellor, authorityDesignation } = auth;
+  const nivaranHome = getNivaranDestination(auth);
 
   const [activeTab, setActiveTab] = useState<'active' | 'dissolved' | 'pending_requests'>('active');
   const [requestSubFilter, setRequestSubFilter] = useState<'PENDING' | 'ALL'>('PENDING');
@@ -159,7 +162,7 @@ export const CommitteesListPage: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 48px 20px', boxSizing: 'border-box' }}>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>
       {/* 0. Clean Institutional Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -193,7 +196,7 @@ export const CommitteesListPage: React.FC = () => {
         <span style={{ color: '#cbd5e1' }}>&rsaquo;</span>
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/assistant-dean/dashboard')}
+          onClick={() => navigate(nivaranHome)}
           style={{
             background: 'none',
             border: 'none',
@@ -403,7 +406,7 @@ export const CommitteesListPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate('/modules/atharva-veda/nivaran/student-records')}
+          onClick={() => navigate('/atharva-veda/student-records')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -789,7 +792,7 @@ export const CommitteesListPage: React.FC = () => {
                         </Badge>
                         {comm.grievance_tracking_id && (
                           <span
-                            onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${comm.grievance_id}`)}
+                            onClick={() => navigate(`/atharva-veda/grievance/${comm.grievance_id}`)}
                             style={{
                               fontSize: '12px',
                               fontWeight: 600,
@@ -898,7 +901,7 @@ export const CommitteesListPage: React.FC = () => {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => navigate(`/modules/atharva-veda/nivaran/committees/${comm.id}`)}
+                        onClick={() => navigate(`/atharva-veda/committees/${comm.id}`)}
                         style={{ fontWeight: 600 }}
                       >
                         Open Workspace &rarr;

@@ -1,11 +1,6 @@
 import React from 'react';
-import { PageContainer } from '@vyasa/ui';
-import { RigVedaPlaceholder } from '../components/RigVedaPlaceholder';
+import { AnveshanPublicRepositoryPage } from '../../anveshan/pages/AnveshanPublicRepositoryPage';
 
 export const RigVedaDashboardPage: React.FC = () => {
-  return (
-    <PageContainer style={{ padding: '60px 0' }}>
-      <RigVedaPlaceholder />
-    </PageContainer>
-  );
+  return <AnveshanPublicRepositoryPage />;
 };

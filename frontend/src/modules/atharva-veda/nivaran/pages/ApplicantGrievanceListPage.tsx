@@ -668,7 +668,7 @@ export const ApplicantGrievanceListPage: React.FC = () => {
         >
           {/* Submit a Grievance */}
           <div
-            onClick={() => navigate('/modules/atharva-veda/nivaran/submit')}
+            onClick={() => navigate('/atharva-veda/submit')}
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '8px',
@@ -723,7 +723,7 @@ export const ApplicantGrievanceListPage: React.FC = () => {
 
           {/* My E-Files */}
           <div
-            onClick={() => navigate('/modules/atharva-veda/nivaran/e-files')}
+            onClick={() => navigate('/atharva-veda/e-files')}
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '8px',
@@ -776,7 +776,7 @@ export const ApplicantGrievanceListPage: React.FC = () => {
 
           {/* My Student Record */}
           <div
-            onClick={() => navigate('/modules/atharva-veda/nivaran/student-records/me')}
+            onClick={() => navigate('/atharva-veda/student-records/me')}
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '8px',
@@ -860,7 +860,7 @@ export const ApplicantGrievanceListPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => navigate('/modules/atharva-veda/nivaran/submit')}
+            onClick={() => navigate('/atharva-veda/submit')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -1215,7 +1215,7 @@ export const ApplicantGrievanceListPage: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => navigate('/modules/atharva-veda/nivaran/submit')}
+                          onClick={() => navigate('/atharva-veda/submit')}
                           style={{
                             marginTop: '8px',
                             padding: '7px 16px',
@@ -1352,7 +1352,7 @@ export const ApplicantGrievanceListPage: React.FC = () => {
                                 color: '#0f2b48',
                                 fontWeight: 500,
                               }}
-                              onClick={() => navigate(`/modules/atharva-veda/nivaran/grievance/${item.id}`)}
+                              onClick={() => navigate(`/atharva-veda/grievance/${item.id}`)}
                             >
                               <span>View Details &rarr;</span>
                               <span className="sr-only">View Dossier &rarr;</span>
@@ -1434,7 +1434,7 @@ export const ApplicantGrievanceListPage: React.FC = () => {
                                     type="button"
                                     onClick={() => {
                                       setOpenMenuId(null);
-                                      navigate(`/modules/atharva-veda/nivaran/grievance/${item.id}`);
+                                      navigate(`/atharva-veda/grievance/${item.id}`);
                                     }}
                                     style={{
                                       display: 'flex',
