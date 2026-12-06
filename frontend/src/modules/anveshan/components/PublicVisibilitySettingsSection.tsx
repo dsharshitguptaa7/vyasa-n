@@ -383,7 +383,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
 
               {canManage && (
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                  <Button type="button" variant="primary" size="sm" loading={saving} onClick={handleSave}>
+                  <Button type="button" variant="primary" size="sm" isLoading={saving} onClick={handleSave}>
                     Save Public Visibility Settings
                   </Button>
                 </div>
@@ -456,7 +456,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
           </label>
 
           {canManage && (
-            <Button type="button" variant="primary" size="sm" loading={saving} onClick={handleSave}>
+            <Button type="button" variant="primary" size="sm" isLoading={saving} onClick={handleSave}>
               Save Public Visibility Settings
             </Button>
           )}
@@ -1083,7 +1083,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
                                   type="button"
                                   variant="primary"
                                   size="sm"
-                                  loading={cvBusy}
+                                  isLoading={cvBusy}
                                   disabled={cvBusy || !governance.documents.cv_is_public_opted_in}
                                   onClick={async () => {
                                     if (!governance.documents.cv_latest_version_id) return;
@@ -1206,7 +1206,7 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
 
             {canManage && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                <Button type="button" variant="primary" size="sm" loading={saving} onClick={handleSave}>
+                <Button type="button" variant="primary" size="sm" isLoading={saving} onClick={handleSave}>
                   Save Public Visibility Settings
                 </Button>
               </div>

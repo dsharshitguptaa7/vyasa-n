@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Badge, Button, Modal } from '@vyasa/ui';
+import { Button, Modal } from '@vyasa/ui';
 import { anveshanService } from '../services/anveshanService';
 import type {
   SupervisorProfileKeyIssued,

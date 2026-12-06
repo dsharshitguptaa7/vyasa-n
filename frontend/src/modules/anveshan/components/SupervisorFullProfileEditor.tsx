@@ -2197,7 +2197,6 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
           if (!busy) setPendingSection(null);
         }}
         title="Unsaved Changes"
-        size="sm"
         footer={
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
             <Button
@@ -2211,8 +2210,9 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="primary"
               size="sm"
+              style={{ background: '#dc2626', borderColor: '#dc2626', color: '#ffffff' }}
               disabled={busy}
               onClick={() => {
                 if (!pendingSection) return;
