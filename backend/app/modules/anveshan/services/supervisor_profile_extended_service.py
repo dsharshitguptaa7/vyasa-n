@@ -13,7 +13,7 @@ Every operation is strictly scoped to the verified limited-purpose editing sessi
 from datetime import date, datetime, timezone
 import hashlib
 import re
-from typing import Any, List, Optional, Tuple, Type, TypeVar
+from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
 import uuid
 
 from sqlalchemy import or_, select
