@@ -1,3 +1,4 @@
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -18,6 +19,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./
 COPY assets/ /app/assets/
+
+# Install the local VYASA backend package
+RUN pip install --no-cache-dir --no-deps .
 
 EXPOSE 8000
 
