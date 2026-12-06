@@ -10,6 +10,7 @@ import {
   ProfileWorkspaceType,
 } from '../components/AnveshanPublicProfileWorkspace';
 import { PublicProfileUpdateModal, readStoredEditorCsrf } from '../components/PublicProfileUpdateModal';
+import { PdfDocumentViewer } from '../components/PdfDocumentViewer';
 import { anveshanService } from '../services/anveshanService';
 import { PublicSupervisorProfile } from '../types/publicRepository';
 import { SCHOLAR_STATUS_LABELS } from '../types/scholars';
@@ -923,29 +924,26 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
               )}
 
               {activeSection === 'cv' && (
-                <section className="anveshan-portfolio-section-card">
-                  {profile.has_public_cv ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="font-semibold text-sm text-slate-900">
-                          Academic Curriculum Vitae (PDF)
-                        </div>
-                        <div className="mt-0.5 text-xs text-slate-600">
-                          {profile.public_cv_updated_at
-                            ? `Last updated: ${new Date(profile.public_cv_updated_at).toLocaleDateString()}`
-                            : 'Published for public academic viewing.'}
-                        </div>
-                      </div>
-                      <a
-                        href={`${config.apiBaseUrl}/modules/anveshan/public/supervisors/${encodeURIComponent(profile.slug || profile.id)}/cv`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="vyasa-btn vyasa-btn--primary vyasa-btn--sm"
-                      >
-                        Download / View CV &rarr;
-                      </a>
-                    </div>
-                  ) : (
+                <section className="anveshan-portfolio-section-card" style={{ padding: profile.has_public_cv ? '0.5rem' : undefined }}>
+                  {profile.has_public_cv ? (() => {
+                    const baseCvUrl = `${config.apiBaseUrl}/modules/anveshan/public/supervisors/${encodeURIComponent(profile.slug || profile.id)}/cv`;
+                    const versionQuery = profile.public_cv_updated_at
+                      ? `v=${encodeURIComponent(profile.public_cv_updated_at)}`
+                      : '';
+                    const inlineCvUrl = versionQuery ? `${baseCvUrl}?${versionQuery}` : baseCvUrl;
+                    const downloadCvUrl = versionQuery
+                      ? `${baseCvUrl}?download=true&${versionQuery}`
+                      : `${baseCvUrl}?download=true`;
+                    return (
+                      <PdfDocumentViewer
+                        url={inlineCvUrl}
+                        downloadUrl={downloadCvUrl}
+                        title="Academic Curriculum Vitae"
+                        updatedAt={profile.public_cv_updated_at}
+                        filename={`${profile.slug || profile.id}-cv.pdf`}
+                      />
+                    );
+                  })() : (
                     <EmptyState
                       title="No public CV available"
                       description="This supervisor has not uploaded an Academic CV yet."

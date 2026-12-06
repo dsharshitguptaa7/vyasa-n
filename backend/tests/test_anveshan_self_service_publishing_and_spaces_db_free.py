@@ -245,6 +245,22 @@ def test_cv_always_public_replace_only_and_failed_replacement_preserves_previous
         r_pub1 = client.get(f"{ANVESHAN_BASE}/public/supervisors/{sup.id}/cv")
         assert r_pub1.status_code == 200
         assert b"CV_VERSION_1" in r_pub1.content
+        assert r_pub1.headers["content-type"].startswith("application/pdf")
+        assert r_pub1.headers["accept-ranges"] == "bytes"
+        assert r_pub1.headers["content-disposition"].startswith("inline;")
+
+        # Byte-range request (206 Partial Content) & explicit download=true
+        r_range = client.get(
+            f"{ANVESHAN_BASE}/public/supervisors/{sup.id}/cv",
+            headers={"Range": "bytes=0-7"},
+        )
+        assert r_range.status_code == 206
+        assert r_range.content == cv1[:8]
+        assert r_range.headers["content-range"] == f"bytes 0-7/{len(cv1)}"
+
+        r_dl = client.get(f"{ANVESHAN_BASE}/public/supervisors/{sup.id}/cv?download=true")
+        assert r_dl.status_code == 200
+        assert r_dl.headers["content-disposition"].startswith("attachment;")
 
         # Attempting to set CV private is rejected
         r_priv = client.patch(

@@ -1634,12 +1634,49 @@ def download_own_supervisor_cv_version(
 @router.get("/public/supervisors/{id_or_slug}/cv")
 def download_public_supervisor_cv(
     id_or_slug: str,
+    request: Request,
+    download: bool = False,
     db: Session = Depends(get_db),
 ):
-    """Public CV download requiring public profile visibility, Supervisor opt-in, AND Manager approval."""
+    """Public CV stream/download supporting inline PDF viewing and byte-range requests."""
     content, mime_type, filename = SupervisorDocumentService.get_public_cv_file(db, id_or_slug)
-    return _build_document_stream_response(
-        content, mime_type, filename, attachment=True, private_cache=False
+    total_len = len(content)
+    safe_disp_name = filename.replace('"', "")
+    disposition = f'attachment; filename="{safe_disp_name}"' if download else f'inline; filename="{safe_disp_name}"'
+    base_headers = {
+        "Content-Disposition": disposition,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+        "Accept-Ranges": "bytes",
+    }
+
+    range_header = request.headers.get("range")
+    if range_header and range_header.startswith("bytes=") and total_len > 0:
+        spec = range_header[6:].split(",")[0].strip()
+        if "-" in spec:
+            start_str, end_str = spec.split("-", 1)
+            try:
+                start = int(start_str) if start_str else 0
+                end = int(end_str) if end_str else total_len - 1
+                if 0 <= start <= end < total_len:
+                    chunk = content[start : end + 1]
+                    return Response(
+                        content=chunk,
+                        status_code=status.HTTP_206_PARTIAL_CONTENT,
+                        media_type=mime_type,
+                        headers={
+                            **base_headers,
+                            "Content-Range": f"bytes {start}-{end}/{total_len}",
+                            "Content-Length": str(len(chunk)),
+                        },
+                    )
+            except ValueError:
+                pass
+
+    return Response(
+        content=content,
+        media_type=mime_type,
+        headers={**base_headers, "Content-Length": str(total_len)},
     )
 
 
