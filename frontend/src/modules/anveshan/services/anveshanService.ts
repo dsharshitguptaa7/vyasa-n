@@ -1055,18 +1055,6 @@ export const anveshanService = {
     return unwrap(res, 'Unable to upload Academic CV.');
   },
 
-  async setEditorCvVisibility(
-    csrfToken: string,
-    isPublicOptedIn: boolean
-  ): Promise<SupervisorFullEditorWorkspace> {
-    const res = await apiClient.patch<SupervisorFullEditorWorkspace>(
-      `${ANVESHAN_BASE}/public/profile-editor/cv/visibility`,
-      { is_public_opted_in: isPublicOptedIn },
-      { 'X-Anveshan-Edit-Csrf': csrfToken }
-    );
-    return unwrap(res, 'Unable to update Academic CV public visibility.');
-  },
-
   async createEditorRecord<TPayload extends Record<string, unknown>>(
     csrfToken: string,
     resource:

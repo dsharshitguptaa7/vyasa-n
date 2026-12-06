@@ -27,11 +27,11 @@ function isScopusPublication(pub: ScopusPublicationLike): boolean {
 }
 
 function getPubYear(pub: ScopusPublicationLike): number | null | undefined {
-  return 'publication_year' in pub ? pub.publication_year : pub.year;
+  return 'source' in pub ? pub.year : pub.publication_year;
 }
 
 function getPubUrl(pub: ScopusPublicationLike): string | null | undefined {
-  return 'scopus_link_url' in pub ? pub.scopus_link_url : pub.external_url;
+  return 'source' in pub ? pub.external_url : pub.scopus_link_url;
 }
 
 export interface AnveshanScopusCitationAnalyticsProps {

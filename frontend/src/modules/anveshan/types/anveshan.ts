@@ -4,6 +4,7 @@ export type {
   PhdRoutingSubject,
 } from '../../sama-veda/phd/types/phdTracking';
 export * from './scholars';
+export type { SupervisorScholarItem } from './scholars';
 export * from './scopus';
 export * from './publicRepository';
 export * from './researchers';
