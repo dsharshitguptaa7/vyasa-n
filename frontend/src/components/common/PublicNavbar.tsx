@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { VyasaLogo, AppIcon, DropdownChevron } from '@vyasa/ui';
 import { UniversityBrand, CSJMU_INSTITUTION, VYASA_BRAND } from '@vyasa/ui/branding';
@@ -381,6 +382,123 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
     }
   };
 
+  const mobileOverlay = (
+    <>
+      {/* Mobile Drawer Backdrop */}
+      {isMobileMenuOpen && (
+        <div
+          className="vyasa-public-mobile-backdrop"
+          data-testid="mobile-nav-backdrop"
+          aria-hidden="true"
+          onClick={() => closeMobileMenu(true)}
+        />
+      )}
+
+      {/* Mobile Navigation Drawer */}
+      <div
+        id="vyasa-public-mobile-drawer"
+        ref={mobileDrawerRef}
+        tabIndex={-1}
+        role={isMobileMenuOpen ? 'dialog' : undefined}
+        aria-modal={isMobileMenuOpen ? true : undefined}
+        aria-label={isMobileMenuOpen ? 'Mobile navigation menu' : undefined}
+        onKeyDown={handleDrawerKeyDown}
+        className={`vyasa-mobile-drawer ${isMobileMenuOpen ? 'is-open' : ''}`}
+        data-testid="mobile-nav-drawer"
+      >
+        <div className="vyasa-mobile-drawer-header">
+          <span className="vyasa-mobile-drawer-title">VYASAⁿ Menu</span>
+          <button
+            type="button"
+            className="vyasa-mobile-drawer-close"
+            aria-label="Close navigation menu"
+            onClick={() => closeMobileMenu(true)}
+          >
+            <AppIcon name="close" size={18} color="#ffffff" />
+          </button>
+        </div>
+        {isAuthPage ? (
+          <ul className="vyasa-mobile-nav-list">
+            <li>
+              <button
+                type="button"
+                className="vyasa-mobile-nav-link is-active"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  navigate('/');
+                }}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
+                <AppIcon name="arrow-left" size={15} color="var(--vyasa-gold, #d4a017)" />
+                <span>Return to Ecosystem Portal</span>
+              </button>
+            </li>
+          </ul>
+        ) : (
+          <ul className="vyasa-mobile-nav-list">
+            {PUBLIC_SECTIONS.map((sec) => (
+              <li key={sec.id}>
+                <button
+                  type="button"
+                  className={`vyasa-mobile-nav-link ${sec.id === 'samiksha' ? 'vyasa-mobile-nav-link--samiksha' : ''} ${sec.id === 'anudaan' ? 'vyasa-mobile-nav-link--anudaan' : ''} ${activeSection === sec.id ? 'is-active' : ''}`}
+                  onClick={(e) => handleSectionClick(sec, e)}
+                >
+                  <span>{sec.label}</span>
+                  {sec.isOperational && (
+                    <span className="vyasa-operational-indicator">Live</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="vyasa-mobile-divider" />
+
+        <div className="vyasa-mobile-access-group">
+          <div className="vyasa-mobile-access-heading">LOGIN</div>
+          <button
+            type="button"
+            className="vyasa-mobile-access-btn"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              navigate('/applicant/login');
+            }}
+          >
+            <AppIcon name="graduation-cap" size={17} color="#ffffff" />
+            <span>Applicant / Scholar</span>
+          </button>
+          <button
+            type="button"
+            className="vyasa-mobile-access-btn"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              navigate('/authority/login');
+            }}
+          >
+            <AppIcon name="building" size={17} color="#ffffff" />
+            <span>Authority</span>
+          </button>
+
+          <div className="vyasa-mobile-access-heading" style={{ marginTop: '8px' }}>
+            REGISTER
+          </div>
+          <button
+            type="button"
+            className="vyasa-mobile-access-btn vyasa-mobile-access-btn--register"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              navigate('/applicant/register');
+            }}
+          >
+            <AppIcon name="graduation-cap" size={17} color="#ffffff" />
+            <span>Applicant / Scholar (Create Account)</span>
+          </button>
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <header
       className={`vyasa-public-header ${isScrolled ? 'is-scrolled' : ''}`}
@@ -599,120 +717,8 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
             <AppIcon name={isMobileMenuOpen ? "close" : "menu"} size={18} color="#ffffff" />
           </button>
         </div>
-
-        {/* Mobile Drawer Backdrop */}
-        {isMobileMenuOpen && (
-          <div
-            className="vyasa-mobile-backdrop"
-            data-testid="mobile-nav-backdrop"
-            aria-hidden="true"
-            onClick={() => closeMobileMenu(true)}
-          />
-        )}
-
-        {/* Mobile Navigation Drawer */}
-        <div
-          id="vyasa-public-mobile-drawer"
-          ref={mobileDrawerRef}
-          tabIndex={-1}
-          role={isMobileMenuOpen ? 'dialog' : undefined}
-          aria-modal={isMobileMenuOpen ? true : undefined}
-          aria-label={isMobileMenuOpen ? 'Mobile navigation menu' : undefined}
-          onKeyDown={handleDrawerKeyDown}
-          className={`vyasa-mobile-drawer ${isMobileMenuOpen ? 'is-open' : ''}`}
-          data-testid="mobile-nav-drawer"
-        >
-          <div className="vyasa-mobile-drawer-header">
-            <span className="vyasa-mobile-drawer-title">VYASAⁿ Menu</span>
-            <button
-              type="button"
-              className="vyasa-mobile-drawer-close"
-              aria-label="Close navigation menu"
-              onClick={() => closeMobileMenu(true)}
-            >
-              <AppIcon name="close" size={18} color="#ffffff" />
-            </button>
-          </div>
-          {isAuthPage ? (
-            <ul className="vyasa-mobile-nav-list">
-              <li>
-                <button
-                  type="button"
-                  className="vyasa-mobile-nav-link is-active"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    navigate('/');
-                  }}
-                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-                >
-                  <AppIcon name="arrow-left" size={15} color="var(--vyasa-gold, #d4a017)" />
-                  <span>Return to Ecosystem Portal</span>
-                </button>
-              </li>
-            </ul>
-          ) : (
-            <ul className="vyasa-mobile-nav-list">
-              {PUBLIC_SECTIONS.map((sec) => (
-                <li key={sec.id}>
-                  <button
-                    type="button"
-                    className={`vyasa-mobile-nav-link ${sec.id === 'samiksha' ? 'vyasa-mobile-nav-link--samiksha' : ''} ${sec.id === 'anudaan' ? 'vyasa-mobile-nav-link--anudaan' : ''} ${activeSection === sec.id ? 'is-active' : ''}`}
-                    onClick={(e) => handleSectionClick(sec, e)}
-                  >
-                    <span>{sec.label}</span>
-                    {sec.isOperational && (
-                      <span className="vyasa-operational-indicator">Live</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="vyasa-mobile-divider" />
-
-          <div className="vyasa-mobile-access-group">
-            <div className="vyasa-mobile-access-heading">LOGIN</div>
-            <button
-              type="button"
-              className="vyasa-mobile-access-btn"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                navigate('/applicant/login');
-              }}
-            >
-              <AppIcon name="graduation-cap" size={17} color="#ffffff" />
-              <span>Applicant / Scholar</span>
-            </button>
-            <button
-              type="button"
-              className="vyasa-mobile-access-btn"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                navigate('/authority/login');
-              }}
-            >
-              <AppIcon name="building" size={17} color="#ffffff" />
-              <span>Authority</span>
-            </button>
-
-            <div className="vyasa-mobile-access-heading" style={{ marginTop: '8px' }}>
-              REGISTER
-            </div>
-            <button
-              type="button"
-              className="vyasa-mobile-access-btn vyasa-mobile-access-btn--register"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                navigate('/applicant/register');
-              }}
-            >
-              <AppIcon name="graduation-cap" size={17} color="#ffffff" />
-              <span>Applicant / Scholar (Create Account)</span>
-            </button>
-          </div>
-        </div>
       </div>
+      {typeof document !== 'undefined' ? createPortal(mobileOverlay, document.body) : mobileOverlay}
     </header>
   );
 };

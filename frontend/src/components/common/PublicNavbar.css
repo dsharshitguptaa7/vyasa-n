@@ -587,26 +587,33 @@
   outline-offset: 2px;
 }
 
-.vyasa-mobile-backdrop {
+.vyasa-public-mobile-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(6, 21, 36, 0.58);
   backdrop-filter: blur(2px);
-  z-index: 55;
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 980;
 }
 
 .vyasa-mobile-drawer {
   display: none;
-  position: relative;
-  z-index: 65;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 990;
   background: #081726;
   border-bottom: 2px solid var(--vyasa-gold, #b2811a);
   padding: 14px 20px 24px;
-  max-height: calc(100vh - 110px);
+  max-height: 100vh;
+  max-height: 100dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   animation: vyasaMenuFade 0.2s ease-out;
   outline: none;
+  box-sizing: border-box;
 }
 
 .vyasa-mobile-drawer.is-open {
@@ -789,7 +796,7 @@
 }
 
 @media (min-width: 1181px) {
-  .vyasa-mobile-backdrop,
+  .vyasa-public-mobile-backdrop,
   .vyasa-mobile-drawer {
     display: none !important;
   }
