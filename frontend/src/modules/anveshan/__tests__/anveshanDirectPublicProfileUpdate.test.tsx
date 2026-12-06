@@ -631,7 +631,7 @@ describe('ANVESHAN Direct Public Profile Update & Secret Key UI', () => {
     expect(reopenedEmp.value).toBe('');
   });
 
-  it('supports Supervisor Public CV Visibility opt-in and withdrawal in SupervisorFullProfileEditor', async () => {
+  it('enforces Always-Public Replace-Only CV UI with no private/public toggle in SupervisorFullProfileEditor', async () => {
     const { SupervisorFullProfileEditor } = await import(
       '../components/SupervisorFullProfileEditor'
     );
@@ -658,7 +658,90 @@ describe('ANVESHAN Direct Public Profile Update & Secret Key UI', () => {
       has_cv: true,
       cv_filename: 'neha_cv.pdf',
       cv_version_number: 1,
-      cv_review_status: 'UPLOADED',
+      cv_review_status: 'APPROVED',
+      cv_is_public_opted_in: true,
+      cv_has_approved_version: true,
+      cv_is_publicly_accessible: true,
+      is_public_visible: true,
+      is_qualifications_public: true,
+      is_interests_public: true,
+      is_achievements_public: true,
+      is_identifiers_public: true,
+      is_projects_public: true,
+      is_ip_public: true,
+      is_awards_public: true,
+      is_historical_scholars_public: true,
+    };
+
+    render(
+      <SupervisorFullProfileEditor
+        csrfToken="csrf-cv-1"
+        initialWorkspace={baseWs}
+        onSessionExpired={vi.fn()}
+        onProfileSaved={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Achievements & CV/i }));
+    const cvSection = await screen.findByTestId('editor-cv-section');
+    expect(cvSection).toBeInTheDocument();
+    expect(cvSection).toHaveTextContent(/Always Public/i);
+    expect(cvSection).toHaveTextContent(/neha_cv\.pdf/i);
+    expect(screen.getByRole('button', { name: /Replace CV/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Request Public Display/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Withdraw Public Opt-In/i })).not.toBeInTheDocument();
+  });
+
+  it('restores active editor session across page reload without re-entering Secret Key and clears on logout', async () => {
+    window.sessionStorage.clear();
+
+    const verifySpy = vi
+      .spyOn(anveshanService, 'verifyPublicSupervisorProfileKey')
+      .mockResolvedValue({
+        verified: true,
+        csrf_token: 'csrf-reload-persist-1',
+        expires_at: null,
+        edit_state: {
+          supervisor_id: 'sup-reload-1',
+          full_name: 'Dr. Reload Test',
+          designation: 'Professor',
+          session_expires_at: null,
+          academic_qualifications: 'Ph.D.',
+          research_expertise: 'Systems',
+          research_interests: 'Distributed Systems',
+          public_bio: 'Bio',
+          research_achievements: 'Award',
+          subject_id: null,
+          subject_name: null,
+          research_centre_id: null,
+          research_centre_name: null,
+          subjects: [],
+          research_centres: [],
+        },
+      });
+
+    const wsSpy = vi.spyOn(anveshanService, 'getFullProfileEditorWorkspace').mockResolvedValue({
+      supervisor_id: 'sup-reload-1',
+      full_name: 'Dr. Reload Test',
+      faculty_category: 'SUPERVISOR',
+      session_expires_at: null,
+      publications: [],
+      projects: [],
+      patents: [],
+      copyrights: [],
+      consultancies: [],
+      awards: [],
+      fellowships: [],
+      memberships: [],
+      historical_scholars: [],
+      scholars: [],
+      subjects: [],
+      research_centres: [],
+      research_areas: [],
+      research_keywords: [],
+      has_photo: false,
+      is_photo_public: false,
+      has_cv: false,
       cv_is_public_opted_in: false,
       cv_has_approved_version: false,
       cv_is_publicly_accessible: false,
@@ -671,42 +754,71 @@ describe('ANVESHAN Direct Public Profile Update & Secret Key UI', () => {
       is_ip_public: false,
       is_awards_public: false,
       is_historical_scholars_public: false,
-    };
+    });
 
-    const optSpy = vi
-      .spyOn(anveshanService, 'setEditorCvVisibility')
-      .mockResolvedValueOnce({
-        ...baseWs,
-        cv_is_public_opted_in: true,
-        cv_review_status: 'SUBMITTED',
-      })
-      .mockResolvedValueOnce({
-        ...baseWs,
-        cv_is_public_opted_in: false,
-        cv_review_status: 'SUBMITTED',
-      });
+    const logoutSpy = vi
+      .spyOn(anveshanService, 'logoutPublicProfileEditorSession')
+      .mockResolvedValue(undefined);
 
-    render(
-      <SupervisorFullProfileEditor
-        csrfToken="csrf-cv-1"
-        initialWorkspace={baseWs}
-        onSessionExpired={vi.fn()}
-        onProfileSaved={vi.fn()}
+    const firstRender = render(
+      <PublicProfileUpdateModal
+        idOrSlug="dr-reload-test"
+        supervisorName="Dr. Reload Test"
+        isOpen={true}
+        onClose={vi.fn()}
+        onProfileUpdated={vi.fn()}
       />
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /Achievements & CV/i }));
-    expect(await screen.findByTestId('editor-cv-section')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Request Public Display/i }));
-    await waitFor(() => {
-      expect(optSpy).toHaveBeenCalledWith('csrf-cv-1', true);
+    fireEvent.change(await screen.findByLabelText(/Employee ID/i), {
+      target: { value: 'EMP-9001' },
     });
-    expect(await screen.findByText(/Public Display Requested/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Withdraw Public Opt-In/i }));
-    await waitFor(() => {
-      expect(optSpy).toHaveBeenCalledWith('csrf-cv-1', false);
+    fireEvent.change(screen.getByLabelText(/8-Character Secret Key/i), {
+      target: { value: 'Key12345' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /Verify & Continue/i }));
+
+    expect(
+      await screen.findByText(/Editing session active until you log out or your Secret Key is revoked or regenerated/i)
+    ).toBeInTheDocument();
+    expect(verifySpy).toHaveBeenCalledTimes(1);
+
+    // Simulate page reload by unmounting and remounting PublicProfileUpdateModal
+    firstRender.unmount();
+
+    const secondRender = render(
+      <PublicProfileUpdateModal
+        idOrSlug="dr-reload-test"
+        supervisorName="Dr. Reload Test"
+        isOpen={true}
+        onClose={vi.fn()}
+        onProfileUpdated={vi.fn()}
+      />
+    );
+
+    // Editor workspace is restored automatically without asking for Secret Key again
+    expect(await screen.findByTestId('supervisor-full-profile-editor')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/8-Character Secret Key/i)).not.toBeInTheDocument();
+    expect(verifySpy).toHaveBeenCalledTimes(1);
+    expect(wsSpy).toHaveBeenCalledWith('csrf-reload-persist-1');
+
+    // Explicit logout clears sessionStorage and terminates session
+    fireEvent.click(screen.getByRole('button', { name: /Close profile update modal/i }));
+    await waitFor(() => {
+      expect(logoutSpy).toHaveBeenCalledWith('csrf-reload-persist-1');
+    });
+    secondRender.unmount();
+
+    // Reopening after explicit logout requires Secret Key again
+    render(
+      <PublicProfileUpdateModal
+        idOrSlug="dr-reload-test"
+        supervisorName="Dr. Reload Test"
+        isOpen={true}
+        onClose={vi.fn()}
+        onProfileUpdated={vi.fn()}
+      />
+    );
+    expect(await screen.findByLabelText(/8-Character Secret Key/i)).toBeInTheDocument();
   });
 });

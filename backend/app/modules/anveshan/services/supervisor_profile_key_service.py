@@ -6,9 +6,10 @@ Security invariants:
 - 8-char alphanumeric Secret Keys (A-Z, a-z, 0-9) generated via `secrets.choice`.
 - Stored strictly as salted HMAC-SHA256 using `settings.SECRET_KEY` (never plaintext).
 - Never logged in audit logs, application logs, or error messages.
-- Purpose-scoped, short-lived JWT (`iss="vyasa-anveshan-profile-edit"`) stored in an
+- Purpose-scoped JWT (`iss="vyasa-anveshan-profile-edit"`) stored in an
   HttpOnly cookie + double-submit CSRF header (`X-Anveshan-Edit-Csrf`), bound to
-  `supervisor_id`, `key_version`, and `active_session_jti`.
+  `supervisor_id`, `key_version`, and `active_session_jti`, valid until explicit
+  logout or Manager revocation/regeneration.
 - Rate limiting & temporary lockout on repeated failed verification attempts.
 - Manager-only key management (`require_phd_manager` excludes `super_admin`).
 """
@@ -55,7 +56,6 @@ SECRET_KEY_LENGTH = 8
 EDIT_SESSION_COOKIE_NAME = "anveshan_sup_edit_session"
 EDIT_SESSION_ISSUER = "vyasa-anveshan-profile-edit"
 EDIT_SESSION_PURPOSE = "anveshan_supervisor_profile_edit"
-EDIT_SESSION_TTL_MINUTES = 15
 
 MAX_FAILED_VERIFICATIONS = 5
 VERIFICATION_WINDOW_MINUTES = 15
@@ -189,8 +189,7 @@ def _create_edit_session_token(
     jti: str,
     csrf_token: str,
     now: datetime,
-) -> Tuple[str, datetime]:
-    expires_at = now + timedelta(minutes=EDIT_SESSION_TTL_MINUTES)
+) -> str:
     payload = {
         "iss": EDIT_SESSION_ISSUER,
         "purpose": EDIT_SESSION_PURPOSE,
@@ -199,10 +198,8 @@ def _create_edit_session_token(
         "jti": jti,
         "csrf": csrf_token,
         "iat": now,
-        "exp": expires_at,
     }
-    token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-    return token, expires_at
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
 def _decode_edit_session_token(token: str) -> Optional[dict]:
@@ -551,7 +548,7 @@ class SupervisorProfileKeyService:
         employee_id: str,
         secret_key: str,
         audit_meta: RequestAuditMeta,
-    ) -> Tuple[str, str, datetime, PublicProfileEditStateOut]:
+    ) -> Tuple[str, str, Optional[datetime], PublicProfileEditStateOut]:
         now = datetime.now(timezone.utc)
         origin_ip = (audit_meta.ip_address or "unknown").strip() or "unknown"
 
@@ -645,10 +642,10 @@ class SupervisorProfileKeyService:
                 )
             raise ProfileVerificationUnauthorizedError("Invalid Employee ID or Secret Key.")
 
-        # Success: reset lockout counters & mint purpose-specific limited session
+        # Success: reset lockout counters & mint purpose-specific session (valid until logout or key revocation/regeneration)
         jti = uuid.uuid4().hex
         csrf_token = secrets.token_urlsafe(24)
-        session_token, expires_at = _create_edit_session_token(
+        session_token = _create_edit_session_token(
             supervisor_id=sup.id,
             key_version=key_row.key_version,
             jti=jti,
@@ -661,7 +658,7 @@ class SupervisorProfileKeyService:
         key_row.locked_until = None
         key_row.last_verified_at = now
         key_row.active_session_jti = jti
-        key_row.active_session_expires_at = expires_at
+        key_row.active_session_expires_at = None
         _origin_throttle.clear_prefix(f"ip_sup:{origin_ip}:{sup.id}")
 
         _audit_profile_key_event(
@@ -677,8 +674,8 @@ class SupervisorProfileKeyService:
         )
         db.commit()
 
-        edit_state = cls._build_edit_state(db, sup=sup, session_expires_at=expires_at)
-        return session_token, csrf_token, expires_at, edit_state
+        edit_state = cls._build_edit_state(db, sup=sup, session_expires_at=None)
+        return session_token, csrf_token, None, edit_state
 
     @classmethod
     def authenticate_edit_session(
@@ -687,7 +684,7 @@ class SupervisorProfileKeyService:
         *,
         session_token: Optional[str],
         csrf_header: Optional[str],
-    ) -> Tuple[PhdSupervisor, AnveshanSupervisorProfileKey, datetime]:
+    ) -> Tuple[PhdSupervisor, AnveshanSupervisorProfileKey, Optional[datetime]]:
         if not session_token:
             raise ProfileVerificationUnauthorizedError(
                 "Profile editing session missing or expired. Please verify your credentials again."
@@ -736,13 +733,7 @@ class SupervisorProfileKeyService:
                 "Editing session has been superseded or closed. Please verify again."
             )
 
-        now = datetime.now(timezone.utc)
-        exp_dt = _ensure_utc(key_row.active_session_expires_at)
-        if exp_dt is None or exp_dt <= now:
-            raise ProfileVerificationUnauthorizedError(
-                "Profile editing session has expired. Please verify your credentials again."
-            )
-        return sup, key_row, exp_dt
+        return sup, key_row, None
 
     @classmethod
     def _build_edit_state(
@@ -750,7 +741,7 @@ class SupervisorProfileKeyService:
         db: Session,
         *,
         sup: PhdSupervisor,
-        session_expires_at: datetime,
+        session_expires_at: Optional[datetime] = None,
     ) -> PublicProfileEditStateOut:
         pub = db.scalar(
             select(AnveshanPublicProfile).where(
@@ -782,13 +773,19 @@ class SupervisorProfileKeyService:
             designation=sup.designation,
             session_expires_at=session_expires_at,
             academic_qualifications=(
-                (pub.academic_qualifications if pub else None) or sup.academic_qualifications
+                sup.academic_qualifications
+                if sup.academic_qualifications is not None
+                else (pub.academic_qualifications if pub else None)
             ),
             research_expertise=(
-                (pub.research_expertise if pub else None) or sup.research_expertise
+                sup.research_expertise
+                if sup.research_expertise is not None
+                else (pub.research_expertise if pub else None)
             ),
             research_interests=(
-                (pub.research_interests if pub else None) or sup.research_interests
+                sup.research_interests
+                if sup.research_interests is not None
+                else (pub.research_interests if pub else None)
             ),
             public_bio=pub.public_bio if pub else None,
             research_achievements=pub.research_achievements if pub else None,
@@ -876,6 +873,10 @@ class SupervisorProfileKeyService:
             target_type=(locked_sup.faculty_category or "SUPERVISOR"),
             target_id=locked_sup.id,
         )
+        pub.is_public_visible = True
+        pub.is_qualifications_public = True
+        pub.is_interests_public = True
+        pub.is_achievements_public = True
 
         if "academic_qualifications" in fields:
             locked_sup.academic_qualifications = payload.academic_qualifications

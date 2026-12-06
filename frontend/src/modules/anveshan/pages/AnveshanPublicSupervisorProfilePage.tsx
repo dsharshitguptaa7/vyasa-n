@@ -9,7 +9,7 @@ import {
   ProfileWorkspaceSectionItem,
   ProfileWorkspaceType,
 } from '../components/AnveshanPublicProfileWorkspace';
-import { PublicProfileUpdateModal } from '../components/PublicProfileUpdateModal';
+import { PublicProfileUpdateModal, readStoredEditorCsrf } from '../components/PublicProfileUpdateModal';
 import { anveshanService } from '../services/anveshanService';
 import { PublicSupervisorProfile } from '../types/publicRepository';
 import { SCHOLAR_STATUS_LABELS } from '../types/scholars';
@@ -79,7 +79,9 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
   sidebarTestId = 'main-profile-nav',
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(() =>
+    Boolean(allowSelfUpdate && idOrSlug && readStoredEditorCsrf(idOrSlug))
+  );
 
   const visibleSections = useMemo<ProfileWorkspaceSectionItem<PortfolioSectionId>[]>(() => {
     if (!profile) return [];
@@ -188,7 +190,7 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
         id: 'cv',
         label: 'CV & Documents',
         icon: 'cv',
-        description: 'Manager-approved public Curriculum Vitae and academic documents.',
+        description: 'Public Academic Curriculum Vitae (PDF).',
         available: Boolean(profile.has_public_cv),
       },
     ];
@@ -926,12 +928,12 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="font-semibold text-sm text-slate-900">
-                          Approved Academic Curriculum Vitae (PDF)
+                          Academic Curriculum Vitae (PDF)
                         </div>
                         <div className="mt-0.5 text-xs text-slate-600">
                           {profile.public_cv_updated_at
-                            ? `Last approved update: ${new Date(profile.public_cv_updated_at).toLocaleDateString()}`
-                            : 'Approved for public academic viewing.'}
+                            ? `Last updated: ${new Date(profile.public_cv_updated_at).toLocaleDateString()}`
+                            : 'Published for public academic viewing.'}
                         </div>
                       </div>
                       <a
@@ -940,13 +942,13 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                         rel="noreferrer"
                         className="vyasa-btn vyasa-btn--primary vyasa-btn--sm"
                       >
-                        Download / View Approved CV &rarr;
+                        Download / View CV &rarr;
                       </a>
                     </div>
                   ) : (
                     <EmptyState
-                      title="No public CV or documents available"
-                      description="Only Manager-approved and publicly opted-in academic CVs are accessible here."
+                      title="No public CV available"
+                      description="This supervisor has not uploaded an Academic CV yet."
                     />
                   )}
                 </section>

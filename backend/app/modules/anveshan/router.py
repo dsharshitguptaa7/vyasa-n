@@ -85,7 +85,6 @@ from app.modules.anveshan.profile_key_schemas import (
 )
 from app.modules.anveshan.services.supervisor_profile_key_service import (
     EDIT_SESSION_COOKIE_NAME,
-    EDIT_SESSION_TTL_MINUTES,
     ProfileVerificationRateLimitError,
     ProfileVerificationUnauthorizedError,
     SupervisorProfileKeyService,
@@ -1539,14 +1538,14 @@ async def upload_supervisor_cv_version(
     sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
     db: Session = Depends(get_db),
 ):
-    """Uploads a new Academic CV version (PDF-only <= 10 MB) without displacing the approved CV."""
+    """Uploads or replaces the Academic CV (PDF-only <= 10 MB, automatically published)."""
     raw = await read_bounded_upload(file, PDF_MAX_BYTES, "Academic CV")
     data = SupervisorDocumentService.upload_cv_version(
         db, sup_actor, raw, file.filename, notes, get_request_audit_meta(request)
     )
     return ApiResponse(
         success=True,
-        message="Academic CV version uploaded.",
+        message="Academic CV uploaded and published.",
         data=data,
     )
 
@@ -2046,7 +2045,6 @@ def verify_public_supervisor_profile_key(
     response.set_cookie(
         key=EDIT_SESSION_COOKIE_NAME,
         value=session_token,
-        max_age=EDIT_SESSION_TTL_MINUTES * 60,
         httponly=True,
         samesite="lax",
         secure=is_prod,
@@ -2054,7 +2052,7 @@ def verify_public_supervisor_profile_key(
     )
     return ApiResponse(
         success=True,
-        message="Identity verified. Limited profile editing session started.",
+        message="Identity verified. Profile editing session started.",
         data=PublicProfileVerifyOut(
             verified=True,
             csrf_token=csrf_token,
@@ -2141,8 +2139,12 @@ def logout_public_profile_editor_session(
         )
     except ProfileVerificationUnauthorizedError:
         pass
+    is_prod = (settings.NODE_ENV or "development").strip().lower() in ("production", "prod")
     response.delete_cookie(
         key=EDIT_SESSION_COOKIE_NAME,
+        httponly=True,
+        samesite="lax",
+        secure=is_prod,
         path="/api/modules/anveshan/public/profile-editor",
     )
     return ApiResponse(
@@ -2323,6 +2325,37 @@ def get_editor_photo(
     )
 
 
+@router.patch(
+    "/public/profile-editor/photo/visibility",
+    response_model=ApiResponse[SupervisorFullEditorWorkspaceOut],
+)
+def set_editor_photo_visibility(
+    payload: SupervisorPhotoVisibilityRequest,
+    request: Request,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    data = _run_editor_call(
+        lambda: SupervisorProfileExtendedService.set_editor_photo_visibility(
+            db,
+            session_token=edit_session,
+            csrf_header=x_anveshan_edit_csrf,
+            is_photo_public=payload.is_photo_public,
+            audit_meta=get_request_audit_meta(request),
+        )
+    )
+    return ApiResponse(
+        success=True,
+        message=(
+            "Profile photograph is now visible on your public profile."
+            if payload.is_photo_public
+            else "Profile photograph is now hidden from your public profile."
+        ),
+        data=data,
+    )
+
+
 @router.post(
     "/public/profile-editor/cv",
     response_model=ApiResponse[SupervisorFullEditorWorkspaceOut],
@@ -2345,7 +2378,7 @@ async def upload_editor_cv(
             audit_meta=get_request_audit_meta(request),
         )
     )
-    return ApiResponse(success=True, message="Academic CV uploaded privately.", data=data)
+    return ApiResponse(success=True, message="Academic CV uploaded and published.", data=data)
 
 
 @router.get("/public/profile-editor/cv")

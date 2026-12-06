@@ -1041,6 +1041,18 @@ export const anveshanService = {
     return unwrap(res, 'Unable to upload profile photograph.');
   },
 
+  async setEditorPhotoVisibility(
+    csrfToken: string,
+    isPhotoPublic: boolean
+  ): Promise<SupervisorFullEditorWorkspace> {
+    const res = await apiClient.patch<SupervisorFullEditorWorkspace>(
+      `${ANVESHAN_BASE}/public/profile-editor/photo/visibility`,
+      { is_photo_public: isPhotoPublic },
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to update photograph visibility.');
+  },
+
   async uploadEditorCv(
     csrfToken: string,
     file: File

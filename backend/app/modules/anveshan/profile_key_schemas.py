@@ -72,7 +72,7 @@ class PublicProfileEditStateOut(BaseModel):
     supervisor_id: uuid.UUID
     full_name: str
     designation: Optional[str] = None
-    session_expires_at: datetime
+    session_expires_at: Optional[datetime] = None
     academic_qualifications: Optional[str] = None
     research_expertise: Optional[str] = None
     research_interests: Optional[str] = None
@@ -89,7 +89,7 @@ class PublicProfileEditStateOut(BaseModel):
 class PublicProfileVerifyOut(BaseModel):
     verified: bool = True
     csrf_token: str
-    expires_at: datetime
+    expires_at: Optional[datetime] = None
     edit_state: PublicProfileEditStateOut
 
 

@@ -38,7 +38,6 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
   // CV form state
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [cvNotes, setCvNotes] = useState('');
-  const [cvOptInConfirm, setCvOptInConfirm] = useState(false);
 
   // Vault form state
   const [vaultCategory, setVaultCategory] =
@@ -139,44 +138,9 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
       setCvDoc(updated);
       setCvFile(null);
       setCvNotes('');
-      setFeedback('New Academic CV version uploaded. Submit it for Manager review when ready.');
+      setFeedback('Academic CV uploaded and published to your public profile.');
     } catch (err) {
       setError(extractErr(err, 'Failed to upload Academic CV.'));
-    } finally {
-      setBusyKey(null);
-    }
-  };
-
-  const handleCvSubmit = async (versionId: string) => {
-    setBusyKey(`cv-sub-${versionId}`);
-    setError(null);
-    setFeedback(null);
-    try {
-      await anveshanService.submitSupervisorCvVersion(versionId);
-      await loadAll();
-      setFeedback('Academic CV version submitted for Manager review.');
-    } catch (err) {
-      setError(extractErr(err, 'Failed to submit Academic CV version.'));
-    } finally {
-      setBusyKey(null);
-    }
-  };
-
-  const handleCvVisibilityConfirm = async (nextOptIn: boolean) => {
-    setBusyKey('cv-vis');
-    setError(null);
-    setFeedback(null);
-    try {
-      const updated = await anveshanService.setSupervisorCvVisibility(nextOptIn);
-      setCvDoc(updated);
-      setCvOptInConfirm(false);
-      setFeedback(
-        nextOptIn
-          ? 'Public Academic CV opt-in enabled (served publicly only when an approved version and public profile are active).'
-          : 'Public Academic CV opt-in disabled immediately.',
-      );
-    } catch (err) {
-      setError(extractErr(err, 'Failed to update Academic CV visibility.'));
     } finally {
       setBusyKey(null);
     }
@@ -337,12 +301,12 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Academic CV (PDF Only)</h2>
             <p className="text-xs text-slate-500">
-              Maximum 10 MB. Public download requires both Manager approval and your explicit opt-in.
+              Maximum 10 MB. Uploaded CVs are automatically public; replacing your CV updates the public file immediately.
             </p>
           </div>
           {cvDoc && (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-              Public Opt-In: {cvDoc.is_public_opted_in ? 'ON' : 'OFF'}
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              Always Public
             </span>
           )}
         </div>
@@ -379,7 +343,7 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
               disabled={busyKey === 'cv-upload'}
               className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
             >
-              {busyKey === 'cv-upload' ? 'Uploading...' : 'Upload New CV Version'}
+              {busyKey === 'cv-upload' ? 'Uploading...' : cvDoc ? 'Replace CV' : 'Upload CV'}
             </button>
           </div>
         </form>
@@ -388,43 +352,13 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-xs">
               <div>
-                <span className="font-medium text-slate-800">Approved Version:</span>{' '}
+                <span className="font-medium text-slate-800">Current Public CV:</span>{' '}
                 {cvDoc.current_approved_version
                   ? `v${cvDoc.current_approved_version.version_number} (${cvDoc.current_approved_version.original_filename})`
-                  : 'None approved yet'}
+                  : cvDoc.latest_version
+                    ? `v${cvDoc.latest_version.version_number} (${cvDoc.latest_version.original_filename})`
+                    : 'None uploaded yet'}
               </div>
-              {!cvOptInConfirm ? (
-                <button
-                  type="button"
-                  onClick={() => setCvOptInConfirm(true)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  {cvDoc.is_public_opted_in
-                    ? 'Disable Public CV Visibility'
-                    : 'Enable Public CV Visibility'}
-                </button>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="text-amber-800">
-                    Confirm {cvDoc.is_public_opted_in ? 'hiding' : 'making public'} your approved CV?
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busyKey === 'cv-vis'}
-                    onClick={() => handleCvVisibilityConfirm(!cvDoc.is_public_opted_in)}
-                    className="rounded bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white"
-                  >
-                    Confirm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCvOptInConfirm(false)}
-                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )}
             </div>
 
             {cvDoc.versions.length > 0 && (
@@ -437,23 +371,10 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
                     <div>
                       <span className="font-semibold">v{ver.version_number}</span> ·{' '}
                       {ver.original_filename} ({formatBytes(ver.file_size_bytes)}) ·{' '}
-                      <span className="font-medium text-indigo-700">{ver.review_status}</span>
-                      {ver.review_comment && (
-                        <div className="mt-0.5 text-[11px] text-slate-600">
-                          Review note: {ver.review_comment}
-                        </div>
-                      )}
+                      <span className="font-medium text-indigo-700">
+                        {ver.review_status === 'APPROVED' ? 'Current Public' : ver.review_status}
+                      </span>
                     </div>
-                    {ver.review_status === 'UPLOADED' && (
-                      <button
-                        type="button"
-                        disabled={busyKey === `cv-sub-${ver.id}`}
-                        onClick={() => handleCvSubmit(ver.id)}
-                        className="rounded border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
-                      >
-                        Submit for Review
-                      </button>
-                    )}
                   </li>
                 ))}
               </ul>

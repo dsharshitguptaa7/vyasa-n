@@ -107,13 +107,13 @@ describe('ANVESHAN Phase 2 — Photo, CV & Document Vault UI', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders Photo, CV opt-in confirmation, and all 7 Vault categories', async () => {
+  it('renders Photo, Always-Public Replace-Only CV, and all 7 Vault categories', async () => {
     vi.spyOn(anveshanService, 'getSupervisorPhotoStatus').mockResolvedValue(null);
-    vi.spyOn(anveshanService, 'getSupervisorCv').mockResolvedValue(sampleCvDoc);
+    vi.spyOn(anveshanService, 'getSupervisorCv').mockResolvedValue({
+      ...sampleCvDoc,
+      is_public_opted_in: true,
+    });
     vi.spyOn(anveshanService, 'listSupervisorVaultDocuments').mockResolvedValue([]);
-    const visSpy = vi
-      .spyOn(anveshanService, 'setSupervisorCvVisibility')
-      .mockResolvedValue({ ...sampleCvDoc, is_public_opted_in: true });
 
     render(<SupervisorDocumentsWorkspace />);
 
@@ -127,13 +127,10 @@ describe('ANVESHAN Phase 2 — Photo, CV & Document Vault UI', () => {
     const catSelect = screen.getByLabelText(/Document Category/i) as HTMLSelectElement;
     expect(catSelect.options.length).toBe(7);
 
-    // Explicit CV public visibility toggle confirmation
-    fireEvent.click(screen.getByRole('button', { name: /Enable Public CV Visibility/i }));
-    fireEvent.click(screen.getByRole('button', { name: /^Confirm$/i }));
-
-    await waitFor(() => {
-      expect(visSpy).toHaveBeenCalledWith(true);
-    });
+    // CV is Always Public with Replace CV button and no private/public toggle
+    expect(screen.getByText('Always Public')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Replace CV/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Enable Public CV Visibility/i })).not.toBeInTheDocument();
   });
 
   it('allows Manager to approve submitted CV and archive approved version', async () => {

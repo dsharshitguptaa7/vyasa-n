@@ -151,7 +151,12 @@ class AnveshanResearcherService:
                     else ("PUBLIC" if pub.is_public_visible else "PRIVATE")
                 )
                 missing_fields: List[str] = []
-                qual_val = ((pub.academic_qualifications if pub else None) or sup_raw.academic_qualifications or "").strip()
+                qual_val = (
+            sup_raw.academic_qualifications
+            if sup_raw.academic_qualifications is not None
+            else (pub.academic_qualifications if pub else None)
+            or ""
+        ).strip()
                 int_val = ((pub.research_interests if pub else None) or sup_raw.research_interests or "").strip()
                 if not qual_val:
                     missing_fields.append("academic_qualifications")
@@ -190,7 +195,7 @@ class AnveshanResearcherService:
                     public_slug=pub.public_slug if pub else None,
                     superannuation_review_required=bool(sup_raw.superannuation_review_required),
                     effective_superannuation_date=sup_raw.effective_superannuation_date or sup_raw.date_of_superannuation,
-                    photo_url=sup_raw.photo_url,
+                    photo_url=sup_raw.photo_url or (pub.public_photo_url if pub else None),
                     updated_at=sup_raw.updated_at,
                 )
             )
@@ -428,7 +433,7 @@ class AnveshanResearcherService:
                 "research_centre_id": str(sup.research_centre_id) if sup.research_centre_id else None,
                 "research_centre_name": detail.research_centre_name,
                 "campus_or_college": detail.campus_or_college or detail.research_centre_campus,
-                "photo_url": sup.photo_url,
+                "photo_url": sup.photo_url or (pub_row.public_photo_url if pub_row else None),
                 "is_active": sup.is_active,
                 "scopus_verification_status": sc_prof.verification_status,
                 "verified_scopus_id": sc_prof.verified_scopus_id,

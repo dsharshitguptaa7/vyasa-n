@@ -131,6 +131,25 @@ class SupervisorProfileExtendedService:
     """Comprehensive 9-section academic & research profile editor service."""
 
     @staticmethod
+    def _ensure_supervisor_self_published(
+        db: Session, sup: PhdSupervisor
+    ) -> tuple[AnveshanPublicProfile, AnveshanSupervisorProfileDetail]:
+        pub, _ = AnveshanPublicRepositoryService._get_or_create_public_row(
+            db, target_type=(sup.faculty_category or "SUPERVISOR"), target_id=sup.id
+        )
+        pub.is_public_visible = True
+        pub.is_qualifications_public = True
+        pub.is_interests_public = True
+        pub.is_achievements_public = True
+        detail = SupervisorProfileExtendedService._get_or_create_detail(db, sup.id)
+        detail.is_identifiers_public = True
+        detail.is_projects_public = True
+        detail.is_ip_public = True
+        detail.is_awards_public = True
+        detail.is_historical_scholars_public = True
+        return pub, detail
+
+    @staticmethod
     def _get_or_create_detail(
         db: Session, supervisor_id: uuid.UUID
     ) -> AnveshanSupervisorProfileDetail:
@@ -418,7 +437,7 @@ class SupervisorProfileExtendedService:
         db: Session,
         *,
         sup: PhdSupervisor,
-        session_expires_at: datetime,
+        session_expires_at: Optional[datetime] = None,
     ) -> SupervisorFullEditorWorkspaceOut:
         pub = db.scalar(
             select(AnveshanPublicProfile).where(
@@ -482,6 +501,16 @@ class SupervisorProfileExtendedService:
         is_pub_visible = bool(pub and pub.is_public_visible)
         is_photo_pub = bool(pub and pub.is_photo_public)
         has_photo = bool(photo_doc and photo_doc.current_approved_version_id)
+        photo_ver = (
+            db.scalar(
+                select(AnveshanSupervisorDocumentVersion).where(
+                    AnveshanSupervisorDocumentVersion.id == photo_doc.current_approved_version_id
+                )
+            )
+            if has_photo and photo_doc
+            else None
+        )
+        photo_preview_ver = photo_ver.version_number if photo_ver else 1
 
         projects = db.scalars(
             select(AnveshanSupervisorProject)
@@ -533,7 +562,11 @@ class SupervisorProfileExtendedService:
             research_centre_name=rc.name if rc else None,
             has_photo=has_photo,
             is_photo_public=is_photo_pub,
-            photo_preview_url="/api/modules/anveshan/public/profile-editor/photo" if has_photo else None,
+            photo_preview_url=(
+                f"/api/modules/anveshan/public/profile-editor/photo?v={photo_preview_ver}"
+                if has_photo
+                else None
+            ),
             subjects=[
                 EditorOptionItemOut(id=s.id, name=s.name, code=s.code)
                 for s in active_subjects
@@ -550,13 +583,19 @@ class SupervisorProfileExtendedService:
             primary_research_area=detail.primary_research_area if detail else None,
             research_areas=list(detail.research_areas_list or []) if detail else [],
             academic_qualifications=(
-                (pub.academic_qualifications if pub else None) or sup.academic_qualifications
+                sup.academic_qualifications
+                if sup.academic_qualifications is not None
+                else (pub.academic_qualifications if pub else None)
             ),
             research_expertise=(
-                (pub.research_expertise if pub else None) or sup.research_expertise
+                sup.research_expertise
+                if sup.research_expertise is not None
+                else (pub.research_expertise if pub else None)
             ),
             research_interests=(
-                (pub.research_interests if pub else None) or sup.research_interests
+                sup.research_interests
+                if sup.research_interests is not None
+                else (pub.research_interests if pub else None)
             ),
             research_keywords=list(detail.research_keywords_list or []) if detail else [],
             public_bio=pub.public_bio if pub else None,
@@ -663,13 +702,12 @@ class SupervisorProfileExtendedService:
             cv_version_number=cv_latest_ver.version_number if cv_latest_ver else None,
             cv_review_status=cv_latest_ver.review_status if cv_latest_ver else None,
             cv_review_comment=cv_latest_ver.review_comment if cv_latest_ver else None,
-            cv_is_public_opted_in=bool(cv_doc and cv_doc.is_public_opted_in),
-            cv_has_approved_version=bool(cv_doc and cv_doc.current_approved_version_id),
+            cv_is_public_opted_in=bool(cv_doc and (cv_doc.current_approved_version_id or cv_doc.latest_version_id)),
+            cv_has_approved_version=bool(cv_doc and (cv_doc.current_approved_version_id or cv_doc.latest_version_id)),
             cv_is_publicly_accessible=bool(
                 is_pub_visible
                 and cv_doc
-                and cv_doc.is_public_opted_in
-                and cv_doc.current_approved_version_id
+                and (cv_doc.current_approved_version_id or cv_doc.latest_version_id)
             ),
             cv_last_updated_at=cv_latest_ver.created_at if cv_latest_ver else None,
             is_public_visible=is_pub_visible,
@@ -721,6 +759,7 @@ class SupervisorProfileExtendedService:
             locked_sup.subject_id = payload.subject_id
         if "research_centre_id" in fields:
             locked_sup.research_centre_id = payload.research_centre_id
+        cls._ensure_supervisor_self_published(db, locked_sup)
 
         _audit_profile_key_event(
             db,
@@ -751,10 +790,7 @@ class SupervisorProfileExtendedService:
         )
         if not locked_sup:
             raise PhdNotFoundError("Supervisor record not found.")
-        pub, _ = AnveshanPublicRepositoryService._get_or_create_public_row(
-            db, target_type=(locked_sup.faculty_category or "SUPERVISOR"), target_id=locked_sup.id
-        )
-        detail = cls._get_or_create_detail(db, locked_sup.id)
+        pub, detail = cls._ensure_supervisor_self_published(db, locked_sup)
         fields = payload.model_fields_set
 
         if "primary_research_area" in fields:
@@ -796,7 +832,7 @@ class SupervisorProfileExtendedService:
         sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
             db, session_token=session_token, csrf_header=csrf_header
         )
-        detail = cls._get_or_create_detail(db, sup.id)
+        _, detail = cls._ensure_supervisor_self_published(db, sup)
         fields = payload.model_fields_set
         if "orcid" in fields:
             detail.orcid = payload.orcid
@@ -831,10 +867,7 @@ class SupervisorProfileExtendedService:
         sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
             db, session_token=session_token, csrf_header=csrf_header
         )
-        pub, _ = AnveshanPublicRepositoryService._get_or_create_public_row(
-            db, target_type=(sup.faculty_category or "SUPERVISOR"), target_id=sup.id
-        )
-        detail = cls._get_or_create_detail(db, sup.id)
+        pub, detail = cls._ensure_supervisor_self_published(db, sup)
         fields = payload.model_fields_set
         if "research_achievements" in fields:
             pub.research_achievements = payload.research_achievements
@@ -933,12 +966,14 @@ class SupervisorProfileExtendedService:
             doc.latest_version_id = ver.id
             doc.current_approved_version_id = ver.id
 
+            photo_url = f"/api/modules/anveshan/public/supervisors/{sup.id}/photo?v={next_num}"
+            sup.photo_url = photo_url
+            db.add(sup)
+
             pub, _ = AnveshanPublicRepositoryService._get_or_create_public_row(
                 db, target_type=(sup.faculty_category or "SUPERVISOR"), target_id=sup.id
             )
-            pub.public_photo_url = (
-                f"/api/modules/anveshan/public/supervisors/{sup.id}/photo?v={next_num}"
-            )
+            pub.public_photo_url = photo_url
 
             _audit_profile_key_event(
                 db,
@@ -989,60 +1024,41 @@ class SupervisorProfileExtendedService:
         return storage_service.get_file_bytes(ver.storage_key), ver.detected_mime_type, ver.original_filename
 
     @classmethod
-    def set_editor_cv_visibility(
+    def set_editor_photo_visibility(
         cls,
         db: Session,
         *,
         session_token: Optional[str],
         csrf_header: Optional[str],
-        is_public_opted_in: bool,
+        is_photo_public: bool,
         audit_meta: RequestAuditMeta,
     ) -> SupervisorFullEditorWorkspaceOut:
         sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
             db, session_token=session_token, csrf_header=csrf_header
         )
+        pub, _ = AnveshanPublicRepositoryService._get_or_create_public_row(
+            db, target_type=(sup.faculty_category or "SUPERVISOR"), target_id=sup.id
+        )
         doc = db.scalar(
             select(AnveshanSupervisorDocument).where(
                 AnveshanSupervisorDocument.supervisor_id == sup.id,
-                AnveshanSupervisorDocument.document_kind == SupervisorDocumentKind.ACADEMIC_CV.value,
+                AnveshanSupervisorDocument.document_kind == SupervisorDocumentKind.PROFILE_PHOTO.value,
                 AnveshanSupervisorDocument.is_archived.is_(False),
             )
         )
         if not doc:
-            raise PhdNotFoundError("No Academic CV has been uploaded yet.")
-
-        prev_opted = bool(doc.is_public_opted_in)
-        now = datetime.now(timezone.utc)
-        doc.is_public_opted_in = bool(is_public_opted_in)
-        doc.public_opted_in_at = now
-        db.add(doc)
-
-        # When Supervisor requests public display for an UPLOADED draft CV, submit it for Manager review.
-        if is_public_opted_in and doc.latest_version_id:
-            latest_ver = db.scalar(
-                select(AnveshanSupervisorDocumentVersion).where(
-                    AnveshanSupervisorDocumentVersion.id == doc.latest_version_id
-                )
-            )
-            if (
-                latest_ver is not None
-                and latest_ver.review_status == SupervisorDocumentReviewStatus.UPLOADED.value
-            ):
-                latest_ver.review_status = SupervisorDocumentReviewStatus.SUBMITTED.value
-                latest_ver.submitted_at = now
-                db.add(latest_ver)
-
+            raise PhdNotFoundError("No profile photograph has been uploaded yet.")
+        prev = bool(pub.is_photo_public)
+        pub.is_photo_public = bool(is_photo_public)
+        doc.is_public_opted_in = bool(is_photo_public)
+        doc.public_opted_in_at = datetime.now(timezone.utc)
         _audit_profile_key_event(
             db,
-            action="ANVESHAN_SUPERVISOR_EDITOR_CV_VISIBILITY_CHANGED",
+            action="ANVESHAN_SUPERVISOR_EDITOR_PHOTO_VISIBILITY_CHANGED",
             actor_user_id=None,
             entity_id=sup.id,
             audit_meta=audit_meta,
-            details={
-                "document_id": str(doc.id),
-                "previous_is_public_opted_in": prev_opted,
-                "is_public_opted_in": bool(is_public_opted_in),
-            },
+            details={"previous": prev, "is_photo_public": bool(is_photo_public)},
         )
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
@@ -1070,6 +1086,7 @@ class SupervisorProfileExtendedService:
             mime_type="application/pdf",
             max_bytes=PDF_MAX_BYTES,
         )
+        now = datetime.now(timezone.utc)
         try:
             doc = db.scalar(
                 select(AnveshanSupervisorDocument).where(
@@ -1084,7 +1101,8 @@ class SupervisorProfileExtendedService:
                     document_kind=SupervisorDocumentKind.ACADEMIC_CV.value,
                     category=SupervisorDocumentKind.ACADEMIC_CV.value,
                     title="Academic CV",
-                    is_public_opted_in=False,
+                    is_public_opted_in=True,
+                    public_opted_in_at=now,
                     is_archived=False,
                 )
                 db.add(doc)
@@ -1096,6 +1114,10 @@ class SupervisorProfileExtendedService:
                 )
             ).all()
             next_num = max((v.version_number for v in existing_vers), default=0) + 1
+            for ev in existing_vers:
+                if not ev.is_deleted and ev.review_status == SupervisorDocumentReviewStatus.APPROVED.value:
+                    ev.review_status = SupervisorDocumentReviewStatus.SUPERSEDED.value
+                    db.add(ev)
 
             ver = AnveshanSupervisorDocumentVersion(
                 document_id=doc.id,
@@ -1107,13 +1129,20 @@ class SupervisorProfileExtendedService:
                 detected_mime_type="application/pdf",
                 file_size_bytes=len(raw_bytes),
                 sha256_checksum=hashlib.sha256(raw_bytes).hexdigest(),
-                review_status=SupervisorDocumentReviewStatus.UPLOADED.value,
+                review_status=SupervisorDocumentReviewStatus.APPROVED.value,
                 uploaded_by_user_id=sup.user_id,
+                submitted_at=now,
+                reviewed_by_user_id=sup.user_id,
+                reviewed_at=now,
+                review_comment="Direct Supervisor CV upload (Always Public policy).",
             )
             db.add(ver)
             db.flush()
-            # Keep current_approved_version_id untouched so private/unapproved CV never auto-publishes
             doc.latest_version_id = ver.id
+            doc.current_approved_version_id = ver.id
+            doc.is_public_opted_in = True
+            doc.public_opted_in_at = now
+            cls._ensure_supervisor_self_published(db, sup)
 
             _audit_profile_key_event(
                 db,
@@ -1148,11 +1177,12 @@ class SupervisorProfileExtendedService:
                 AnveshanSupervisorDocument.is_archived.is_(False),
             )
         )
-        if not doc or not doc.latest_version_id:
+        target_ver_id = (doc.current_approved_version_id or doc.latest_version_id) if doc else None
+        if not doc or not target_ver_id:
             raise PhdNotFoundError("Academic CV not found.")
         ver = db.scalar(
             select(AnveshanSupervisorDocumentVersion).where(
-                AnveshanSupervisorDocumentVersion.id == doc.latest_version_id,
+                AnveshanSupervisorDocumentVersion.id == target_ver_id,
                 AnveshanSupervisorDocumentVersion.is_deleted.is_(False),
             )
         )
@@ -1173,6 +1203,10 @@ class SupervisorProfileExtendedService:
         sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
             db, session_token=session_token, csrf_header=csrf_header
         )
+        if not is_public_opted_in:
+            raise PhdValidationError(
+                "Academic CV is always public and cannot be set to private."
+            )
         doc = db.scalar(
             select(AnveshanSupervisorDocument).where(
                 AnveshanSupervisorDocument.supervisor_id == sup.id,
@@ -1182,40 +1216,9 @@ class SupervisorProfileExtendedService:
         )
         if not doc:
             raise PhdNotFoundError("No Academic CV has been uploaded yet.")
-
-        prev_opted = bool(doc.is_public_opted_in)
-        now = datetime.now(timezone.utc)
-        doc.is_public_opted_in = bool(is_public_opted_in)
-        doc.public_opted_in_at = now
-        db.add(doc)
-
-        # When Supervisor requests public display for an UPLOADED draft CV, submit it for Manager review.
-        if is_public_opted_in and doc.latest_version_id:
-            latest_ver = db.scalar(
-                select(AnveshanSupervisorDocumentVersion).where(
-                    AnveshanSupervisorDocumentVersion.id == doc.latest_version_id
-                )
-            )
-            if (
-                latest_ver is not None
-                and latest_ver.review_status == SupervisorDocumentReviewStatus.UPLOADED.value
-            ):
-                latest_ver.review_status = SupervisorDocumentReviewStatus.SUBMITTED.value
-                latest_ver.submitted_at = now
-                db.add(latest_ver)
-
-        _audit_profile_key_event(
-            db,
-            action="ANVESHAN_SUPERVISOR_EDITOR_CV_VISIBILITY_CHANGED",
-            actor_user_id=None,
-            entity_id=sup.id,
-            audit_meta=audit_meta,
-            details={
-                "document_id": str(doc.id),
-                "previous_is_public_opted_in": prev_opted,
-                "is_public_opted_in": bool(is_public_opted_in),
-            },
-        )
+        doc.is_public_opted_in = True
+        doc.public_opted_in_at = datetime.now(timezone.utc)
+        cls._ensure_supervisor_self_published(db, sup)
         db.commit()
         return cls._build_workspace(db, sup=sup, session_expires_at=exp_dt)
 
@@ -1298,6 +1301,7 @@ class SupervisorProfileExtendedService:
         )
         db.add(row)
         db.flush()
+        cls._ensure_supervisor_self_published(db, sup)
         _audit_profile_key_event(
             db,
             action="ANVESHAN_SUPERVISOR_PUBLICATION_CREATED",
@@ -1329,6 +1333,7 @@ class SupervisorProfileExtendedService:
         )
         for k, v in payload.model_dump().items():
             setattr(row, k, v)
+        cls._ensure_supervisor_self_published(db, sup)
         _audit_profile_key_event(
             db,
             action="ANVESHAN_SUPERVISOR_PUBLICATION_UPDATED",
@@ -1385,6 +1390,7 @@ class SupervisorProfileExtendedService:
         row = model_cls(supervisor_id=sup.id, **data)  # type: ignore[call-arg]
         db.add(row)
         db.flush()
+        cls._ensure_supervisor_self_published(db, sup)
         _audit_profile_key_event(
             db,
             action=action,
@@ -1416,6 +1422,7 @@ class SupervisorProfileExtendedService:
         row = cls._get_owned_record(db, model_cls, record_id, sup.id, label)
         for k, v in data.items():
             setattr(row, k, v)
+        cls._ensure_supervisor_self_published(db, sup)
         _audit_profile_key_event(
             db,
             action=action,

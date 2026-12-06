@@ -362,7 +362,7 @@ export interface PublicProfileEditState {
   supervisor_id: string;
   full_name: string;
   designation?: string | null;
-  session_expires_at: string;
+  session_expires_at?: string | null;
   academic_qualifications?: string | null;
   research_expertise?: string | null;
   research_interests?: string | null;
@@ -379,7 +379,7 @@ export interface PublicProfileEditState {
 export interface PublicProfileVerifyResponse {
   verified: boolean;
   csrf_token: string;
-  expires_at: string;
+  expires_at?: string | null;
   edit_state: PublicProfileEditState;
 }
 
@@ -528,7 +528,7 @@ export interface SupervisorMembershipItem {
 
 export interface SupervisorFullEditorWorkspace {
   supervisor_id: string;
-  session_expires_at: string;
+  session_expires_at?: string | null;
   full_name: string;
   employee_or_faculty_code?: string | null;
   designation?: string | null;

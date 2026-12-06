@@ -631,28 +631,28 @@ class AnveshanPublicRepositoryService:
                     slug=slug,
                     faculty_category=(sup.faculty_category or "SUPERVISOR"),  # type: ignore[arg-type]
                     full_name=sup.full_name,
-                    photo_url=(pub.public_photo_url or sup.photo_url) if pub.is_photo_public else None,
+                    photo_url=(sup.photo_url or pub.public_photo_url) if pub.is_photo_public else None,
                     designation=sup.designation,
                     department_or_subject=subj_name,
                     campus_or_college=campus_name,
                     research_centre_id=str(rc.id) if rc else None,
                     research_centre_name=rc_name,
                     academic_qualifications=(
-                        (pub.academic_qualifications or sup.academic_qualifications)
-                        if pub.is_qualifications_public
-                        else None
+                        sup.academic_qualifications
+                        if sup.academic_qualifications is not None
+                        else pub.academic_qualifications
                     ),
                     research_interests=(
-                        (pub.research_interests or sup.research_interests)
-                        if pub.is_interests_public
-                        else None
+                        sup.research_interests
+                        if sup.research_interests is not None
+                        else pub.research_interests
                     ),
                     research_expertise=(
-                        (pub.research_expertise or sup.research_expertise)
-                        if pub.is_interests_public
-                        else None
+                        sup.research_expertise
+                        if sup.research_expertise is not None
+                        else pub.research_expertise
                     ),
-                    public_achievements=pub.research_achievements if pub.is_achievements_public else None,
+                    public_achievements=pub.research_achievements,
                     scopus_verified=scopus_ok,
                     verified_scopus_id=sc_prof.verified_scopus_id if scopus_ok and sc_prof else None,
                     scopus_profile_url=sc_prof.scopus_profile_url if scopus_ok and sc_prof else None,
@@ -847,11 +847,11 @@ class AnveshanPublicRepositoryService:
                 AnveshanSupervisorProfileDetail.supervisor_id == sup.id
             )
         )
-        allow_ids = bool(detail.is_identifiers_public) if detail else True
-        allow_proj = bool(detail.is_projects_public) if detail else False
-        allow_ip = bool(detail.is_ip_public) if detail else False
-        allow_awards = bool(detail.is_awards_public) if detail else False
-        allow_hist = bool(detail.is_historical_scholars_public) if detail else False
+        allow_ids = True
+        allow_proj = True
+        allow_ip = True
+        allow_awards = True
+        allow_hist = True
 
         pub_projects = (
             [
@@ -1005,19 +1005,21 @@ class AnveshanPublicRepositoryService:
                 AnveshanSupervisorDocument.supervisor_id == sup.id,
                 AnveshanSupervisorDocument.document_kind == SupervisorDocumentKind.ACADEMIC_CV.value,
                 AnveshanSupervisorDocument.is_archived.is_(False),
-                AnveshanSupervisorDocument.is_public_opted_in.is_(True),
             )
+        )
+        cv_target_ver_id = (
+            (cv_doc.current_approved_version_id or cv_doc.latest_version_id) if cv_doc else None
         )
         cv_approved_ver = (
             db.scalar(
                 select(AnveshanSupervisorDocumentVersion).where(
-                    AnveshanSupervisorDocumentVersion.id == cv_doc.current_approved_version_id,
+                    AnveshanSupervisorDocumentVersion.id == cv_target_ver_id,
                     AnveshanSupervisorDocumentVersion.is_deleted.is_(False),
                     AnveshanSupervisorDocumentVersion.is_archived.is_(False),
-                    AnveshanSupervisorDocumentVersion.review_status == SupervisorDocumentReviewStatus.APPROVED.value,
+                    AnveshanSupervisorDocumentVersion.review_status != SupervisorDocumentReviewStatus.REJECTED.value,
                 )
             )
-            if cv_doc and cv_doc.current_approved_version_id
+            if cv_target_ver_id
             else None
         )
 
@@ -1038,7 +1040,7 @@ class AnveshanPublicRepositoryService:
             faculty_category=(sup.faculty_category or "SUPERVISOR"),  # type: ignore[arg-type]
             full_name=sup.full_name,
             photo_url=(
-                (matched_pub.public_photo_url or sup.photo_url)
+                (sup.photo_url or matched_pub.public_photo_url)
                 if matched_pub.is_photo_public
                 else None
             ),
@@ -1048,23 +1050,21 @@ class AnveshanPublicRepositoryService:
             research_centre_id=str(rc.id) if rc else None,
             research_centre_name=rc.name if rc else None,
             academic_qualifications=(
-                (matched_pub.academic_qualifications or sup.academic_qualifications)
-                if matched_pub.is_qualifications_public
-                else None
+                sup.academic_qualifications
+                if sup.academic_qualifications is not None
+                else matched_pub.academic_qualifications
             ),
             research_interests=(
-                (matched_pub.research_interests or sup.research_interests)
-                if matched_pub.is_interests_public
-                else None
+                sup.research_interests
+                if sup.research_interests is not None
+                else matched_pub.research_interests
             ),
             research_expertise=(
-                (matched_pub.research_expertise or sup.research_expertise)
-                if matched_pub.is_interests_public
-                else None
+                sup.research_expertise
+                if sup.research_expertise is not None
+                else matched_pub.research_expertise
             ),
-            public_achievements=(
-                matched_pub.research_achievements if matched_pub.is_achievements_public else None
-            ),
+            public_achievements=matched_pub.research_achievements,
             scopus_verified=scopus_ok,
             verified_scopus_id=sc_prof.verified_scopus_id if scopus_ok and sc_prof else None,
             scopus_profile_url=sc_prof.scopus_profile_url if scopus_ok and sc_prof else None,
@@ -1076,16 +1076,16 @@ class AnveshanPublicRepositoryService:
             public_scholars_count=len(assoc_scholars),
             attribution=SCOPUS_ATTRIBUTION if scopus_ok else None,
             public_bio=matched_pub.public_bio,
-            primary_research_area=detail.primary_research_area if (detail and matched_pub.is_interests_public) else None,
-            research_areas=list(detail.research_areas_list or []) if (detail and matched_pub.is_interests_public) else [],
-            research_keywords=list(detail.research_keywords_list or []) if (detail and matched_pub.is_interests_public) else [],
+            primary_research_area=detail.primary_research_area if detail else None,
+            research_areas=list(detail.research_areas_list or []) if detail else [],
+            research_keywords=list(detail.research_keywords_list or []) if detail else [],
             orcid=(
                 (sc_prof.orcid if scopus_ok and sc_prof else None)
                 or (detail.orcid if (detail and allow_ids) else None)
             ),
             wos_researcher_id=detail.wos_researcher_id if (detail and allow_ids) else None,
             google_scholar_url=detail.google_scholar_url if (detail and allow_ids) else None,
-            professional_recognitions=detail.professional_recognitions if (detail and matched_pub.is_achievements_public) else None,
+            professional_recognitions=detail.professional_recognitions if detail else None,
             scopus_subject_areas=list(sc_prof.scopus_subject_areas or []) if scopus_ok and sc_prof else [],
             last_scopus_sync_at=sc_prof.last_successful_sync_at if scopus_ok and sc_prof else None,
             publications=pubs,

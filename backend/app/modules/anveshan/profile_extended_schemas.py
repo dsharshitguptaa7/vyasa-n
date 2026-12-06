@@ -543,7 +543,7 @@ class EditorOptionItemOut(BaseModel):
 
 class SupervisorFullEditorWorkspaceOut(BaseModel):
     supervisor_id: uuid.UUID
-    session_expires_at: datetime
+    session_expires_at: Optional[datetime] = None
 
     # Section 1: Basic Profile & Personal Details
     full_name: str

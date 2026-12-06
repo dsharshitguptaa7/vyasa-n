@@ -190,7 +190,8 @@ def test_secret_key_generation_format_randomness_hash_and_rbac():
 
     db = _FakeDirectProfileDb()
     ctx = _seed_base_entities(db)
-    client = _client_for(db)
+    _client_for(db)
+    client = TestClient(app, base_url="https://testserver")
     sup = ctx["sup"]
 
     try:
@@ -250,7 +251,8 @@ def test_secret_key_generation_format_randomness_hash_and_rbac():
 def test_regeneration_revocation_rate_limit_and_session_isolation():
     db = _FakeDirectProfileDb()
     ctx = _seed_base_entities(db)
-    client = _client_for(db)
+    _client_for(db)
+    client = TestClient(app, base_url="https://testserver")
     sup = ctx["sup"]
 
     try:
@@ -343,7 +345,8 @@ def test_regeneration_revocation_rate_limit_and_session_isolation():
 def test_direct_seven_field_update_visibility_and_rollback():
     db = _FakeDirectProfileDb()
     ctx = _seed_base_entities(db)
-    client = _client_for(db)
+    _client_for(db)
+    client = TestClient(app, base_url="https://testserver")
     sup = ctx["sup"]
     pub = ctx["pub"]
 
@@ -419,13 +422,14 @@ def test_direct_seven_field_update_visibility_and_rollback():
         assert pub_data["research_centre_name"] == "School of Computing"
         assert pub_data["public_achievements"] is None
 
-        # Session expiry check
-        db.profile_keys[0].active_session_expires_at = datetime.now(timezone.utc) - timedelta(seconds=10)
-        r_exp = client.get(
+        # No fixed time-based expiry: active_session_expires_at is None and session remains valid
+        assert db.profile_keys[0].active_session_expires_at is None
+        r_still_active = client.get(
             f"{ANVESHAN_BASE}/public/profile-editor/session",
             headers={"X-Anveshan-Edit-Csrf": csrf},
         )
-        assert r_exp.status_code == 401
+        assert r_still_active.status_code == 200
+        assert r_still_active.json()["data"]["session_expires_at"] is None
     finally:
         app.dependency_overrides.clear()
 
@@ -433,7 +437,8 @@ def test_direct_seven_field_update_visibility_and_rollback():
 def test_workspace_cookie_csrf_logout_and_bearer_isolation_regression():
     db = _FakeDirectProfileDb()
     ctx = _seed_base_entities(db)
-    client = _client_for(db)
+    _client_for(db)
+    client = TestClient(app, base_url="https://testserver")
     sup = ctx["sup"]
 
     try:
@@ -492,5 +497,125 @@ def test_workspace_cookie_csrf_logout_and_bearer_isolation_regression():
             headers={"X-Anveshan-Edit-Csrf": csrf},
         )
         assert r_after_logout.status_code == 401
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_editor_session_persists_past_15_minutes_and_revokes_on_logout_or_key_rotation(monkeypatch):
+    import jwt as pyjwt
+    from app.core.config import settings
+    from app.modules.anveshan.services import supervisor_profile_key_service as key_svc_mod
+
+    db = _FakeDirectProfileDb()
+    ctx = _seed_base_entities(db)
+    _client_for(db)
+    client = TestClient(app, base_url="https://testserver")
+    sup = ctx["sup"]
+
+    try:
+        r_gen = client.post(
+            f"{ANVESHAN_BASE}/supervisors/{sup.id}/profile-key/generate",
+            headers=ctx["mgr_headers"],
+        )
+        secret = r_gen.json()["data"]["secret_key"]
+
+        # Verify in production mode 2 hours in the past, then restore real clock (> 15 minutes later)
+        real_datetime = key_svc_mod.datetime
+
+        class _TwoHoursAgoDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return real_datetime.now(tz or timezone.utc) - timedelta(hours=2)
+
+        monkeypatch.setattr(settings, "NODE_ENV", "production")
+        monkeypatch.setattr(key_svc_mod, "datetime", _TwoHoursAgoDatetime)
+        r_ver = client.post(
+            f"{ANVESHAN_BASE}/public/supervisors/{sup.id}/verify-profile-key",
+            json={"employee_id": "EMP-2048", "secret_key": secret},
+        )
+        monkeypatch.setattr(key_svc_mod, "datetime", real_datetime)
+
+        assert r_ver.status_code == 200
+        verify_data = r_ver.json()["data"]
+        assert verify_data["expires_at"] is None
+        assert verify_data["edit_state"]["session_expires_at"] is None
+        csrf = verify_data["csrf_token"]
+
+        set_cookie_hdr = r_ver.headers.get("set-cookie", "")
+        assert EDIT_SESSION_COOKIE_NAME in set_cookie_hdr
+        assert "HttpOnly" in set_cookie_hdr
+        assert "Secure" in set_cookie_hdr
+        assert "samesite=lax" in set_cookie_hdr.lower()
+        assert "max-age=" not in set_cookie_hdr.lower()
+        assert "expires=" not in set_cookie_hdr.lower()
+
+        editor_cookie = r_ver.cookies.get(EDIT_SESSION_COOKIE_NAME)
+        assert editor_cookie
+        decoded = pyjwt.decode(
+            editor_cookie,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+            issuer=key_svc_mod.EDIT_SESSION_ISSUER,
+        )
+        assert "exp" not in decoded
+        assert decoded["purpose"] == key_svc_mod.EDIT_SESSION_PURPOSE
+        assert decoded["sup_id"] == str(sup.id)
+
+        # More than 15 minutes (2 hours) have passed since verification; editor access must continue
+        r_ws_after_2h = client.get(
+            f"{ANVESHAN_BASE}/public/profile-editor/workspace",
+            headers={"X-Anveshan-Edit-Csrf": csrf},
+        )
+        assert r_ws_after_2h.status_code == 200
+        assert r_ws_after_2h.json()["data"]["supervisor_id"] == str(sup.id)
+
+        r_patch_after_2h = client.patch(
+            f"{ANVESHAN_BASE}/public/profile-editor/profile",
+            headers={"X-Anveshan-Edit-Csrf": csrf},
+            json={"public_bio": "Updated after 2 hours without re-auth."},
+        )
+        assert r_patch_after_2h.status_code == 200
+        assert r_patch_after_2h.json()["data"]["public_bio"] == "Updated after 2 hours without re-auth."
+
+        # Editor JWT cannot authenticate against normal app, Manager, Scopus, or PhD APIs
+        editor_bearer = {"Authorization": f"Bearer {editor_cookie}"}
+        assert TestClient(app).get(f"{ANVESHAN_BASE}/supervisors/{sup.id}/profile-key", headers=editor_bearer).status_code in (401, 403)
+        assert TestClient(app).get(f"{ANVESHAN_BASE}/supervisors", headers=editor_bearer).status_code in (401, 403)
+        assert TestClient(app).get(f"{ANVESHAN_BASE}/scopus/lookup?scopus_id=12345", headers=editor_bearer).status_code in (401, 403)
+        assert TestClient(app).get("/api/modules/sama-veda/phd/supervisors", headers=editor_bearer).status_code in (401, 403)
+
+        # Manager regeneration immediately invalidates existing session
+        r_regen = client.post(
+            f"{ANVESHAN_BASE}/supervisors/{sup.id}/profile-key/regenerate",
+            headers=ctx["mgr_headers"],
+        )
+        assert r_regen.status_code == 200
+        new_secret = r_regen.json()["data"]["secret_key"]
+        assert client.get(
+            f"{ANVESHAN_BASE}/public/profile-editor/workspace",
+            headers={"X-Anveshan-Edit-Csrf": csrf},
+        ).status_code == 401
+
+        # Re-verify with regenerated key -> new session works, then Manager revoke invalidates it
+        r_ver2 = client.post(
+            f"{ANVESHAN_BASE}/public/supervisors/{sup.id}/verify-profile-key",
+            json={"employee_id": "EMP-2048", "secret_key": new_secret},
+        )
+        assert r_ver2.status_code == 200
+        csrf2 = r_ver2.json()["data"]["csrf_token"]
+        assert client.get(
+            f"{ANVESHAN_BASE}/public/profile-editor/workspace",
+            headers={"X-Anveshan-Edit-Csrf": csrf2},
+        ).status_code == 200
+
+        r_rev = client.post(
+            f"{ANVESHAN_BASE}/supervisors/{sup.id}/profile-key/revoke",
+            headers=ctx["mgr_headers"],
+        )
+        assert r_rev.status_code == 200
+        assert client.get(
+            f"{ANVESHAN_BASE}/public/profile-editor/workspace",
+            headers={"X-Anveshan-Edit-Csrf": csrf2},
+        ).status_code == 401
     finally:
         app.dependency_overrides.clear()

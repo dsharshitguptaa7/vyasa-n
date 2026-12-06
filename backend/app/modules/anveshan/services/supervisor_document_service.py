@@ -326,9 +326,16 @@ class SupervisorDocumentService:
         if doc.document_kind == SupervisorDocumentKind.PROFILE_PHOTO.value:
             publicly_ok = bool(is_prof_pub and is_photo_pub and approved is not None)
         elif doc.document_kind == SupervisorDocumentKind.ACADEMIC_CV.value:
-            publicly_ok = bool(is_prof_pub and doc.is_public_opted_in and approved is not None)
+            active_cv_ver = approved or latest
+            publicly_ok = bool(is_prof_pub and active_cv_ver is not None)
         else:
             publicly_ok = False
+
+        effective_public_opted_in = (
+            True
+            if doc.document_kind == SupervisorDocumentKind.ACADEMIC_CV.value and (approved is not None or latest is not None)
+            else bool(doc.is_public_opted_in)
+        )
 
         return SupervisorDocumentOut(
             id=doc.id,
@@ -339,7 +346,7 @@ class SupervisorDocumentService:
             description=doc.description,
             latest_version_id=doc.latest_version_id,
             current_approved_version_id=approved.id if approved else None,
-            is_public_opted_in=bool(doc.is_public_opted_in),
+            is_public_opted_in=effective_public_opted_in,
             public_opted_in_at=doc.public_opted_in_at,
             is_photo_public=is_photo_pub,
             is_public_profile_visible=is_prof_pub,
@@ -468,10 +475,12 @@ class SupervisorDocumentService:
             doc.current_approved_version_id = ver.id
             db.add(doc)
 
+            photo_url = f"/api/modules/anveshan/public/supervisors/{sup.id}/photo?v={ver.version_number}"
+            sup.photo_url = photo_url
+            db.add(sup)
+
             pub = cls._get_or_create_public_profile(db, sup)
-            pub.public_photo_url = (
-                f"/api/modules/anveshan/public/supervisors/{sup.id}/photo?v={ver.version_number}"
-            )
+            pub.public_photo_url = photo_url
             db.add(pub)
             db.flush()
 
@@ -660,6 +669,7 @@ class SupervisorDocumentService:
                 doc_stmt = doc_stmt.with_for_update()
             doc = db.scalar(doc_stmt)
 
+            now = datetime.now(timezone.utc)
             if doc is None:
                 doc = AnveshanSupervisorDocument(
                     id=uuid.uuid4(),
@@ -668,20 +678,26 @@ class SupervisorDocumentService:
                     category=SupervisorDocumentKind.ACADEMIC_CV.value,
                     title="Academic CV",
                     description=notes,
-                    is_public_opted_in=False,
+                    is_public_opted_in=True,
+                    public_opted_in_at=now,
                     is_archived=False,
                 )
                 db.add(doc)
                 db.flush()
                 next_ver = 1
             else:
-                latest = db.scalar(
-                    select(AnveshanSupervisorDocumentVersion)
-                    .where(AnveshanSupervisorDocumentVersion.document_id == doc.id)
-                    .order_by(AnveshanSupervisorDocumentVersion.version_number.desc())
-                    .limit(1)
+                existing_vers = list(
+                    db.scalars(
+                        select(AnveshanSupervisorDocumentVersion)
+                        .where(AnveshanSupervisorDocumentVersion.document_id == doc.id)
+                        .order_by(AnveshanSupervisorDocumentVersion.version_number.desc())
+                    ).all()
                 )
-                next_ver = (latest.version_number + 1) if latest else 1
+                next_ver = (existing_vers[0].version_number + 1) if existing_vers else 1
+                for prev in existing_vers:
+                    if not prev.is_deleted and prev.review_status == SupervisorDocumentReviewStatus.APPROVED.value:
+                        prev.review_status = SupervisorDocumentReviewStatus.SUPERSEDED.value
+                        db.add(prev)
 
             ver = AnveshanSupervisorDocumentVersion(
                 id=uuid.uuid4(),
@@ -694,16 +710,25 @@ class SupervisorDocumentService:
                 detected_mime_type="application/pdf",
                 file_size_bytes=saved.file_size_bytes,
                 sha256_checksum=saved.sha256_checksum,
-                review_status=SupervisorDocumentReviewStatus.UPLOADED.value,
+                review_status=SupervisorDocumentReviewStatus.APPROVED.value,
                 uploaded_by_user_id=sup_actor.user_id,
-                review_comment=notes,
+                submitted_at=now,
+                reviewed_by_user_id=sup_actor.user_id,
+                reviewed_at=now,
+                review_comment=notes or "Direct Supervisor CV upload (Always Public policy).",
             )
             db.add(ver)
             db.flush()
 
-            # Preserve current_approved_version_id untouched while newer version is pending!
             doc.latest_version_id = ver.id
+            doc.current_approved_version_id = ver.id
+            doc.is_public_opted_in = True
+            doc.public_opted_in_at = now
             db.add(doc)
+
+            pub = cls._get_or_create_public_profile(db, sup)
+            pub.is_public_visible = True
+            db.add(pub)
             db.flush()
 
             _audit_service().log_event(
@@ -822,6 +847,10 @@ class SupervisorDocumentService:
         is_public_opted_in: bool,
         audit_meta: RequestAuditMeta,
     ) -> SupervisorDocumentOut:
+        if not is_public_opted_in:
+            raise PhdValidationError(
+                "Academic CV is always public and cannot be set to private."
+            )
         doc_stmt = select(AnveshanSupervisorDocument).where(
             AnveshanSupervisorDocument.supervisor_id == sup_actor.supervisor_id,
             AnveshanSupervisorDocument.document_kind == SupervisorDocumentKind.ACADEMIC_CV.value,
@@ -834,7 +863,7 @@ class SupervisorDocumentService:
             raise PhdNotFoundError("No Academic CV has been uploaded yet.")
 
         prev = bool(doc.is_public_opted_in)
-        doc.is_public_opted_in = bool(is_public_opted_in)
+        doc.is_public_opted_in = True
         doc.public_opted_in_at = datetime.now(timezone.utc)
         db.add(doc)
         db.flush()
@@ -902,19 +931,22 @@ class SupervisorDocumentService:
                 AnveshanSupervisorDocument.is_archived.is_(False),
             )
         )
-        if doc is None or not doc.is_public_opted_in or not doc.current_approved_version_id:
+        if doc is None:
+            raise PhdNotFoundError("Public Academic CV is not available.")
+
+        target_ver_id = doc.current_approved_version_id or doc.latest_version_id
+        if not target_ver_id:
             raise PhdNotFoundError("Public Academic CV is not available.")
 
         ver = db.scalar(
             select(AnveshanSupervisorDocumentVersion).where(
-                AnveshanSupervisorDocumentVersion.id == doc.current_approved_version_id,
+                AnveshanSupervisorDocumentVersion.id == target_ver_id,
                 AnveshanSupervisorDocumentVersion.supervisor_id == sup.id,
-                AnveshanSupervisorDocumentVersion.review_status == SupervisorDocumentReviewStatus.APPROVED.value,
                 AnveshanSupervisorDocumentVersion.is_deleted.is_(False),
                 AnveshanSupervisorDocumentVersion.is_archived.is_(False),
             )
         )
-        if ver is None:
+        if ver is None or ver.review_status == SupervisorDocumentReviewStatus.REJECTED.value:
             raise PhdNotFoundError("Public Academic CV is not available.")
         return cls._read_storage_bytes(ver)
 
@@ -1268,6 +1300,8 @@ class SupervisorDocumentService:
             raise PhdNotFoundError("Document container not found.")
         if doc.document_kind == SupervisorDocumentKind.PROFILE_PHOTO.value:
             raise PhdValidationError("Profile photographs are directly updated and do not use review approval.")
+        if doc.document_kind == SupervisorDocumentKind.ACADEMIC_CV.value:
+            raise PhdValidationError("Academic CVs are self-published by the Supervisor and do not use review approval.")
         if ver.is_archived:
             raise PhdValidationError("Archived document versions cannot be approved.")
         if ver.review_status != SupervisorDocumentReviewStatus.SUBMITTED.value:
@@ -1353,6 +1387,8 @@ class SupervisorDocumentService:
             raise PhdNotFoundError("Document container not found.")
         if doc.document_kind == SupervisorDocumentKind.PROFILE_PHOTO.value:
             raise PhdValidationError("Profile photographs are directly updated and do not use review decisions.")
+        if doc.document_kind == SupervisorDocumentKind.ACADEMIC_CV.value:
+            raise PhdValidationError("Academic CVs are self-published by the Supervisor and do not use review decisions.")
         if ver.review_status != SupervisorDocumentReviewStatus.SUBMITTED.value:
             raise PhdConflictError(
                 f"Only SUBMITTED versions can be reviewed (current status: {ver.review_status}).",

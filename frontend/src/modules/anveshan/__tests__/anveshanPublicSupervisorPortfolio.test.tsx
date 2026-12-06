@@ -178,7 +178,7 @@ describe('ANVESHAN 10-Section Public Supervisor Portfolio', () => {
     expect(screen.getByText('Young Scientist Award')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /CV & Documents/i }));
-    expect(screen.getByText(/Download \/ View Approved CV/i)).toBeInTheDocument();
+    expect(screen.getByText(/Download \/ View CV/i)).toBeInTheDocument();
   });
 
   it('renders all 10 section tabs including empty sections and displays empty states', async () => {
@@ -212,7 +212,7 @@ describe('ANVESHAN 10-Section Public Supervisor Portfolio', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /CV & Documents/i }));
     expect(await screen.findByTestId('portfolio-section-cv')).toBeInTheDocument();
-    expect(screen.getByText('No public CV or documents available')).toBeInTheDocument();
+    expect(screen.getByText('No public CV available')).toBeInTheDocument();
   });
 
   it('renders uploaded public photo resolved against apiBaseUrl, falls back on error/private, and updates on replacement', async () => {

@@ -263,20 +263,24 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
     }
     void (async () => {
       try {
-        const resp = await fetch(
-          `${config.apiBaseUrl}/modules/anveshan/public/profile-editor/photo`,
-          {
-            credentials: 'include',
-            headers: { 'X-Anveshan-Edit-Csrf': csrfToken },
-          }
-        );
+        const previewPath = ws.photo_preview_url
+          ? ws.photo_preview_url.startsWith('/api/')
+            ? `${config.apiBaseUrl}${ws.photo_preview_url.slice(4)}`
+            : ws.photo_preview_url
+          : `${config.apiBaseUrl}/modules/anveshan/public/profile-editor/photo`;
+        const resp = await fetch(previewPath, {
+          credentials: 'include',
+          headers: { 'X-Anveshan-Edit-Csrf': csrfToken },
+        });
         if (resp.ok) {
           const blob = await resp.blob();
           activeUrl = URL.createObjectURL(blob);
           setPhotoBlobUrl(activeUrl);
+        } else {
+          setPhotoBlobUrl(null);
         }
       } catch {
-        // Ignore preview error in restricted test environments.
+        setPhotoBlobUrl(null);
       }
     })();
     return () => {
@@ -553,7 +557,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                       }
                     }}
                   />
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
@@ -570,8 +574,25 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                     >
                       {ws.has_photo ? 'Replace Photograph' : 'Upload Photograph'}
                     </button>
+                    {ws.has_photo && (
+                      <button
+                        type="button"
+                        className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void runAction(
+                            () => anveshanService.setEditorPhotoVisibility(csrfToken, !ws.is_photo_public),
+                            !ws.is_photo_public
+                              ? 'Profile photograph is now visible on your public profile.'
+                              : 'Profile photograph is now hidden from your public profile.'
+                          )
+                        }
+                      >
+                        {ws.is_photo_public ? 'Hide Photo on Public Profile' : 'Show Photo on Public Profile'}
+                      </button>
+                    )}
                     <span className="text-[11px] text-slate-500">
-                      Public visibility: {ws.is_photo_public ? 'Approved Public' : 'Private (Manager-controlled)'}
+                      Public visibility: {ws.is_photo_public ? 'Public' : 'Private'}
                     </span>
                   </div>
                 </div>
@@ -1938,41 +1959,17 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
 
             <div className="border-t border-slate-200 pt-4 space-y-3" data-testid="editor-cv-section">
               <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
-                Academic CV (PDF • Max 10 MB • Private Until Opt-In &amp; Manager Approval)
+                Academic CV (PDF • Max 10 MB • Always Public)
               </h5>
               <div className="text-xs text-slate-600 space-y-1">
                 {ws.has_cv ? (
-                  <>
-                    <div>
-                      Current File: <strong>{ws.cv_filename}</strong>
-                      {ws.cv_version_number ? ` (v${ws.cv_version_number})` : ''} • Review Status:{' '}
-                      <strong>{ws.cv_review_status}</strong> • Last Updated:{' '}
-                      {ws.cv_last_updated_at ? new Date(ws.cv_last_updated_at).toLocaleString() : '—'}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span>
-                        Supervisor Opt-In:{' '}
-                        <strong>{ws.cv_is_public_opted_in ? 'Public Display Requested' : 'Private (default)'}</strong>
-                      </span>
-                      <span>•</span>
-                      <span>
-                        Manager Approval:{' '}
-                        <strong>{ws.cv_has_approved_version ? 'Approved' : 'Pending / Not Approved'}</strong>
-                      </span>
-                      <span>•</span>
-                      <span>
-                        Public Visibility:{' '}
-                        <strong>{ws.cv_is_publicly_accessible ? 'Publicly Visible' : 'Private'}</strong>
-                      </span>
-                    </div>
-                    {ws.cv_review_comment && (
-                      <div className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-amber-900">
-                        Manager Feedback: {ws.cv_review_comment}
-                      </div>
-                    )}
-                  </>
+                  <div>
+                    Current Public CV: <strong>{ws.cv_filename}</strong>
+                    {ws.cv_version_number ? ` (v${ws.cv_version_number})` : ''} • Last Updated:{' '}
+                    {ws.cv_last_updated_at ? new Date(ws.cv_last_updated_at).toLocaleString() : '—'}
+                  </div>
                 ) : (
-                  'No Academic CV uploaded yet.'
+                  'No Academic CV uploaded yet. Uploading a valid PDF publishes it directly on your public profile.'
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1992,7 +1989,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                       const next = await anveshanService.uploadEditorCv(csrfToken, cvFile);
                       setCvFile(null);
                       return next;
-                    }, 'Academic CV uploaded privately.');
+                    }, 'Academic CV uploaded and published.');
                   }}
                 >
                   {ws.has_cv ? 'Replace CV' : 'Upload CV'}
@@ -2003,51 +2000,6 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                   </button>
                 )}
               </div>
-
-              {ws.has_cv && (
-                <div className="rounded border border-slate-200 bg-slate-50 p-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-semibold text-slate-800">Public CV Visibility</div>
-                      <div className="text-[11px] text-slate-600">
-                        Your CV remains private until you request public display and your ANVESHAN Research Manager approves the current version.
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className={`vyasa-btn vyasa-btn--sm ${
-                          !ws.cv_is_public_opted_in ? 'vyasa-btn--primary' : 'vyasa-btn--outline'
-                        }`}
-                        disabled={busy || !ws.cv_is_public_opted_in}
-                        onClick={() =>
-                          void runAction(
-                            () => anveshanService.setEditorCvVisibility(csrfToken, false),
-                            'Public CV opt-in withdrawn. CV is now private.'
-                          )
-                        }
-                      >
-                        {ws.cv_is_public_opted_in ? 'Withdraw Public Opt-In' : 'Private (default)'}
-                      </button>
-                      <button
-                        type="button"
-                        className={`vyasa-btn vyasa-btn--sm ${
-                          ws.cv_is_public_opted_in ? 'vyasa-btn--primary' : 'vyasa-btn--outline'
-                        }`}
-                        disabled={busy || ws.cv_is_public_opted_in}
-                        onClick={() =>
-                          void runAction(
-                            () => anveshanService.setEditorCvVisibility(csrfToken, true),
-                            'Public CV display requested and submitted for Manager approval.'
-                          )
-                        }
-                      >
-                        Request Public Display
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         );
@@ -2083,7 +2035,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
     <div data-testid="supervisor-full-profile-editor" className="mt-2 min-w-0 overflow-x-hidden">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
         <span>
-          Public visibility remains governed by your ANVESHAN Research Manager. Private CVs and contact numbers are never exposed publicly.
+          Your academic profile updates and Academic CV publish directly to your public profile. Contact numbers and private vault documents remain hidden.
         </span>
         {dirty && (
           <span
