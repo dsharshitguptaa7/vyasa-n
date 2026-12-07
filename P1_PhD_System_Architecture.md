@@ -1,4 +1,4 @@
-# P1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: System Architecture
+# P1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: System Architecture
 
 **Document:** `P1_PhD_System_Architecture.md`  
 **Phase:** P1 — Complete Technical & Functional Design (Design-Only; Zero Implementation)  
@@ -10,11 +10,11 @@
 
 ## 1. Architectural Vision & Boundaries
 
-The **SAMIKSHA Ph.D. Process Management System** is an **internal university administration platform** embedded inside VYASAⁿ's **Sama Veda (SAMIKSHA)** pillar. Unlike existing public-facing SAMIKSHA features (research publications, bulletins, public certificate verification), this subsystem handles strictly internal post-registration Ph.D. quality-check governance, thesis evaluation tracking, overdue reminders, Dean–Assistant Dean directives, and VIVA scheduling.
+The **SAMIKSHA Ph.D. Process Management System** is an **internal university administration platform** embedded inside VYASAᴺ's **Sama Veda (SAMIKSHA)** pillar. Unlike existing public-facing SAMIKSHA features (research publications, bulletins, public certificate verification), this subsystem handles strictly internal post-registration Ph.D. quality-check governance, thesis evaluation tracking, overdue reminders, Dean–Assistant Dean directives, and VIVA scheduling.
 
 ### Core Architectural Tenets
 1. **Strict Internal Boundary (Zero Candidate Surface):** No candidate login, candidate self-registration, candidate portal, or public tracking links. Access is restricted to appointed institutional authorities (`MANAGER`, `ASSISTANT_DEAN`, `DEAN`) and `VICE_CHANCELLOR`. Platform `super_admin` configures subject/cluster/authority mappings in Atharva Admin, without automatic operational access to Ph.D. workflows.
-2. **Zero Infrastructure Duplication:** Reuse VYASAⁿ's existing JWT/2FA authentication (`get_current_user`), institutional authority directory (`nivaran_authorities`), subject/cluster mapping (`nivaran_subjects`, `nivaran_subject_clusters`), private object storage proxy (`storage_service`), unified notifications (`NotificationEngine`, `NotificationPillarRegistry`, `EmailOutbox`, `EmailOutboxWorker`), and audit trail (`CentralAuditService`).
+2. **Zero Infrastructure Duplication:** Reuse VYASAᴺ's existing JWT/2FA authentication (`get_current_user`), institutional authority directory (`nivaran_authorities`), subject/cluster mapping (`nivaran_subjects`, `nivaran_subject_clusters`), private object storage proxy (`storage_service`), unified notifications (`NotificationEngine`, `NotificationPillarRegistry`, `EmailOutbox`, `EmailOutboxWorker`), and audit trail (`CentralAuditService`).
 3. **Clean Separation from Guest Shell:** Existing `/modules/sama-veda` routes render inside `<DualModeOutletLayout />` ([App.tsx](file:///c:/Projects/VYASA/frontend/src/App.tsx#L364-L374)), which allows unauthenticated browsing. All `/modules/sama-veda/phd/*` routes MUST sit inside `PersistentWorkspaceOrGuestOutlet` wrapped in `<AuthorityScopedRoute>` ([AuthorityScopedRoute.tsx](file:///c:/Projects/VYASA/frontend/src/components/auth/AuthorityScopedRoute.tsx)), sharing `WorkspaceShell` and `UnifiedSidebar`.
 4. **Dynamic Jurisdiction + Historical Immutability:** Assistant Dean jurisdiction is resolved dynamically at read/action/reminder time through `Subject → SubjectCluster → Assistant Dean` (augmented with `User.is_active` and `not User.is_deleted` checks), while historical approvals, expert assignments, document versions, directive threads, and reminder dispatches capture immutable snapshots and use `ondelete="RESTRICT"` foreign keys.
 
@@ -176,7 +176,7 @@ frontend/src/modules/sama-veda/phd/
 
 ## 4. Infrastructure Reuse & Integration Boundaries
 
-| Capability | Existing VYASAⁿ Component | Verified Behaviour (P0) | Ph.D. Integration Strategy |
+| Capability | Existing VYASAᴺ Component | Verified Behaviour (P0) | Ph.D. Integration Strategy |
 | :--- | :--- | :--- | :--- |
 | **Authentication & Sessions** | [dependencies.py](file:///c:/Projects/VYASA/backend/app/api/dependencies.py) (`get_current_user`) | JWT + token_version + 2FA/password-reset gateway; rejects inactive/deleted users | Reuse directly for all API endpoints; never bypass or build separate auth |
 | **Subject & Cluster Mapping** | `nivaran_subjects`, `nivaran_subject_clusters`, [routing_service.py](file:///c:/Projects/VYASA/backend/app/modules/atharva_veda/nivaran/services/routing_service.py) | N:1 subject->cluster; 1:1 cluster->`assistant_dean_id`; `resolve_subject_route()` ignores `User.is_active`; `resolve_dean_route()` lacks `ORDER BY` | Store mandatory `subject_id` FK on candidate; build `PhdRoutingAdapter` that wraps `resolve_subject_route()`, additionally asserts `User.is_active == True` and `not User.is_deleted`, and queries all active `DEAN`s deterministically |

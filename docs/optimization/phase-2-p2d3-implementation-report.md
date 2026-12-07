@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-D3 Implementation Report
+# VYASAᴺ — Phase 2 / P2-D3 Implementation Report
 ## Persistent Admin Route Migration (`NAV-001` Admin Control Plane Boundary)
 
 **Date:** 2026-12-04  

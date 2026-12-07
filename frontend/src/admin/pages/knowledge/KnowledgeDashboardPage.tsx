@@ -68,7 +68,7 @@ export const KnowledgeDashboardPage: React.FC = () => {
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                  VYASAⁿ AI Knowledge Centre
+                  VYASAᴺ AI Knowledge Centre
                   <Badge variant="teal" size="sm">Authoritative Repository</Badge>
                 </h1>
                 <p className="text-sm text-gray-600 dark:text-gray-400">

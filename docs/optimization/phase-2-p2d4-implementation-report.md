@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-D4 Implementation Report
+# VYASAᴺ — Phase 2 / P2-D4 Implementation Report
 ## AdminSidebar & Navigation Hygiene (`NAV-011`) + Knowledge Centre Breadcrumbs
 
 **Date:** 2026-12-04  

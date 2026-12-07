@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Distributed Rate Limiting Engine for VYASAⁿ Scholar-Facing AI Gateway.
+Distributed Rate Limiting Engine for VYASAᴺ Scholar-Facing AI Gateway.
 Provides atomic sliding-window rate limiting backed by PostgreSQL to ensure
 consistent enforcement across horizontally scaled DigitalOcean App Platform instances.
 

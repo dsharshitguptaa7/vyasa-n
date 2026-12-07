@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Workflow State Machine
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Workflow State Machine
 
 **Document:** `P1R3_PhD_Workflow_State_Machine.md`  
 **Revision:** `R3` (Aligns VC e-Office two-mode immutability, `P1-E` Option B Step 1 sub-policies B1/B2, `PBD-08` Option C pre-VIVA override loop, `P1-C` request withdrawal `CANCELLED`, `P1-D` Option B vault rules, and explicit 13-stage metadata locking)  

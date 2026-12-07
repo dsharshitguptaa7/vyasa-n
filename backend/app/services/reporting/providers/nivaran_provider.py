@@ -1,7 +1,7 @@
 """
 Atharva Veda — NIVARAN Reporting Provider.
 Adapts the verified NIVARAN grievance ecosystem analytics, section-wise aggregations,
-and authority performance services into the centralized VYASAⁿ reporting contract.
+and authority performance services into the centralized VYASAᴺ reporting contract.
 """
 from collections import defaultdict
 from types import SimpleNamespace

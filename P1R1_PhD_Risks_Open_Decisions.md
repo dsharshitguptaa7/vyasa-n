@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Edge Cases, Risks & Open Decisions
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Edge Cases, Risks & Open Decisions
 
 **Document:** `P1R1_PhD_Risks_Open_Decisions.md`  
 **Revision:** `R1` (Updated edge-case resolutions A–N + all 12 formal Pending Policy Decisions `PBD-01`–`PBD-07` & `P1-A`–`P1-E` with `PENDING_USER_SIGN_OFF` status)  

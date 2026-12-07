@@ -1,5 +1,5 @@
 # P3 Functional and Technical Implementation Plan
-## VYASAⁿ SAMIKSHA — Ph.D. Process Management
+## VYASAᴺ SAMIKSHA — Ph.D. Process Management
 
 **Date:** 2026-12-03 (IST)  
 **Basis:** Original Phased Roadmap (`P1_PhD_Risks_Open_Decisions.md` §4, `P1R1` §4, `P1R2` §3) + `P1R3-FC1` Design Package  

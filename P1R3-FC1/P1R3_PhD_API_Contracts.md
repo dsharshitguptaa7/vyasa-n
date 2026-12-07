@@ -1,4 +1,4 @@
-# P1R3-FC1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: REST API Contracts
+# P1R3-FC1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: REST API Contracts
 
 **Document:** `P1R3_PhD_API_Contracts.md` *(Revised in Package `P1R3-FC1`)*  
 **Base Prefix:** `/api/modules/sama-veda/phd`  

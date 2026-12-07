@@ -1,5 +1,5 @@
 """
-Centralized VYASAⁿ Multi-Pillar Executive Intelligence & Reporting API Routes.
+Centralized VYASAᴺ Multi-Pillar Executive Intelligence & Reporting API Routes.
 Mounted at `/api/dean/reports` via `app.api.router`.
 """
 from datetime import date
@@ -24,14 +24,14 @@ def get_central_report_pillars(
     db: Session = Depends(get_db),
 ):
     """
-    Dynamically discovers all registered active VYASAⁿ pillar reporting providers,
+    Dynamically discovers all registered active VYASAᴺ pillar reporting providers,
     their report types, supported sections, pillar-specific filters, components,
     limitations, and planned module notices.
     """
     discovery = CentralExecutiveReportService.get_discovery(db)
     return ApiResponse(
         success=True,
-        message="VYASAⁿ executive reporting pillars discovered successfully.",
+        message="VYASAᴺ executive reporting pillars discovered successfully.",
         data=discovery.model_dump(),
     )
 
@@ -43,7 +43,7 @@ def generate_central_executive_report(
     db: Session = Depends(get_db),
 ):
     """
-    Generates an institutional PDF executive report for the Complete VYASAⁿ Ecosystem,
+    Generates an institutional PDF executive report for the Complete VYASAᴺ Ecosystem,
     an individual Pillar, or an individual Pillar Section, persists it via `storage_service`,
     and records immutable metadata + snapshot in centralized `vyasa_executive_reports`.
     """
@@ -78,7 +78,7 @@ def list_central_executive_reports(
     db: Session = Depends(get_db),
 ):
     """
-    Lists centralized historical VYASAⁿ Executive Reports across all pillars with
+    Lists centralized historical VYASAᴺ Executive Reports across all pillars with
     pagination and multi-dimensional filtering.
     """
     result = CentralExecutiveReportService.list_reports(

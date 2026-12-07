@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-VYASAⁿ AI Knowledge Centre — Secure Multi-Domain RAG Retrieval Engine
+VYASAᴺ AI Knowledge Centre — Secure Multi-Domain RAG Retrieval Engine
 Implements version-aware, multi-domain hybrid retrieval with strict publication eligibility
 and authoritative citation provenance.
 

@@ -1,5 +1,5 @@
 """
-VYASAⁿ Background Workers Package.
+VYASAᴺ Background Workers Package.
 """
 from app.workers.email_worker import EmailOutboxWorker, run_worker
 

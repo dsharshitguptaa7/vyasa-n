@@ -1,9 +1,9 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Functional Requirements Specification
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Functional Requirements Specification
 
 **Document:** `P1R2_PhD_Functional_Requirements.md`  
 **Revision:** `R2` (Supersedes P1 & P1R1; P1 and P1R1 preserved untouched)  
 **Phase:** Design-Only Specification (Zero Code / Migrations / DB Changes)  
-**Target Module:** VYASAⁿ SAMIKSHA (`sama_veda/phd`)  
+**Target Module:** VYASAᴺ SAMIKSHA (`sama_veda/phd`)  
 **Date:** 2026-12-03 (IST)
 
 > **Revision Summary (Changes from P1R1):**

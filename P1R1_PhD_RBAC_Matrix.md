@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
 
 **Document:** `P1R1_PhD_RBAC_Matrix.md`  
 **Revision:** `R1` (Reconciles Dean Queue read access, VC e-Office tracking consistency, post-dispatch subject correction, late report archive, post-closure directive continuation, VIVA rescheduling, and Super Admin isolation)  

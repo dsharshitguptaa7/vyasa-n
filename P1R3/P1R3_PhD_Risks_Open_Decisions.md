@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Risks, Edge Cases & Open Policy Register
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Risks, Edge Cases & Open Policy Register
 
 **Document:** `P1R3_PhD_Risks_Open_Decisions.md`  
 **Revision:** `R3` (Ensures every unresolved policy item across all 14 decisions stays strictly `PENDING SIGN-OFF` with full option analysis: `PBD-08` Option C workflow, `P1-E` Option B Step 1 sub-options, `P1-D` Option B, `P1-C` request withdrawal, `BLOCKED_UNROUTABLE` same-day recovery, dynamic outbox attempts, and production blockers separated clearly)  

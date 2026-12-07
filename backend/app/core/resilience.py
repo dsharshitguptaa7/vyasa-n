@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Core API Resilience & Retry Infrastructure for VYASAⁿ.
+Core API Resilience & Retry Infrastructure for VYASAᴺ.
 Provides bounded exponential backoff with jitter, explicit request timeouts,
 clear error classification, request deduplication, and structured operational logging.
 """

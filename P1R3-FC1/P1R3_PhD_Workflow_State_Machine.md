@@ -1,4 +1,4 @@
-# P1R3-FC1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Workflow State Machine
+# P1R3-FC1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Workflow State Machine
 
 **Document:** `P1R3_PhD_Workflow_State_Machine.md` *(Revised in Package `P1R3-FC1`)*  
 **Phase:** Design-Only Specification (Zero Implementation)  

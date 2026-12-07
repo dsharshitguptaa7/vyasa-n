@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-D Pre-Implementation Architecture Audit
+# VYASAᴺ — Phase 2 / P2-D Pre-Implementation Architecture Audit
 ## Persistent `<Outlet />` Layout Migration, Workshell Scroll Reset & `AdminSidebar` Hygiene
 
 **Date:** 2026-12-03  

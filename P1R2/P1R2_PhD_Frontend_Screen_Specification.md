@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
 
 **Document:** `P1R2_PhD_Frontend_Screen_Specification.md`  
 **Revision:** `R2` (Synchronizes all `13` persisted stage counts, adds `P1-E` Option A vs B UI states, two-step `P1-C` Subject Correction UI, `PBD-08` Past VIVA Date calendar rules, `PBD-05` `REJECTED_BY_DEAN` edit/upload locks, `EmailOutbox` permanent failure badges + `P1-F` retry button, and `P1-D` post-closure late report view)  

@@ -227,7 +227,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
         setLoadError(
           err instanceof Error
             ? err.message
-            : 'Unable to load VYASAⁿ Executive Intelligence platform.'
+            : 'Unable to load VYASAᴺ Executive Intelligence platform.'
         );
       } finally {
         setInitialLoading(false);
@@ -266,7 +266,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
     setValidationError(null);
 
     if (scopeType !== 'ECOSYSTEM' && !selectedPillarKey) {
-      setValidationError('Please select a target VYASAⁿ pillar.');
+      setValidationError('Please select a target VYASAᴺ pillar.');
       return;
     }
     if (scopeType === 'SECTION' && (!sectionType || !sectionId)) {
@@ -373,7 +373,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
   if (initialLoading) {
     return (
       <PageContainer>
-        <LoadingState message="Discovering VYASAⁿ governance pillars and loading central report history..." />
+        <LoadingState message="Discovering VYASAᴺ governance pillars and loading central report history..." />
       </PageContainer>
     );
   }
@@ -396,7 +396,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
             <Badge variant="primary" size="sm">
-              VYASAⁿ EXECUTIVE INTELLIGENCE
+              VYASAᴺ EXECUTIVE INTELLIGENCE
             </Badge>
             <Badge variant="teal" size="sm">
               {discovery?.pillars.length || 0} ACTIVE PILLARS &bull; IST ({discovery?.timezone || 'Asia/Kolkata'})
@@ -414,7 +414,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
             Centralized Multi-Pillar Executive Reports
           </h1>
           <p style={{ margin: 0, fontSize: '14px', color: '#475569', maxWidth: '780px' }}>
-            Generate verified institutional PDF dossiers across the complete VYASAⁿ ecosystem or
+            Generate verified institutional PDF dossiers across the complete VYASAᴺ ecosystem or
             individual pillars (SAMIKSHA, NIVARAN, ANUDAAN, Knowledge Centre) using live database
             records, dynamic pillar-specific filters, and immutable archived PDF history.
           </p>
@@ -524,7 +524,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
               }}
             >
               <div style={{ fontWeight: 700, fontSize: '14px', color: '#0f2b48' }}>
-                Complete VYASAⁿ Ecosystem
+                Complete VYASAᴺ Ecosystem
               </div>
               <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
                 Consolidated cross-pillar summary without mixing incompatible units.
@@ -553,7 +553,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
               }}
             >
               <div style={{ fontWeight: 700, fontSize: '14px', color: '#0f2b48' }}>
-                Individual VYASAⁿ Pillar
+                Individual VYASAᴺ Pillar
               </div>
               <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
                 Deep pillar-native report (SAMIKSHA, NIVARAN, ANUDAAN, or Knowledge Centre).
@@ -1112,7 +1112,7 @@ export const DeanExecutiveReportsPage: React.FC = () => {
               Centralized Report Archive ({historyTotal})
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748b' }}>
-              Immutable historical PDF archive across all VYASAⁿ pillars. Downloads always serve the
+              Immutable historical PDF archive across all VYASAᴺ pillars. Downloads always serve the
               original snapshot PDF without regenerating from live records.
             </p>
           </div>

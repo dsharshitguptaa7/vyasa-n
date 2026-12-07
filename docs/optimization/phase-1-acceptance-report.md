@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 1 Final Acceptance & Regression Verification Report
+# VYASAᴺ — Phase 1 Final Acceptance & Regression Verification Report
 
 **Review Date:** 2026-12-03  
 **Reviewed Against:**

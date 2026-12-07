@@ -1,5 +1,5 @@
 # P3 Dependency and Risk Matrix
-## VYASAⁿ SAMIKSHA — Ph.D. Process Management
+## VYASAᴺ SAMIKSHA — Ph.D. Process Management
 
 **Date:** 2026-12-03 (IST)  
 **Target Specification:** `P1R3-FC1` + P2 Foundation Closure

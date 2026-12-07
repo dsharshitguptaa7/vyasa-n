@@ -137,7 +137,7 @@ def list_vc_eligible_authorities(
     db: Session = Depends(get_db),
     vc_user: User = Depends(require_vice_chancellor),
 ):
-    """Lists all eligible active institutional authorities across VYASAⁿ for VC communication."""
+    """Lists all eligible active institutional authorities across VYASAᴺ for VC communication."""
     result = VcDirectivesService.list_eligible_authorities(
         db=db,
         search=search,

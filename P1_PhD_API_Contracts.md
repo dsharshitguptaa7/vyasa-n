@@ -1,9 +1,9 @@
-# P1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: REST API Contracts
+# P1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: REST API Contracts
 
 **Document:** `P1_PhD_API_Contracts.md`  
 **Phase:** P1 — Complete Technical & Functional Design (Design-Only)  
 **Base Prefix:** `/api/modules/sama-veda/phd` *(mounted via [sama_veda/router.py](file:///c:/Projects/VYASA/backend/app/modules/sama_veda/router.py) under `/modules/sama-veda`)*  
-**Envelope Convention:** Standard VYASAⁿ `ApiResponse[T]` ([response.py](file:///c:/Projects/VYASA/backend/app/schemas/response.py)): `{ "success": bool, "message": str | null, "data": T | null, "error": { "code": str, "details": any } | null, "timestamp": ISO8601 }`  
+**Envelope Convention:** Standard VYASAᴺ `ApiResponse[T]` ([response.py](file:///c:/Projects/VYASA/backend/app/schemas/response.py)): `{ "success": bool, "message": str | null, "data": T | null, "error": { "code": str, "details": any } | null, "timestamp": ISO8601 }`  
 **Date:** 2026-12-03 (IST)
 
 ---

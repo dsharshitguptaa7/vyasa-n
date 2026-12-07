@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Core Operational Telemetry & Observability Infrastructure for VYASAⁿ.
+Core Operational Telemetry & Observability Infrastructure for VYASAᴺ.
 Provides structured metrics collection, latency histograms, error counters,
 and safe administrative health diagnostics.
 """

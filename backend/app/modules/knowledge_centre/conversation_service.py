@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Persistent Conversation Service for VYASAⁿ AI Knowledge Centre & Scholar Gateway.
+Persistent Conversation Service for VYASAᴺ AI Knowledge Centre & Scholar Gateway.
 Manages persistent conversational sessions, bounded turn retrieval, and ownership isolation.
 
 Features:

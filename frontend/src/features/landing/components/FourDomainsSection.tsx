@@ -68,25 +68,41 @@ export const FourDomainsSection: React.FC = () => {
         </div>
 
         <div className="vyasa-domains-hub-grid">
-          {/* Top Domain: Rig Veda */}
+          {/* Top Domain: Rig Veda / SHODHSETU */}
           <div className="vyasa-domains-cell--top">
-            <div className="vyasa-domain-card vyasa-domain-card--conceptual">
+            <div className="vyasa-domain-card vyasa-domain-card--operational vyasa-domain-card--shodhsetu">
               <div className="vyasa-domain-header">
                 <div className="vyasa-domain-title-wrap">
                   <span className="vyasa-domain-icon" aria-hidden="true">
-                    <AppIcon name="book-open" size={15} />
+                    <AppIcon name="graduation-cap" size={15} color="var(--vyasa-primary, #0f2b48)" />
                   </span>
-                  <h3 className="vyasa-domain-title">Rig Veda</h3>
+                  <h3 className="vyasa-domain-title" style={{ color: 'var(--vyasa-primary, #0f2b48)' }}>
+                    RIG VEDA
+                  </h3>
                 </div>
-                <Badge variant="neutral" size="sm">Conceptual Domain</Badge>
+                <Badge variant="primary" size="sm">Operational Pillar</Badge>
               </div>
               <div className="vyasa-domain-dimension">Research &amp; Knowledge Creation</div>
               <p className="vyasa-domain-role">
-                The research and knowledge creation dimension of the VYASAᴺ Research Ecosystem.
+                CSJMU&apos;s central research and knowledge repository, bridging research supervisors, Ph.D. scholars, research centres, bibliometric profiles, and published academic works.
               </p>
-              <div className="vyasa-domain-footnote">
-                <span className="vyasa-domain-footnote-dot" aria-hidden="true" />
-                <span>Future Development &bull; Conceptual Domain</span>
+              <div className="vyasa-domain-action-row">
+                <span className="vyasa-domain-subsystem-link">
+                  <span>Portal: शोधसेतु</span>
+                  <AppIcon name="arrow-right" size={12} color="var(--vyasa-primary, #0f2b48)" />
+                </span>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  aria-label="Open Rig Veda / शोधसेतु"
+                  onClick={() => navigate('/anveshan')}
+                  className="vyasa-domain-action-btn"
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <span>Explore शोधसेतु</span>
+                    <AppIcon name="arrow-right" size={13} />
+                  </span>
+                </Button>
               </div>
             </div>
           </div>

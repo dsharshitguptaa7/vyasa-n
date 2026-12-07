@@ -950,6 +950,46 @@
   box-shadow: 0 4px 12px rgba(200, 86, 2, 0.3) !important;
 }
 
+.vyasa-domain-card--shodhsetu {
+  border-color: var(--vyasa-primary, #0f2b48);
+  border-top: 3px solid var(--vyasa-gold, #b2811a);
+  background: linear-gradient(180deg, #ffffff 0%, rgba(15, 43, 72, 0.04) 100%);
+  box-shadow: 0 4px 18px rgba(15, 43, 72, 0.08);
+}
+
+.vyasa-domain-card--shodhsetu:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(15, 43, 72, 0.14);
+  border-color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-domain-card--shodhsetu .vyasa-domain-icon {
+  background: rgba(15, 43, 72, 0.08);
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-domain-card--shodhsetu .vyasa-domain-dimension {
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-domain-card--shodhsetu .vyasa-domain-subsystem-link {
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-domain-card--shodhsetu .vyasa-domain-action-row {
+  border-top: 1px solid rgba(15, 43, 72, 0.16);
+}
+
+.vyasa-domain-card--shodhsetu .vyasa-domain-action-btn {
+  background: var(--vyasa-primary, #0f2b48) !important;
+  box-shadow: 0 2px 8px rgba(15, 43, 72, 0.2) !important;
+}
+
+.vyasa-domain-card--shodhsetu .vyasa-domain-action-btn:hover {
+  background: #091d33 !important;
+  box-shadow: 0 4px 12px rgba(15, 43, 72, 0.3) !important;
+}
+
 .vyasa-domain-card--operational:hover {
   transform: translateY(-4px);
   box-shadow: 0 14px 32px rgba(13, 118, 110, 0.14);
@@ -2296,7 +2336,7 @@
 
 .vyasa-signature-pillars__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 28px;
   align-items: stretch;
 }
@@ -2338,6 +2378,10 @@
   background: linear-gradient(90deg, var(--vyasa-saffron, #c85602), #ea580c);
 }
 
+.vyasa-pillar-card--shodhsetu::before {
+  background: linear-gradient(90deg, var(--vyasa-primary, #0f2b48), var(--vyasa-gold, #d4a017));
+}
+
 .vyasa-pillar-card:hover {
   transform: translateY(-4px);
 }
@@ -2355,6 +2399,11 @@
 .vyasa-pillar-card--anudaan:hover {
   border-color: var(--vyasa-saffron, #c85602);
   box-shadow: 0 16px 36px -6px rgba(200, 86, 2, 0.18), 0 2px 8px rgba(15, 43, 72, 0.04);
+}
+
+.vyasa-pillar-card--shodhsetu:hover {
+  border-color: var(--vyasa-primary, #0f2b48);
+  box-shadow: 0 16px 36px -6px rgba(15, 43, 72, 0.18), 0 2px 8px rgba(15, 43, 72, 0.04);
 }
 
 .vyasa-pillar-card__meta-bar {
@@ -2381,6 +2430,10 @@
 
 .vyasa-pillar-card__domain--anudaan {
   color: var(--vyasa-saffron, #c85602);
+}
+
+.vyasa-pillar-card__domain--shodhsetu {
+  color: var(--vyasa-primary, #0f2b48);
 }
 
 .vyasa-pillar-card__brand {
@@ -2426,14 +2479,25 @@
   border: 1px solid rgba(200, 86, 2, 0.22);
 }
 
+.vyasa-pillar-card__icon-box--shodhsetu {
+  background: rgba(15, 43, 72, 0.08);
+  border: 1px solid rgba(212, 160, 23, 0.35);
+}
+
 .vyasa-pillar-card__name {
   font-family: var(--vyasa-font-scholarly), 'Cinzel', serif;
-  font-size: clamp(22px, 1.8vw, 25px);
+  font-size: clamp(21px, 1.6vw, 24px);
   font-weight: 800;
   color: var(--vyasa-primary, #0f2b48);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   margin: 0 0 4px;
   line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.vyasa-pillar-card--shodhsetu .vyasa-pillar-card__name {
+  font-size: clamp(20px, 1.5vw, 22px);
+  letter-spacing: 0.03em;
 }
 
 .vyasa-pillar-card__pillar {
@@ -2453,6 +2517,10 @@
 
 .vyasa-pillar-card__pillar--anudaan {
   color: var(--vyasa-saffron, #c85602);
+}
+
+.vyasa-pillar-card__pillar--shodhsetu {
+  color: var(--vyasa-primary, #0f2b48);
 }
 
 .vyasa-pillar-card__subtitle {
@@ -2491,7 +2559,8 @@
   font-weight: 500;
   padding: 5px 10px;
   border-radius: 6px;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.3;
 }
 
 .vyasa-pillar-chip--samiksha {
@@ -2510,6 +2579,12 @@
   background: rgba(200, 86, 2, 0.06);
   color: #7c2d12;
   border: 1px solid rgba(200, 86, 2, 0.18);
+}
+
+.vyasa-pillar-chip--shodhsetu {
+  background: rgba(15, 43, 72, 0.06);
+  color: #0f2b48;
+  border: 1px solid rgba(15, 43, 72, 0.18);
 }
 
 .vyasa-pillar-card__bottom {
@@ -2582,6 +2657,14 @@
 .vyasa-pillar-card__secondary-link--anudaan:hover {
   color: #a54400;
   background: rgba(200, 86, 2, 0.06);
+}
+
+.vyasa-pillar-card__secondary-link--shodhsetu {
+  color: var(--vyasa-primary, #0f2b48);
+}
+.vyasa-pillar-card__secondary-link--shodhsetu:hover {
+  color: #091d33;
+  background: rgba(15, 43, 72, 0.06);
 }
 
 .vyasa-pillar-card__secondary-arrow {
@@ -2904,7 +2987,7 @@
 }
 
 /* Responsive Rules for Operational Pillars & Highlights */
-@media (max-width: 1040px) {
+@media (max-width: 1180px) {
   .vyasa-signature-pillars__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px;
@@ -3441,5 +3524,299 @@
   .vyasa-anudaan-step__sub {
     font-size: 10px;
     white-space: normal;
+  }
+}
+
+/* ==========================================================================
+   SHODHSETU Detailed Showcase Section (Navy-Blue + Gold Institutional Theme)
+   ========================================================================== */
+
+.vyasa-shodhsetu-section {
+  margin: 54px 0;
+}
+
+.vyasa-shodhsetu-banner {
+  background: radial-gradient(circle at 88% 18%, rgba(212, 160, 23, 0.12) 0%, transparent 52%),
+              linear-gradient(135deg, #071728 0%, #0d2844 100%);
+  color: #ffffff;
+  border-radius: var(--vyasa-radius-lg, 16px);
+  padding: 44px 48px;
+  border-top: 4px solid var(--vyasa-gold, #d4a017);
+  border-left: 1px solid rgba(212, 160, 23, 0.25);
+  border-right: 1px solid rgba(212, 160, 23, 0.25);
+  border-bottom: 1px solid rgba(212, 160, 23, 0.25);
+  box-shadow: 0 16px 48px rgba(7, 23, 40, 0.35);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.vyasa-shodhsetu-banner:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 24px 54px rgba(7, 23, 40, 0.45), 0 0 0 1px rgba(212, 160, 23, 0.35);
+}
+
+.vyasa-shodhsetu-banner__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 36px;
+  align-items: center;
+  text-align: left;
+}
+
+.vyasa-shodhsetu-banner__left {
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+}
+
+.vyasa-shodhsetu-banner__right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+
+.vyasa-shodhsetu-eyebrow-hindi {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f5d061;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.vyasa-shodhsetu-eyebrow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(245, 208, 97, 0.92);
+  margin-bottom: 14px;
+}
+
+.vyasa-shodhsetu-eyebrow-sep {
+  opacity: 0.5;
+}
+
+.vyasa-shodhsetu-header-block {
+  margin-bottom: 16px;
+}
+
+.vyasa-shodhsetu-title {
+  font-family: var(--vyasa-font-scholarly), 'Cinzel', serif;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  margin: 0 0 4px;
+  line-height: 1.15;
+}
+
+.vyasa-shodhsetu-subtitle-hindi {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f5d061;
+  margin-bottom: 4px;
+}
+
+.vyasa-shodhsetu-subtitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+}
+
+.vyasa-shodhsetu-sub-tagline {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.68);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.vyasa-shodhsetu-desc {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.88);
+  margin: 0 0 10px;
+}
+
+.vyasa-shodhsetu-sub-desc {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.74);
+  margin: 0 0 18px;
+}
+
+.vyasa-shodhsetu-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.vyasa-shodhsetu-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fef3c7;
+  background: rgba(212, 160, 23, 0.14);
+  border: 1px solid rgba(212, 160, 23, 0.35);
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+
+.vyasa-shodhsetu-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.vyasa-shodhsetu-cta-btn--secondary {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f5d061;
+  border: 1px solid rgba(212, 160, 23, 0.38);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.vyasa-shodhsetu-cta-btn--secondary:hover {
+  background: rgba(212, 160, 23, 0.16);
+  border-color: rgba(245, 208, 97, 0.65);
+  transform: translateY(-1px);
+}
+
+.vyasa-shodhsetu-panel {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 160, 23, 0.28);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.vyasa-shodhsetu-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(212, 160, 23, 0.2);
+}
+
+.vyasa-shodhsetu-panel__title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f5d061;
+}
+
+.vyasa-shodhsetu-panel__badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #071728;
+  background: #f5d061;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.vyasa-shodhsetu-capabilities-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vyasa-shodhsetu-cap-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  background: rgba(7, 23, 40, 0.55);
+  border: 1px solid rgba(212, 160, 23, 0.22);
+  border-radius: 10px;
+  padding: 13px 12px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.vyasa-shodhsetu-cap-card:hover {
+  border-color: rgba(245, 208, 97, 0.55);
+  background: rgba(13, 40, 68, 0.85);
+}
+
+.vyasa-shodhsetu-cap-card__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(212, 160, 23, 0.14);
+  border: 1px solid rgba(212, 160, 23, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vyasa-shodhsetu-cap-card__body {
+  min-width: 0;
+}
+
+.vyasa-shodhsetu-cap-card__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 3px;
+  line-height: 1.3;
+}
+
+.vyasa-shodhsetu-cap-card__desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.72);
+  margin: 0;
+}
+
+@media (max-width: 1024px) {
+  .vyasa-shodhsetu-banner {
+    padding: 36px 32px;
+  }
+  .vyasa-shodhsetu-banner__content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+
+@media (max-width: 768px) {
+  .vyasa-shodhsetu-banner {
+    padding: 28px 20px;
+    border-radius: var(--vyasa-radius-md, 12px);
+  }
+  .vyasa-shodhsetu-capabilities-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .vyasa-shodhsetu-banner {
+    padding: 22px 14px;
+  }
+  .vyasa-shodhsetu-panel {
+    padding: 14px 12px;
+  }
+  .vyasa-shodhsetu-action-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .vyasa-shodhsetu-cta-btn--secondary {
+    width: 100%;
+    text-align: center;
   }
 }

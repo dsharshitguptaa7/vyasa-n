@@ -1,5 +1,5 @@
 """
-Central Registry of Operational VYASAⁿ Pillar Report Providers.
+Central Registry of Operational VYASAᴺ Pillar Report Providers.
 Integrates dynamic discovery with planned-module awareness without creating
 fake providers or synthetic data for unimplemented modules like Rig Veda.
 """

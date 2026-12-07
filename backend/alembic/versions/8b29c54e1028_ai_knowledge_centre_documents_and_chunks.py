@@ -4,7 +4,7 @@ Revision ID: 8b29c54e1028
 Revises: 8b29c54e1027
 Create Date: 2026-11-18 12:00:00.000000+00:00
 
-Establishes dedicated database schema for VYASAⁿ AI Knowledge Centre:
+Establishes dedicated database schema for VYASAᴺ AI Knowledge Centre:
 1. Creates ai_knowledge_documents:
    - Central document registry, domain categorization, issuance metadata, and active version tracking.
 2. Creates ai_knowledge_document_versions:

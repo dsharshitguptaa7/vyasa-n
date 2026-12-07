@@ -1,4 +1,4 @@
-# P1R3-FC1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
+# P1R3-FC1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
 
 **Document:** `P1R3_PhD_RBAC_Matrix.md` *(Revised in Package `P1R3-FC1`)*  
 **Phase:** Design-Only Specification (Zero Implementation)  

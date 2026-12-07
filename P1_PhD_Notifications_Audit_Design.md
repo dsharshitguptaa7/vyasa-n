@@ -1,4 +1,4 @@
-# P1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
+# P1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
 
 **Document:** `P1_PhD_Notifications_Audit_Design.md`  
 **Phase:** P1 — Complete Technical & Functional Design (Design-Only)  
@@ -56,7 +56,7 @@ Per Section 5 of [P0_PhD_Architecture_Verification_Report.md](file:///c:/Project
 - **Mandatory Go-Live Requirement:** Before enabling automated Day-16 reminders, operations MUST run `python -m app.workers.email_worker` ([run_email_worker.py](file:///c:/Projects/VYASA/backend/scripts/run_email_worker.py)) continuously in DigitalOcean (or configure a supervisor/sidecar worker process) and verify `EMAIL_ENABLED=True` + `BREVO_API_KEY` + active `EmailOutboxWorker` heartbeats.
 
 ### 3.2 Two-Layer Concurrency & Idempotency Guard
-Because VYASAⁿ runs web replicas with FastAPI `lifespan` loops ([main.py](file:///c:/Projects/VYASA/backend/app/main.py#L60-L87)), running a daily reminder scanner inside `lifespan` without cross-worker locking would risk duplicate evaluation scans. Our design enforces **three defense-in-depth layers**:
+Because VYASAᴺ runs web replicas with FastAPI `lifespan` loops ([main.py](file:///c:/Projects/VYASA/backend/app/main.py#L60-L87)), running a daily reminder scanner inside `lifespan` without cross-worker locking would risk duplicate evaluation scans. Our design enforces **three defense-in-depth layers**:
 1. **PostgreSQL Advisory Lock (`pg_try_advisory_lock(hashtext('samiksha_phd_daily_reminder_scan'))`):** Only one worker/container acquires the lock per scheduler tick (`Asia/Kolkata` daily schedule window, e.g., `09:00 IST`, plus catch-up scan if missed earlier in the same IST date).
 2. **Row-Level Database Unique Constraint:** Before calling `NotificationEngine.process_event()`, insert a `sama_phd_reminder_logs` row inside a savepoint/transaction protected by **`UNIQUE (evaluation_id, reminder_date_ist)`** where `reminder_date_ist = today_ist()`. On `IntegrityError`, skip cleanly (guaranteed zero duplicate reminders per evaluation per calendar day!).
 3. **Notification Engine Event Deduplication:** Pass deterministic `event_id = f"phd_overdue:{evaluation_id}:{reminder_date_ist.isoformat()}"` to `NotificationEngine`, matching `(Notification.user_id, Notification.event_id)` checks.

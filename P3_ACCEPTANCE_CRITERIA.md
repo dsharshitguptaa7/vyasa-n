@@ -1,5 +1,5 @@
 # P3 Acceptance Criteria
-## VYASAⁿ SAMIKSHA — Ph.D. Process Management
+## VYASAᴺ SAMIKSHA — Ph.D. Process Management
 
 **Date:** 2026-12-03 (IST)  
 **Benchmark:** `P1R3-FC1` Design Package + `vyasa` Coding & Isolation Standards  

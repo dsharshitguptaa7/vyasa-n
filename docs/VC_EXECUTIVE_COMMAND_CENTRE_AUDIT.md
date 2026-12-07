@@ -1,4 +1,4 @@
-# VYASAⁿ — VC Executive Command Centre
+# VYASAᴺ — VC Executive Command Centre
 ## Phase 1: Deep Codebase Audit & Technical Implementation Blueprint
 
 **Document Status:** Phase 1 Complete; Phase 2A Implemented & Verified
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-VYASAⁿ is a modular monolith built on **FastAPI + SQLAlchemy 2.x + PostgreSQL (Alembic)** on the backend and **React 19 + TypeScript + Vite 8 + `@vyasa/ui`** on the frontend.
+VYASAᴺ is a modular monolith built on **FastAPI + SQLAlchemy 2.x + PostgreSQL (Alembic)** on the backend and **React 19 + TypeScript + Vite 8 + `@vyasa/ui`** on the frontend.
 
 A thorough inspection of the repository reveals that **significant foundational infrastructure already exists** and can be reused safely without rebuilding modules or introducing parallel systems:
 - **Multi-Pillar Executive Reporting (`CentralExecutiveReportService`)** with ReportLab PDF synthesis, vector charts, SHA-256 archival, and 4 operational providers (`atharva_veda_nivaran`, `sama_veda_samiksha`, `yajur_veda_anudaan`, `knowledge_centre`) plus `PlannedPillarNotice` handling for `rig_veda` is already implemented in `backend/app/services/reporting/` and backed by `vyasa_executive_reports`.

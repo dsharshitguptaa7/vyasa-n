@@ -79,6 +79,10 @@ router.include_router(knowledge_centre_admin_router, prefix="/knowledge-centre")
 from app.admin.vc_admin_router import vc_admin_router
 router.include_router(vc_admin_router)
 
+# Mount Website Management - Contact Us Subsystem (/admin/contact-us)
+from app.admin.contact_us_admin_router import contact_us_admin_router
+router.include_router(contact_us_admin_router)
+
 # Top-level platform audit logs route alias
 router.add_api_route(
     "/audit-logs",

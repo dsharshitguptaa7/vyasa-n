@@ -396,6 +396,22 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       });
     }
 
+    // 6. Website Management (Super Admin only)
+    if (isSuperAdminOnly) {
+      sections.push({
+        id: 'website-management',
+        title: 'Website Management',
+        items: [
+          {
+            id: 'website-contact-us',
+            label: 'Contact Us',
+            path: '/admin/website/contact-us',
+            icon: 'mail',
+          },
+        ],
+      });
+    }
+
     return sections;
   }, [isSuperAdmin, isSuperAdminOnly, userRoles, isAdministrator, isSamaAdmin, isSamaEditor, isAnudaanFinance, isAnudaanGallery, isAnudaanConfig]);
 

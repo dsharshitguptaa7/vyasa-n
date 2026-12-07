@@ -1,5 +1,5 @@
 """
-API and RBAC Integration Tests for VYASAⁿ AI Knowledge Centre Phase 3.
+API and RBAC Integration Tests for VYASAᴺ AI Knowledge Centre Phase 3.
 
 Covers:
 1. SADMIN Authorization Enforcement:

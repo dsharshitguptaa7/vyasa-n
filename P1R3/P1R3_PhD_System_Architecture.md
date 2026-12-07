@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: System Architecture
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: System Architecture
 
 **Document:** `P1R3_PhD_System_Architecture.md`  
 **Revision:** `R3` (Focused Technical Consistency Corrections over P1R2)  

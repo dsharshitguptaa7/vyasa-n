@@ -1,8 +1,8 @@
 """
-Unified Institutional PDF Engine for VYASAⁿ Multi-Pillar Executive Reports.
+Unified Institutional PDF Engine for VYASAᴺ Multi-Pillar Executive Reports.
 Renders any `PillarReportPayload` (Ecosystem, SAMIKSHA, NIVARAN, ANUDAAN,
 Knowledge Centre, or future pillars) with:
-- Official VYASAⁿ / CSJMU branded cover page
+- Official VYASAᴺ / CSJMU branded cover page
 - Dynamic pillar running headers, footers, and two-pass "Page X of Y" numbering
 - Responsive KPI grids, embedded vector ReportLab charts, and multi-page repeating-header tables
 - Verified Analytical Findings, Metric Definitions, and Data Limitations

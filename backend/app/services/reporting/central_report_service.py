@@ -1,5 +1,5 @@
 """
-Centralized VYASAⁿ Executive Intelligence & Reporting Orchestration Service.
+Centralized VYASAᴺ Executive Intelligence & Reporting Orchestration Service.
 Manages:
 - Dynamic multi-pillar discovery (from registered operational providers)
 - Unified scope, section, filter, and IST period validation
@@ -179,12 +179,12 @@ class CentralExecutiveReportService:
             title = (
                 custom_title[:255]
                 if custom_title
-                else f"VYASAⁿ Complete Multi-Pillar Executive Dossier ({period_display})"[:255]
+                else f"VYASAᴺ Complete Multi-Pillar Executive Dossier ({period_display})"[:255]
             )
             return ResolvedGenerationContext(
                 scope_type="ECOSYSTEM",
                 pillar_key=None,
-                pillar_name="Complete VYASAⁿ Ecosystem",
+                pillar_name="Complete VYASAᴺ Ecosystem",
                 report_type=report_type,
                 section_type=None,
                 section_id=None,

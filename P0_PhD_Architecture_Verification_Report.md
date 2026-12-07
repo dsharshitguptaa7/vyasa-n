@@ -1,7 +1,7 @@
 # P0 — Ph.D. Process Management: Architecture Verification & Implementation Readiness Audit
 
 **Document:** `P0_PhD_Architecture_Verification_Report.md`  
-**Target Module:** VYASAⁿ — SAMIKSHA (`backend/app/modules/sama_veda/phd/` & `frontend/src/modules/sama-veda/phd/`)  
+**Target Module:** VYASAᴺ — SAMIKSHA (`backend/app/modules/sama_veda/phd/` & `frontend/src/modules/sama-veda/phd/`)  
 **Audit Mode:** Strictly Read-Only Verification (No code, migrations, database tables, or configurations modified)  
 **Audit Date:** 2026-12-03 (IST)  
 
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-This P0 verification audit validates the architectural assumptions, runtime configuration, database state, deployment topology, and security boundaries for building an internal **Ph.D. Process Management System** inside VYASAⁿ **SAMIKSHA**.
+This P0 verification audit validates the architectural assumptions, runtime configuration, database state, deployment topology, and security boundaries for building an internal **Ph.D. Process Management System** inside VYASAᴺ **SAMIKSHA**.
 
 ### Key Outcomes
 1. **Subject → Cluster → Assistant Dean Mapping is Reusable Without Duplication:** `nivaran_subjects`, `nivaran_subject_clusters`, and `nivaran_authorities` already power university-wide subject registration and cluster routing. In the accessible `NEON_DEV` database, all `56` active subjects map cleanly through `10` active subject clusters to `10` active `ASSISTANT_DEAN` authority records. However, **6 of those 10 Assistant Dean authorities currently have `users.is_active = False`** in `NEON_DEV`, and `DynamicRoutingEngine.resolve_subject_route()` does **not** check `User.is_active`, whereas `NotificationEngine.process_event()` silently skips inactive users.
@@ -336,7 +336,7 @@ This P0 verification audit validates the architectural assumptions, runtime conf
 
 ### Verdict: **READY WITH CONDITIONS**
 
-The VYASAⁿ codebase provides a verified, cohesive foundation for building the internal Ph.D. Process Management System inside **SAMIKSHA** without duplicating authentication, subject mapping, file storage, audit logging, or notification infrastructure.
+The VYASAᴺ codebase provides a verified, cohesive foundation for building the internal Ph.D. Process Management System inside **SAMIKSHA** without duplicating authentication, subject mapping, file storage, audit logging, or notification infrastructure.
 
 **Conditions Required Before / During Implementation:**
 1. **Before Step 2 Reminder Coding:** Finalize the unresolved policy on whether a replaced expert's `> 15` calendar-day timer uses the original `Thesis Sent Date` or the replacement expert's dispatch date.

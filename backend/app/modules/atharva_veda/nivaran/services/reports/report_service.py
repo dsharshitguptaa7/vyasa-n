@@ -1,6 +1,6 @@
 """
 Orchestration, Persistent History Management, Storage Integration, and Secure Download
-for VYASAⁿ Dean Executive Reports.
+for VYASAᴺ Dean Executive Reports.
 """
 import logging
 import tempfile

@@ -1,7 +1,7 @@
 """
 Ecosystem-Wide Cross-Pillar Executive Aggregator.
 Combines verified analytics from every registered operational pillar provider
-into a cohesive VYASAⁿ Institutional Dossier without mixing incompatible units
+into a cohesive VYASAᴺ Institutional Dossier without mixing incompatible units
 (e.g., never summing grievances + publications + INR sanctions into false indices).
 """
 from typing import Any, Dict, List, Tuple
@@ -23,8 +23,8 @@ from app.services.reporting.time_utils import format_inr
 ECOSYSTEM_REPORT_TYPES: List[PillarReportTypeOption] = [
     PillarReportTypeOption(
         key="ECOSYSTEM_CONSOLIDATED",
-        label="Complete VYASAⁿ Multi-Pillar Executive Dossier",
-        description="Consolidated institutional intelligence across all active VYASAⁿ pillars without blending incompatible units.",
+        label="Complete VYASAᴺ Multi-Pillar Executive Dossier",
+        description="Consolidated institutional intelligence across all active VYASAᴺ pillars without blending incompatible units.",
         requires_section=False,
     ),
 ]
@@ -223,7 +223,7 @@ def build_ecosystem_report_payload(
     overview_table = PillarTableSpec(
         table_id="ecosystem_pillar_matrix",
         component_key="executive_summary",
-        title="Table 0: VYASAⁿ Cross-Pillar Activity & Governance Matrix",
+        title="Table 0: VYASAᴺ Cross-Pillar Activity & Governance Matrix",
         subtitle="Presents each operational pillar in its native domain units without combining incompatible metrics.",
         headers=["Pillar", "Domain Scope", "Period Activity", "Current State / Value", "Primary Data Note"],
         rows=matrix_rows,
@@ -232,7 +232,7 @@ def build_ecosystem_report_payload(
     combined_tables.insert(0, overview_table)
 
     overview = (
-        f"This Consolidated VYASAⁿ Executive Dossier synthesizes live, database-verified metrics across "
+        f"This Consolidated VYASAᴺ Executive Dossier synthesizes live, database-verified metrics across "
         f"{len(child_payloads)} operational institutional pillars ({', '.join(p.short_code for p in child_payloads)}) "
         f"for {context.period_display}. Unimplemented architectural boundaries ({', '.join(p.pillar_name for p in planned) or 'none'}) "
         f"are disclosed transparently without fabricated metrics."
@@ -240,13 +240,13 @@ def build_ecosystem_report_payload(
 
     return PillarReportPayload(
         pillar_key="ecosystem",
-        pillar_name="Complete VYASAⁿ Ecosystem",
+        pillar_name="Complete VYASAᴺ Ecosystem",
         short_code="VYASA",
         scope_type="ECOSYSTEM",
         report_type="ECOSYSTEM_CONSOLIDATED",
         section_type=None,
         section_id=None,
-        section_name="All Operational VYASAⁿ Pillars",
+        section_name="All Operational VYASAᴺ Pillars",
         period_preset=context.period_preset,
         period_start_utc=context.period_start_utc,
         period_end_utc=context.period_end_utc,

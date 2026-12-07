@@ -1,7 +1,7 @@
 """
 ANVESHAN Scheduled Weekly Scopus Synchronization Worker.
 
-Follows VYASAⁿ background worker conventions and executes `run_due_weekly_syncs`
+Follows VYASAᴺ background worker conventions and executes `run_due_weekly_syncs`
 without making Scopus requests on researcher login or page load.
 """
 import logging

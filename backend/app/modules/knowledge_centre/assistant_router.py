@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-VYASAⁿ AI Knowledge Centre — Hardened Scholar-Facing AI Assistant Gateway
+VYASAᴺ AI Knowledge Centre — Hardened Scholar-Facing AI Assistant Gateway
 Provides an authenticated, rate-limited, multi-domain conversational gateway
 connecting authorized scholars and faculty to verified university knowledge.
 

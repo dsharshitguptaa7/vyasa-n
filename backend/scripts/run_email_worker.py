@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VYASAⁿ Central Institutional Email Outbox Worker Entry Point.
+VYASAᴺ Central Institutional Email Outbox Worker Entry Point.
 
 Runs the durable PostgreSQL transactional email queue worker as an independent
 background service process.

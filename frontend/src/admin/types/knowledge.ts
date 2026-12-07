@@ -1,5 +1,5 @@
 /**
- * Type definitions for VYASAⁿ AI Knowledge Centre Administration.
+ * Type definitions for VYASAᴺ AI Knowledge Centre Administration.
  * Maps 1:1 with backend SQLAlchemy models and Pydantic schemas.
  */
 

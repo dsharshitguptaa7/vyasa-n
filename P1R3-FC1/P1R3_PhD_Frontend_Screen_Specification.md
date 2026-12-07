@@ -1,4 +1,4 @@
-# P1R3-FC1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
+# P1R3-FC1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
 
 **Document:** `P1R3_PhD_Frontend_Screen_Specification.md` *(Revised in Package `P1R3-FC1`)*  
 **Module Root:** `frontend/src/modules/sama-veda/phd/`  

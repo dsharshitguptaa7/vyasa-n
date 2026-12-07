@@ -81,5 +81,5 @@ All 12 unresolved policy decisions are specified in full (exact question, option
 
 ### Design Readiness Verdict: **DOCUMENTATION READY FOR POLICY SIGN-OFF (`P1R1` COMPLETE)**
 
-- The `P1R1` design suite resolves every cross-document inconsistency (`A–N`), reflects verified VYASAⁿ repository internals accurately without claiming unverified production runtime states, and preserves all confirmed functional boundaries.
+- The `P1R1` design suite resolves every cross-document inconsistency (`A–N`), reflects verified VYASAᴺ repository internals accurately without claiming unverified production runtime states, and preserves all confirmed functional boundaries.
 - **Next Gate Before Implementation Planning:** Obtain explicit user sign-off on **PBD-01`–`PBD-07** and **P1-A`–`P1-E**, plus DevOps verification of `DIGITALOCEAN_PROD` (`alembic current == 8b29c54e1039`, running `EmailOutboxWorker`, private Spaces config, and active authority `User` accounts).

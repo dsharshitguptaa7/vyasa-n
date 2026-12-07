@@ -1,5 +1,5 @@
 # P2 Final Consolidated Audit Report
-## VYASAⁿ SAMIKSHA — Ph.D. Process Management (`backend/app/modules/sama_veda/phd`)
+## VYASAᴺ SAMIKSHA — Ph.D. Process Management (`backend/app/modules/sama_veda/phd`)
 
 **Date:** 2026-12-03 (IST)  
 **Target Specification:** `P1R3-FC1` Design Package (`16` core tables + `1` conditional table; `14` open policy decisions)  

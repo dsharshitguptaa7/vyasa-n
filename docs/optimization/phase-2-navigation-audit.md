@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2: Navigation & Transition Continuity Audit (Stage 1)
+# VYASAᴺ — Phase 2: Navigation & Transition Continuity Audit (Stage 1)
 
 **Date:** 2026-12-03  
 **Scope:** Strictly **Audit & Planning Only** (Phase 2, Stage 1). Zero modifications to source code, CSS, routes, backend, database, or dependencies.  
@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-VYASAⁿ currently operates all modules within a single React Router v6 `<BrowserRouter>` tree, yet navigating across the landing portal, pillars (अनुदान, समीक्षा, निवारण), Ph.D. Assistant, unified dashboard, and administration console frequently feels like switching between separate applications.
+VYASAᴺ currently operates all modules within a single React Router v6 `<BrowserRouter>` tree, yet navigating across the landing portal, pillars (अनुदान, समीक्षा, निवारण), Ph.D. Assistant, unified dashboard, and administration console frequently feels like switching between separate applications.
 
 Code inspection and live unauthenticated Playwright verification across `1440px`, `768px`, `390px`, and `360px` viewports isolate **five systemic architectural causes**:
 
@@ -41,7 +41,7 @@ Code inspection and live unauthenticated Playwright verification across `1440px`
 - **`PublicNavbar` (`frontend/src/components/common/PublicNavbar.tsx`):** Renders CSJMU affiliation bar + VYASA Ecosystem bar with 7 section buttons (`PUBLIC_SECTIONS` L21–29), desktop `LOGIN` / `REGISTER` hover+click menus, and a mobile slide-over drawer (`< 1024px`). On `/applicant/login`, `/applicant/register`, `/authority/login`, replaces links with `"Return to Ecosystem Portal" -> navigate('/')`.
 - **`Navbar` (`frontend/src/components/common/Navbar.tsx`):** When `isAuthenticated` is `true`, replaces `PublicNavbar` inside `MainLayout`, `PublicShell`, and `WorkspaceShell` with compact `InstitutionalHeader` (`authenticatedMode={true}`, logo navigates to `isAdmin ? '/admin' : '/dashboard'`, right slot renders `NotificationBellMenu`).
 - **`UnifiedSidebar` (`frontend/src/components/layout/UnifiedSidebar.tsx`):** Persistent-intent workspace sidebar across Dashboard, `My Profile`, `Notifications` (with live unread badge & WebSocket), `VC Directives` (both VC composer `/vc/directives` and Authority inbox `/directives` with live unread fetch), `निवारण` collapsible tree, `अनुदान` collapsible tree, `समीक्षा` link, `Admin Console` (for admins), `Settings`, and `Guidelines & Help`.
-- **`AdminSidebar` (`frontend/src/admin/components/AdminSidebar.tsx`):** Replaces `UnifiedSidebar` inside `/admin/*` routes. Provides back link `"← VYASAⁿ Dashboard"` -> `/dashboard`, Core Governance, `VC Account Governance`, Atharva Veda taxonomy/directories, `समीक्षा CMS`, `अनुदान` finance/gallery, `Knowledge Centre`, and Logout.
+- **`AdminSidebar` (`frontend/src/admin/components/AdminSidebar.tsx`):** Replaces `UnifiedSidebar` inside `/admin/*` routes. Provides back link `"← VYASAᴺ Dashboard"` -> `/dashboard`, Core Governance, `VC Account Governance`, Atharva Veda taxonomy/directories, `समीक्षा CMS`, `अनुदान` finance/gallery, `Knowledge Centre`, and Logout.
 - **`PageHeader` (`frontend/src/components/common/PageHeader.tsx`):** Centralized header component supporting `breadcrumbs` (including role-aware `/dashboard` rewriting via a local `getRoleDashboardDestination`), `backButton`, `title`, and `subtitle`, **but adopted by very few pages**; most Nivaran, Anudaan, Knowledge Centre, and Dashboard pages implement bespoke inline `<nav aria-label="Breadcrumb">` markup or `<button>` back links.
 
 ### 2.3 Transition & Initialization Mechanics
@@ -123,7 +123,7 @@ Code inspection and live unauthenticated Playwright verification across `1440px`
 
 ### Journey 7: Admin Dashboard → Knowledge Centre
 - **Early Loading Shell Flash [Code-Confirmed]:** On entering `/admin`, `AdminDashboardPage.tsx` L54–56 executes `if (loading) return <LoadingState ... />;` **outside** `<AdminLayout>`, tearing down `AdminSidebar` during data fetch before snapping it back in.
-- **Knowledge Centre Navigation & A11y [Code-Confirmed]:** Clicking `Knowledge Centre` in `AdminSidebar` enters `/admin/knowledge-centre*`. Subpages (`ApprovalQueuePage`, `DocumentDetailPage`, `FailedProcessingPage`, `ProcessingQueuePage`, `UploadDocumentPage`) implement clickable `<span onClick={() => navigate(...)}>` breadcrumbs instead of accessible `<button>`/`<Link>` elements. Returning from Knowledge Centre back to `VYASAⁿ Dashboard` exits `AdminSidebar` into `UnifiedSidebar`.
+- **Knowledge Centre Navigation & A11y [Code-Confirmed]:** Clicking `Knowledge Centre` in `AdminSidebar` enters `/admin/knowledge-centre*`. Subpages (`ApprovalQueuePage`, `DocumentDetailPage`, `FailedProcessingPage`, `ProcessingQueuePage`, `UploadDocumentPage`) implement clickable `<span onClick={() => navigate(...)}>` breadcrumbs instead of accessible `<button>`/`<Link>` elements. Returning from Knowledge Centre back to `VYASAᴺ Dashboard` exits `AdminSidebar` into `UnifiedSidebar`.
 
 ### Journey 8: Admin Dashboard → Other Administrative Modules
 - **Duplicate/Missing `AdminSidebar` Links [Code-Confirmed]:** `AdminSidebar.tsx` binds both `"Overview"` and `"System Settings"` to `/admin`; binds all three `Authorities` sub-items (`All Authorities`, `Import / Bulk Upload`, `Role Assignments`) to the exact same path `/admin/atharva/authorities`; and omits `/admin/anudaan/config` (which is registered in `App.tsx` L1065 and linked from `UnifiedSidebar`, but missing from `AdminSidebar`).
@@ -348,7 +348,7 @@ Code inspection and live unauthenticated Playwright verification across `1440px`
 
 ## 9. Root Cause Analysis
 
-Why does VYASAⁿ feel fragmented despite having unified visual branding tokens?
+Why does VYASAᴺ feel fragmented despite having unified visual branding tokens?
 
 1. **Fragmented Shell Instantiation (`App.tsx`):** Rather than treating `WorkspaceShell` and `AdminShell` as persistent router layouts (`<Route element={...}><Outlet /></Route>`), pages wrap themselves individually (`VyasaPortalLayout`, `ApplicantLayout`, `AdminLayout`, or bare `WorkspaceShell`), causing visible DOM teardown, sidebar state loss, WebSocket churn, and missing scroll reset every time the user crosses a module boundary.
 2. **Duplicate Routing Authorities:** `personaRouting.ts`, `navigation.ts`, `PageHeader.tsx`, `VyasaDashboardPage.tsx`, and individual page breadcrumbs independently compute home paths and parent URLs, producing contradictory destinations (`/applicant/dashboard` 404 fallback, `/dashboard` vs `/admin`, `/modules/.../my-grievances` vs `/assistant-dean/dashboard`) and legacy alias hops.

@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-C Implementation Report
+# VYASAᴺ — Phase 2 / P2-C Implementation Report
 ## Breadcrumbs, Canonical Links & Authenticated Navigation Consistency
 
 **Date:** 2026-12-03  

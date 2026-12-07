@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
 
 **Document:** `P1R1_PhD_Frontend_Screen_Specification.md`  
 **Revision:** `R1` (Reconciles Dean Queue & VC e-Office RBAC, distinct `VC_EOFFICE_PENDING`/`VC_RETURNED`/`VC_REJECTED` badges & tabs, VIVA date `min=today_ist()` & reschedule modal, replaced-expert late report archival UI, post-dispatch subject lock, and all 14 dashboard funnel stages)  

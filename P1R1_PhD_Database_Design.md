@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Relational Database Design
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Relational Database Design
 
 **Document:** `P1R1_PhD_Database_Design.md`  
 **Revision:** `R1` (Adds multi-round VC e-Office, Reminder Event/Attempt split, single-current document partial index, stage history event categorization, VIVA composite FK + reschedule retention, and late report archive fields)  

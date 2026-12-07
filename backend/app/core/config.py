@@ -285,6 +285,18 @@ class Settings(BaseSettings):
     EMAIL_FROM_NAME: str = Field(default="VYASAᴺ — CSJMU Kanpur", description="Institutional sender display name")
     PORTAL_BASE_URL: str = Field(default="https://vyasa.csjmu.ac.in", description="Institutional portal base URL for secure deep links")
     SUPPORT_CONTACT_EMAIL: str = Field(default="grievance.support@csjmu.ac.in", description="Institutional support contact email")
+    CONTACT_US_NOTIFICATION_EMAIL: Optional[str] = Field(
+        default=None,
+        description="Comma-separated or single administration recipient email(s) for public Contact Us enquiry notifications; falls back to SUPPORT_CONTACT_EMAIL if unset",
+    )
+    CONTACT_US_RATE_LIMIT_PER_MINUTE: int = Field(
+        default=5,
+        description="Maximum public Contact Us enquiry submissions permitted per minute per client IP",
+    )
+    CONTACT_US_RATE_LIMIT_WINDOW_SECONDS: int = Field(
+        default=60,
+        description="Sliding window duration in seconds for Contact Us enquiry rate limiting",
+    )
 
     # Asynchronous Email Outbox & Background Worker Settings (Phase 1 Hardening)
     EMAIL_ASYNC_DISPATCH: bool = Field(

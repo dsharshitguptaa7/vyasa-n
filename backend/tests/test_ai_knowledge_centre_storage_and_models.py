@@ -1,5 +1,5 @@
 """
-Unit and Integration Tests for VYASAⁿ AI Knowledge Centre Phase 1 & 2.
+Unit and Integration Tests for VYASAᴺ AI Knowledge Centre Phase 1 & 2.
 
 Covers:
 1. Storage Engine Extensions:

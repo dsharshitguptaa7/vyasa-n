@@ -26,7 +26,8 @@ const PUBLIC_SECTIONS: NavSection[] = [
   { id: 'anveshan', label: '1. शोधसेतु', hash: '#anveshan', isOperational: true },
   { id: 'anudaan', label: '2. अनुदान', hash: '#anudaan', isOperational: true },
   { id: 'samiksha', label: '3. समीक्षा', hash: '#samiksha', isOperational: true },
-  { id: 'nivaran', label: '4. निवारण', hash: '#nivaran', isOperational: true }
+  { id: 'nivaran', label: '4. निवारण', hash: '#nivaran', isOperational: true },
+  { id: 'contact-us', label: 'Contact Us', hash: '/contact-us' }
 ];
 
 export const PublicNavbar: React.FC<PublicNavbarProps> = ({
@@ -100,6 +101,8 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
       p.startsWith('/rig-veda')
     ) {
       setActiveSection('anveshan');
+    } else if (p === '/contact-us' || p.startsWith('/contact-us/')) {
+      setActiveSection('contact-us');
     } else if (p === '/') {
       if (location.hash) {
         const hashId = location.hash.replace('#', '');
@@ -338,6 +341,15 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
       return;
     }
 
+    // Contact Us: Direct access to public Contact Us page
+    if (section.id === 'contact-us') {
+      if (onSelectTab) {
+        onSelectTab('contact-us');
+      }
+      navigate('/contact-us');
+      return;
+    }
+
     if (location.pathname !== '/') {
       if (onSelectTab) {
         onSelectTab(section.id);
@@ -407,7 +419,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
         data-testid="mobile-nav-drawer"
       >
         <div className="vyasa-mobile-drawer-header">
-          <span className="vyasa-mobile-drawer-title">VYASAⁿ Menu</span>
+          <span className="vyasa-mobile-drawer-title">VYASAᴺ Menu</span>
           <button
             type="button"
             className="vyasa-mobile-drawer-close"

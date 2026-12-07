@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 Consolidated Final Audit Report
+# VYASAᴺ — Phase 2 Consolidated Final Audit Report
 ## P2-A through P2-D4 Independent Acceptance Assessment (`NAV-001` – `NAV-015`)
 
 **Date:** 2026-12-04  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-Across sub-phases **P2-A through P2-D4**, VYASAⁿ successfully transitioned from fragmented per-page shell rendering and inconsistent role routing to a unified **React Router v6 `<Outlet />` shell architecture** (`PublicOutletLayout`, `DualModeOutletLayout`, `PersistentWorkspaceOrGuestOutlet`, `AdminOutletLayout`, and `ShellContext`) with segment-safe sidebar matching, role-aware deep-link preservation, non-blocking entry UX, and hardened mobile accessibility.
+Across sub-phases **P2-A through P2-D4**, VYASAᴺ successfully transitioned from fragmented per-page shell rendering and inconsistent role routing to a unified **React Router v6 `<Outlet />` shell architecture** (`PublicOutletLayout`, `DualModeOutletLayout`, `PersistentWorkspaceOrGuestOutlet`, `AdminOutletLayout`, and `ShellContext`) with segment-safe sidebar matching, role-aware deep-link preservation, non-blocking entry UX, and hardened mobile accessibility.
 
 Independent code verification and mocked-browser Playwright runs confirm that **12 of the 15 original navigation issues (`NAV-001`–`NAV-005`, `NAV-008`–`NAV-014`) are Closed**, while **3 issues (`NAV-006`, `NAV-007`, `NAV-015`) remain Partially Closed** due to:
 1. **`AUD-P2-01` (`NAV-007`, Medium):** Cross-route hash navigation from subpages back to `/` (verified live clicking `"The Vision"` on `/modules/yajur-veda/anudaan` → `/#vision`) stops at `scrollY: 25` (`visionTop: 960.41px`) instead of scrolling to the target section.

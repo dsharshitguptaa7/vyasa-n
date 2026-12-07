@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-D2 Implementation Report
+# VYASAᴺ — Phase 2 / P2-D2 Implementation Report
 ## Persistent Workspace Route Migration (`NAV-001` Workspace & Dual-Mode Boundary)
 
 **Date:** 2026-12-03  

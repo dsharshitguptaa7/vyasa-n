@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: System Architecture
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: System Architecture
 
 **Document:** `P1R1_PhD_System_Architecture.md`  
 **Revision:** `R1` (Cross-document consistency & reliability corrections)  
@@ -10,7 +10,7 @@
 
 ## 1. Architectural Overview & Core Boundaries
 
-The **SAMIKSHA Ph.D. Process Management System** operates inside VYASAⁿ's `sama_veda` pillar (`backend/app/modules/sama_veda/phd/` and `frontend/src/modules/sama-veda/phd/`).
+The **SAMIKSHA Ph.D. Process Management System** operates inside VYASAᴺ's `sama_veda` pillar (`backend/app/modules/sama_veda/phd/` and `frontend/src/modules/sama-veda/phd/`).
 
 ### Fact vs. Design Proposal vs. Pending Assumption Separation
 - **Verified Repository Facts (from P0 & Code Inspection):**

@@ -1,5 +1,6 @@
 export { AdminDashboardPage } from './pages/AdminDashboardPage';
 export { VcAccountManagementPage } from './pages/vc/VcAccountManagementPage';
+export { ContactUsManagementPage } from './pages/website/ContactUsManagementPage';
 export { AuthoritiesPage } from './pages/atharva/AuthoritiesPage';
 export { AdminApplicantsPage } from './pages/atharva/AdminApplicantsPage';
 export { AdminApplicantDetailPage } from './pages/atharva/AdminApplicantDetailPage';
@@ -46,6 +47,7 @@ export { vcAdminService } from './services/vcAdminService';
 export { atharvaAdminService } from './services/atharvaAdminService';
 export { samaAdminService } from './services/samaAdminService';
 export { anudaanAdminService } from './services/anudaanAdminService';
+export { contactUsAdminService } from './services/contactUsAdminService';
 export { knowledgeAdminService } from './services/knowledgeAdminService';
 export type { ModuleRegistryItem, AdminStats } from './types';
 export * from './types/vc';

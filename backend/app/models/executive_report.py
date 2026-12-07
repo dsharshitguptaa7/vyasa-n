@@ -32,7 +32,7 @@ class ExecutiveReportStatus(str, enum.Enum):
 
 class ExecutiveReport(Base):
     """
-    Centralized VYASAⁿ institutional registry of generated Dean Executive Reports
+    Centralized VYASAᴺ institutional registry of generated Dean Executive Reports
     across all registered governance pillars and complete ecosystem rollups.
 
     Preserves point-in-time report metadata, selected filters, frozen summary snapshots,

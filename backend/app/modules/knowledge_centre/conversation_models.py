@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SQLAlchemy models for VYASAⁿ AI Knowledge Centre Persistent Conversations
+SQLAlchemy models for VYASAᴺ AI Knowledge Centre Persistent Conversations
 and Distributed PostgreSQL Rate Limiting.
 
 Schema:

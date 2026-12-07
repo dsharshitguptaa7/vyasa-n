@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-B Implementation Report
+# VYASAᴺ — Phase 2 / P2-B Implementation Report
 ## Public Navigation, Mobile Accessibility & Entry Experience
 
 **Date:** 2026-12-03  

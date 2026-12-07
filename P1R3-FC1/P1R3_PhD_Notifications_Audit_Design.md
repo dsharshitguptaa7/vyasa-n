@@ -1,4 +1,4 @@
-# P1R3-FC1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
+# P1R3-FC1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
 
 **Document:** `P1R3_PhD_Notifications_Audit_Design.md` *(Revised in Package `P1R3-FC1`)*  
 **Phase:** Design-Only Specification (Zero Implementation)  

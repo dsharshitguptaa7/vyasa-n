@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
 
 **Document:** `P1R2_PhD_RBAC_Matrix.md`  
 **Revision:** `R2` (Reconciles `P1-C` two-step subject correction, `PBD-05` terminal rejection lock, VC e-Office immutable round endpoints, `P1-D` late report archival before/after `CLOSED`, and `P1-F` manual failed-email retry)  

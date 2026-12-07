@@ -1,5 +1,5 @@
 """
-VYASAⁿ — AI Knowledge Centre Domain Module
+VYASAᴺ — AI Knowledge Centre Domain Module
 Authoritative institutional document repository and RAG knowledge foundation.
 """
 

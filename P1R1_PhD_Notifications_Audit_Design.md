@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
 
 **Document:** `P1R1_PhD_Notifications_Audit_Design.md`  
 **Revision:** `R1` (Reconciles `NotificationPriority` exact enum `MEDIUM`, post-commit dispatch order, Reminder Event vs Attempt split, same-day retry after transient failure or inactive AD recovery, `PBD-07` email preference behavior, `PBD-01` initial vs replacement baseline, single-current doc partial index, and late report audit events)  

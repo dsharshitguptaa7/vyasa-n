@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-D1 Implementation Report
+# VYASAᴺ — Phase 2 / P2-D1 Implementation Report
 ## Shell Foundation (`ShellContext`, Outlet Layouts & Canvas Scroll Reset)
 
 **Date:** 2026-12-03  

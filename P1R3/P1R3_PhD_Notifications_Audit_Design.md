@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
 
 **Document:** `P1R3_PhD_Notifications_Audit_Design.md`  
 **Revision:** `R3` (Details exact same-day `BLOCKED_UNROUTABLE` recovery + multi-transfer safeguards [`R3-08`], dynamic `{attempt_count}/{max_attempts}` permanent email failure handling [`R3-10`], `PBD-08` Option C notifications/audit [`R3-03`], `P1-D` Option B zero-notification vault rule [`R3-05`], and `P1-C` cancellation audit [`R3-06`])  

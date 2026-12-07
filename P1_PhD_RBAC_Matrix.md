@@ -1,15 +1,15 @@
-# P1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
+# P1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
 
 **Document:** `P1_PhD_RBAC_Matrix.md`  
 **Phase:** P1 — Complete Technical & Functional Design (Design-Only)  
-**Target Module:** VYASAⁿ SAMIKSHA (`sama_veda/phd`)  
+**Target Module:** VYASAᴺ SAMIKSHA (`sama_veda/phd`)  
 **Date:** 2026-12-03 (IST)
 
 ---
 
 ## 1. Identity, Role Resolution & Separation of Duties
 
-Per the verified findings in [P0_PhD_Architecture_Verification_Report.md](file:///c:/Projects/VYASA/P0_PhD_Architecture_Verification_Report.md), VYASAⁿ uses two complementary authorization layers:
+Per the verified findings in [P0_PhD_Architecture_Verification_Report.md](file:///c:/Projects/VYASA/P0_PhD_Architecture_Verification_Report.md), VYASAᴺ uses two complementary authorization layers:
 1. **Institutional Authority Layer (`nivaran_authorities.role`):**
    - `MANAGER` → checked against `NivaranAuthority.role == NivaranRole.MANAGER` & `NivaranAuthority.is_active == True`
    - `ASSISTANT_DEAN` → checked against `NivaranAuthority.role == NivaranRole.ASSISTANT_DEAN` & `NivaranAuthority.is_active == True`

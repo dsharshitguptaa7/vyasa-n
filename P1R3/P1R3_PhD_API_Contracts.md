@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: REST API Contracts
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: REST API Contracts
 
 **Document:** `P1R3_PhD_API_Contracts.md`  
 **Revision:** `R3` (Implements `R3-02` two-mode immutable VC e-Office rounds, `R3-03` `PBD-08` Option C override APIs, `R3-04` `P1-E` B1/B2 Step 1 gating, `R3-05` `P1-D` Option B, `R3-06` `P1-C` cancellation API, `R3-07` field-level `PATCH` rules, `R3-09` row-locked round numbering, `R3-10` dynamic outbox attempt fields)  

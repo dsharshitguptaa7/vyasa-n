@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: REST API Contracts
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: REST API Contracts
 
 **Document:** `P1R1_PhD_API_Contracts.md`  
 **Revision:** `R1` (Reconciles Dean Queue/VC e-Office RBAC, multi-round VC e-Office responses, post-dispatch subject correction, report correction idempotency, late replaced-expert report archival, VIVA past-date/reschedule contracts, Reminder Event/Attempt history, and full 14-stage dashboard counts)  

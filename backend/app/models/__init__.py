@@ -65,6 +65,7 @@ from app.modules.anveshan.profile_extended_models import (
 from app.models.audit import AuditLog
 from app.models.settings import SystemSetting
 from app.models.visitor import PublicVisitor, PublicDailyVisit
+from app.models.contact_us import WebsiteContact, WebsiteEnquiry, EnquiryStatus
 from app.models.executive_report import (
     ExecutiveReport,
     ExecutiveReportScopeType,
@@ -417,6 +418,10 @@ __all__ = [
     # Main Website Visitor Counter
     "PublicVisitor",
     "PublicDailyVisit",
+    # Website Contact Us
+    "WebsiteContact",
+    "WebsiteEnquiry",
+    "EnquiryStatus",
     # Core Asynchronous Email Outbox
     "EmailOutbox",
     "EmailOutboxStatus",

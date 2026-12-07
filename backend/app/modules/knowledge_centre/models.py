@@ -1,5 +1,5 @@
 """
-SQLAlchemy models for VYASAⁿ AI Knowledge Centre.
+SQLAlchemy models for VYASAᴺ AI Knowledge Centre.
 Stores authoritative university source documents, version history, and passage chunks.
 
 Schema:

@@ -5,7 +5,7 @@ Revises: 8b29c54e1028
 Create Date: 2026-11-19 02:30:00.000000+00:00
 
 Establishes persistent conversation storage and distributed rate limiting
-for VYASAⁿ AI Knowledge Centre & Scholar Gateway:
+for VYASAᴺ AI Knowledge Centre & Scholar Gateway:
 1. Creates ai_assistant_conversations:
    - Persistent threads tied to authenticated user ID, title, and lifecycle states.
 2. Creates ai_assistant_messages:

@@ -1,5 +1,5 @@
 """
-FastAPI Router for VYASAⁿ AI Knowledge Centre Administration.
+FastAPI Router for VYASAᴺ AI Knowledge Centre Administration.
 Base Route: /v1/admin/knowledge-centre (mounted also under /admin/knowledge-centre)
 All administrative endpoints are strictly protected by require_sadmin.
 """

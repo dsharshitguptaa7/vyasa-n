@@ -36,6 +36,7 @@ export function resolvePublicTabFromLocation(pathname: string, search: string = 
     return 'samiksha';
   }
   if (path.startsWith('/atharva-veda/workspace')) return 'nivaran';
+  if (path === '/contact-us' || path.startsWith('/contact-us/')) return 'contact-us';
   return 'overview';
 }
 
@@ -78,6 +79,9 @@ function usePublicTabNavigation() {
         case 'system':
         case 'phd-admission':
           navigate(`/?tab=${encodeURIComponent(tabId)}`);
+          break;
+        case 'contact-us':
+          navigate('/contact-us');
           break;
         default:
           navigate('/');

@@ -1,5 +1,5 @@
 # P2 Independent Audit & Correction Report
-## VYASAⁿ SAMIKSHA — Ph.D. Process Management (`sama_veda/phd`)
+## VYASAᴺ SAMIKSHA — Ph.D. Process Management (`sama_veda/phd`)
 
 **Date:** 2026-12-03 (IST)  
 **Scope:** Independent Audit & Defect Correction of P2 Database Foundation + Backend Core against `P1R3-FC1`  

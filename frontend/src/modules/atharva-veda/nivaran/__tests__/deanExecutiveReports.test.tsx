@@ -259,7 +259,7 @@ describe('Centralized Multi-Pillar Executive Reports UI', () => {
     });
 
     // Switch to Individual VYASA Pillar -> defaults to SAMIKSHA
-    fireEvent.click(screen.getByText('Individual VYASAⁿ Pillar'));
+    fireEvent.click(screen.getByText('Individual VYASAᴺ Pillar'));
     expect(screen.getByLabelText('Publication Lifecycle Status')).toBeInTheDocument();
     expect(screen.queryByLabelText('Priority Tier')).not.toBeInTheDocument();
 
@@ -282,7 +282,7 @@ describe('Centralized Multi-Pillar Executive Reports UI', () => {
       expect(screen.getByText('SMK/RPT/2026/000001')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText('Individual VYASAⁿ Pillar'));
+    fireEvent.click(screen.getByText('Individual VYASAᴺ Pillar'));
     fireEvent.click(screen.getByText('Generate Executive Report PDF'));
 
     await waitFor(() => {

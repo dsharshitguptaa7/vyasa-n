@@ -1,8 +1,8 @@
-# P1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Workflow State Machine
+# P1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Workflow State Machine
 
 **Document:** `P1_PhD_Workflow_State_Machine.md`  
 **Phase:** P1 — Complete Technical & Functional Design (Design-Only)  
-**Target Module:** VYASAⁿ SAMIKSHA (`sama_veda/phd`)  
+**Target Module:** VYASAᴺ SAMIKSHA (`sama_veda/phd`)  
 **Date:** 2026-12-03 (IST)
 
 ---

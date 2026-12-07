@@ -20,6 +20,7 @@ import {
 } from './components/layout';
 import { VedicInvocationWrapper } from './components/common/VedicInvocationWrapper';
 import { LandingPage } from './features/landing';
+import { ContactUsPage } from './features/contact-us/ContactUsPage';
 import { AuthorityLoginPage, ApplicantLoginPage, ApplicantRegisterPage } from './features/auth';
 import { VyasaDashboardPage, VyasaProfilePage } from './features/dashboard';
 import { SystemBoundaryView } from './features/system';
@@ -60,6 +61,7 @@ import {
 import {
   AdminDashboardPage,
   VcAccountManagementPage,
+  ContactUsManagementPage,
   AuthoritiesPage,
   AdminApplicantsPage,
   AdminApplicantDetailPage,
@@ -384,8 +386,9 @@ export const AppRoutes: React.FC = () => {
       {/* 1. Public Ecosystem Home */}
       <Route path="/" element={<EcosystemHome />} />
 
-      {/* 2. Pure Public Authentication Routes (Shared PublicOutletLayout) */}
+      {/* 2. Pure Public Authentication & Info Routes (Shared PublicOutletLayout) */}
       <Route element={<PublicOutletLayout />}>
+        <Route path="/contact-us" element={<ContactUsPage />} />
         <Route path="/applicant/login" element={<ApplicantLoginPage />} />
         <Route path="/applicant/register" element={<ApplicantRegisterPage />} />
         <Route path="/authority/login" element={<AuthorityLoginPage />} />
@@ -1167,7 +1170,7 @@ export const AppRoutes: React.FC = () => {
           }
         />
 
-        {/* VYASAⁿ AI Knowledge Centre (Strict SADMIN Authorization) */}
+        {/* VYASAᴺ AI Knowledge Centre (Strict SADMIN Authorization) */}
         <Route
           path="/admin/knowledge-centre"
           element={
@@ -1221,6 +1224,14 @@ export const AppRoutes: React.FC = () => {
           element={
             <AdminRoute allowedRoles={['super_admin']}>
               <FailedProcessingPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/website/contact-us"
+          element={
+            <AdminRoute allowedRoles={['super_admin']}>
+              <ContactUsManagementPage />
             </AdminRoute>
           }
         />

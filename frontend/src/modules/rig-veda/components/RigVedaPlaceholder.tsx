@@ -34,7 +34,7 @@ export const RigVedaPlaceholder: React.FC = () => {
       <div style={{ padding: '12px 0', color: 'var(--vyasa-text-secondary)', lineHeight: 1.6 }}>
         <p style={{ margin: '0 0 16px', fontSize: '14px' }}>
           SHODHSETU governs foundational research &amp; knowledge creation under Rig Veda, housing the
-          central Supervisor Directory and Research Centre Directory used across VYASAⁿ doctoral governance.
+          central Supervisor Directory and Research Centre Directory used across VYASAᴺ doctoral governance.
           Access to internal directory profiles is restricted to authorized university officials.
         </p>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>

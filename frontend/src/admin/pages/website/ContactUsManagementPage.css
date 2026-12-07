@@ -1,0 +1,261 @@
+.vyasa-sadmin-contact-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.vyasa-sadmin-tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 2px solid var(--vyasa-border, #e2e8f0);
+  padding-bottom: 0;
+}
+
+.vyasa-sadmin-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #475569;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.vyasa-sadmin-tab:hover {
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-sadmin-tab.is-active {
+  color: var(--vyasa-primary, #0f2b48);
+  border-bottom-color: var(--vyasa-gold, #d4a017);
+}
+
+.vyasa-sadmin-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: 999px;
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.vyasa-sadmin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.vyasa-sadmin-metric-card {
+  background: #ffffff;
+  border: 1px solid var(--vyasa-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+.vyasa-sadmin-metric-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-bottom: 0.35rem;
+}
+
+.vyasa-sadmin-metric-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-sadmin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 14px 18px;
+  background-color: #fafbfc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.vyasa-sadmin-toolbar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.vyasa-sadmin-toolbar-filters .vyasa-form-group {
+  margin-bottom: 0;
+}
+
+.vyasa-sadmin-search-field {
+  flex: 1 1 280px;
+  max-width: 380px;
+  min-width: 220px;
+}
+
+.vyasa-sadmin-filter-field {
+  flex: 0 1 170px;
+  min-width: 150px;
+}
+
+.vyasa-sadmin-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 1px;
+}
+
+.vyasa-sadmin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.vyasa-sadmin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.vyasa-sadmin-table th,
+.vyasa-sadmin-table td {
+  padding: 0.85rem 1.125rem;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.vyasa-sadmin-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.vyasa-sadmin-table th {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+  background-color: #f8fafc;
+  white-space: nowrap;
+}
+
+.vyasa-sadmin-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.vyasa-sadmin-inline-select {
+  height: 32px;
+  padding: 0 0.6rem;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #1e293b;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vyasa-sadmin-inline-select:focus {
+  outline: none;
+  border-color: var(--vyasa-primary, #0f2b48);
+  box-shadow: 0 0 0 2px rgba(15, 43, 72, 0.12);
+}
+
+.vyasa-sadmin-inline-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.vyasa-sadmin-email-link {
+  color: #1d4ed8;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.vyasa-sadmin-email-link:hover {
+  text-decoration: underline;
+}
+
+.vyasa-sadmin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.vyasa-sadmin-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.vyasa-sadmin-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.vyasa-sadmin-enquiry-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.vyasa-sadmin-enquiry-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.85rem;
+  padding: 1rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.vyasa-sadmin-enquiry-meta-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 0.2rem;
+}
+
+.vyasa-sadmin-enquiry-message-box {
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+  color: #0f172a;
+  font-size: 0.94rem;
+  max-height: 280px;
+  overflow-y: auto;
+}

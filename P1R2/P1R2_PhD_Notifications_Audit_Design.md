@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Notifications, Storage & Audit Design
 
 **Document:** `P1R2_PhD_Notifications_Audit_Design.md`  
 **Revision:** `R2` (Adds complete `EmailOutbox` permanent failure lifecycle & optional `P1-F` manual email retry, clarifies `P1-C` reminder/directive transition impact, `P1-D` archival notification rules, `report_received_date` & `PBD-01` reminder baselines, and post-commit `NotificationEngine` rule)  

@@ -146,7 +146,7 @@ export const InstitutionalReachSection: React.FC = () => {
             </div>
 
             <p className="vyasa-reach-card__desc">
-              Cumulative unique scholars, faculty, and institutional visitors recorded on the main VYASAⁿ website.
+              Cumulative unique scholars, faculty, and institutional visitors recorded on the main VYASAᴺ website.
             </p>
           </div>
 

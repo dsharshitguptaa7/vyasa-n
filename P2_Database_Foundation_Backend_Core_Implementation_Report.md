@@ -1,5 +1,5 @@
 # P2 — Database Foundation & Backend Core Implementation Report
-## VYASAⁿ SAMIKSHA — Ph.D. Process Management Subsystem
+## VYASAᴺ SAMIKSHA — Ph.D. Process Management Subsystem
 
 **Date:** 2026-12-03  
 **Phase:** P2 — Database Foundation & Backend Core  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-This report documents the implementation of **P2 — Database Foundation & Backend Core** for the internal **Ph.D. Process Management** subsystem inside VYASAⁿ **SAMIKSHA**, strictly grounded in the `P1R3-FC1` architecture and preserving all 14 `PENDING SIGN-OFF` institutional policy decisions without silently preselecting unapproved behaviors.
+This report documents the implementation of **P2 — Database Foundation & Backend Core** for the internal **Ph.D. Process Management** subsystem inside VYASAᴺ **SAMIKSHA**, strictly grounded in the `P1R3-FC1` architecture and preserving all 14 `PENDING SIGN-OFF` institutional policy decisions without silently preselecting unapproved behaviors.
 
 Key outcomes delivered:
 - **Normalized Schema (`15` Core `sama_phd_*` Tables):** Implemented SQLAlchemy 2.x ORM models under `backend/app/modules/sama_veda/phd/models/` and wired them cleanly into `backend/app/models/__init__.py` so Alembic manages all tables through `Base.metadata`.

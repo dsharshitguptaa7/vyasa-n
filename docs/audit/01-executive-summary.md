@@ -2,7 +2,7 @@
 
 ## 1. Overall Platform Experience Assessment
 
-VYASAⁿ has broad functional depth across its public institutional portal, authentication flows, unified dashboard, Nivaran grievance redressal workflow, Samiksha research showcase, Anudaan incentive workflow, Ph.D. RAG Assistant, VC Directives, Notifications, and Admin CMS consoles.
+VYASAᴺ has broad functional depth across its public institutional portal, authentication flows, unified dashboard, Nivaran grievance redressal workflow, Samiksha research showcase, Anudaan incentive workflow, Ph.D. RAG Assistant, VC Directives, Notifications, and Admin CMS consoles.
 
 However, **moving across the platform feels like traversing 4–5 stitched-together sub-applications** rather than one cohesive institutional system. Every major symptom reported in the audit brief traces directly to concrete code, CSS, and routing causes:
 

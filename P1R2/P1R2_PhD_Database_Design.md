@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Relational Database Design
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Relational Database Design
 
 **Document:** `P1R2_PhD_Database_Design.md`  
 **Revision:** `R2` (Supersedes P1 & P1R1; adds `sama_phd_subject_correction_requests` Table 16, PostgreSQL composite same-candidate FKs across all candidate-owned references, VC e-Office creation-vs-outcome field immutability, `first_report_received_date` preservation, and `THESIS_DISPATCHED` reconciled as milestone event)  

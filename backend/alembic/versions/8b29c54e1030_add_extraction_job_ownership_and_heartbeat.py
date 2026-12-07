@@ -5,7 +5,7 @@ Revises: 8b29c54e1029
 Create Date: 2026-11-19 03:15:00.000000+00:00
 
 Establishes reliable extraction worker job ownership and progress heartbeats
-for VYASAⁿ AI Knowledge Centre:
+for VYASAᴺ AI Knowledge Centre:
 1. Adds job_id (UUID) to ai_knowledge_document_versions:
    - Unique job identifier/token ensuring only the active authorized worker can commit results.
 2. Adds heartbeat_at (DateTime with timezone) to ai_knowledge_document_versions:

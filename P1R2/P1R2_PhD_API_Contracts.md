@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: REST API Contracts
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: REST API Contracts
 
 **Document:** `P1R2_PhD_API_Contracts.md`  
 **Revision:** `R2` (Adds two-step Subject Correction APIs, splits VC e-Office initiate-round vs finalize-outcome endpoints, aligns `REJECTED_BY_DEAN` edit block under `PBD-05`, reconciles `report_received_date` baselines, adds optional manual email retry `P1-F`, aligns `13` persisted `stage_counts`, and enforces same-candidate validation)  

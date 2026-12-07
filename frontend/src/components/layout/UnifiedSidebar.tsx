@@ -701,7 +701,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
               >
                 <AppIcon name="book-open" size={16} color="var(--vyasa-primary, #0f2b48)" />
                 <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                  <span>शोधसेतु (SHODHSETU)</span>
+                  <span>शोधसेतु</span>
                   <span style={{ fontSize: '10.5px', fontWeight: 500, color: 'var(--vyasa-text-muted, #64748b)' }}>
                     Research &amp; Knowledge Creation
                   </span>
@@ -1263,7 +1263,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                   color: 'var(--vyasa-primary, #0f2b48)',
                 }}
               >
-                VYASAⁿ Navigation
+                VYASAᴺ Navigation
               </span>
               <button
                 type="button"

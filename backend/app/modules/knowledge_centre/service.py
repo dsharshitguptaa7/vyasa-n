@@ -1,5 +1,5 @@
 """
-Service layer for VYASAⁿ AI Knowledge Centre.
+Service layer for VYASAᴺ AI Knowledge Centre.
 Enforces:
 1. Mandatory SADMIN approval for document activation, rejection, and archiving.
 2. Safe lifecycle transitions: draft -> processing -> pending_approval -> active.

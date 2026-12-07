@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 / P2-A Implementation Report
+# VYASAᴺ — Phase 2 / P2-A Implementation Report
 ## Role Routing Truth & Authentication Redirect Safety
 
 **Date:** 2026-12-03  

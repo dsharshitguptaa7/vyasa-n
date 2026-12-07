@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: System Architecture
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: System Architecture
 
 **Document:** `P1R2_PhD_System_Architecture.md`  
 **Revision:** `R2` (Supersedes P1 & P1R1; P1 and P1R1 preserved untouched)  

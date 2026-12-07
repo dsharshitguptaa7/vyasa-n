@@ -1,4 +1,4 @@
-# P1R1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Workflow State Machine
+# P1R1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Workflow State Machine
 
 **Document:** `P1R1_PhD_Workflow_State_Machine.md`  
 **Revision:** `R1` (Adds distinct `VC_EOFFICE_PENDING`, `VC_RETURNED`, `VC_REJECTED`; post-dispatch subject lock; post-closure directive rules; past VIVA date prohibition; explicit report correction & late report states)  

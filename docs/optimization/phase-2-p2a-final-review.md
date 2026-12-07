@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 2 P2-A Final Review & Acceptance Gate
+# VYASAᴺ — Phase 2 P2-A Final Review & Acceptance Gate
 
 **Date:** 2026-12-03  
 **Reviewed Scope:** Phase 2 / P2-A (`Role Routing Truth & Authentication Redirect Safety`)  

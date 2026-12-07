@@ -1,5 +1,5 @@
 """
-VYASAⁿ Persistent Asynchronous Email Outbox Worker.
+VYASAᴺ Persistent Asynchronous Email Outbox Worker.
 
 Responsibilities:
 1. Claims pending email jobs using PostgreSQL SELECT FOR UPDATE SKIP LOCKED.

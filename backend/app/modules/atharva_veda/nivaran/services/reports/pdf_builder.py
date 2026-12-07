@@ -1,7 +1,7 @@
 """
-Institutional PDF Generator for VYASAⁿ Dean Executive Reports.
+Institutional PDF Generator for VYASAᴺ Dean Executive Reports.
 Produces publication-grade, print-friendly multi-page PDF documents with:
-- Official VYASAⁿ / CSJMU branded cover page
+- Official VYASAᴺ / CSJMU branded cover page
 - Vector charts embedded directly inside the PDF
 - Repeating table headers across page breaks
 - Consistent running headers, footers, and dynamic "Page X of Y" numbering
@@ -107,7 +107,7 @@ class ExecutiveReportCanvas(canvas.Canvas):
 
             self.setFont("Helvetica-Bold", 7.5)
             self.setFillColor(COLOR_NAVY)
-            self.drawString(MARGIN_H, page_h - 32, "VYASAⁿ • ATHARVA VEDA (NIVARAN) — DEAN EXECUTIVE REPORT")
+            self.drawString(MARGIN_H, page_h - 32, "VYASAᴺ • ATHARVA VEDA (NIVARAN) — DEAN EXECUTIVE REPORT")
 
             self.setFont("Helvetica", 7.5)
             self.setFillColor(COLOR_MUTED)
@@ -294,7 +294,7 @@ def build_executive_report_pdf(
     story: List[Any] = []
 
     # =========================================================================
-    # 1. OFFICIAL VYASAⁿ BRANDED COVER PAGE
+    # 1. OFFICIAL VYASAᴺ BRANDED COVER PAGE
     # =========================================================================
     story.append(Spacer(1, 18))
     logo_path = next((p for p in CSJMU_LOGO_CANDIDATES if p.exists()), None)
@@ -309,7 +309,7 @@ def build_executive_report_pdf(
 
     story.append(Paragraph("CHHATRAPATI SHAHU JI MAHARAJ UNIVERSITY, KANPUR", s_cover_uni))
     story.append(Spacer(1, 3))
-    story.append(Paragraph("VYASAⁿ RESEARCH & GOVERNANCE ECOSYSTEM • ATHARVA VEDA (NIVARAN)", s_cover_sub))
+    story.append(Paragraph("VYASAᴺ RESEARCH & GOVERNANCE ECOSYSTEM • ATHARVA VEDA (NIVARAN)", s_cover_sub))
     story.append(Spacer(1, 14))
     story.append(HRFlowable(width="85%", thickness=2, color=COLOR_MAROON, spaceBefore=2, spaceAfter=22))
 

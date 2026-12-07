@@ -4,6 +4,7 @@ import { HeroSection } from './components/HeroSection';
 import { VisionSection } from './components/VisionSection';
 import { SignaturePillarsSection } from './components/SignaturePillarsSection';
 import { FourDomainsSection } from './components/FourDomainsSection';
+import { ShodhsetuShowcaseSection } from './components/ShodhsetuShowcaseSection';
 import { AnudaanShowcaseSection } from './components/AnudaanShowcaseSection';
 import { SamikshaHighlightSection } from './components/SamikshaHighlightSection';
 import { NivaranOperationalSection } from './components/NivaranOperationalSection';
@@ -31,22 +32,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterEcosystem }) =>
 
   return (
     <PageContainer>
-      {/* 1. VYASAⁿ MAIN BRANDING & HERO */}
+      {/* 1. VYASAᴺ MAIN BRANDING & HERO */}
       <HeroSection
         onEnterEcosystem={handleEnterEcosystem}
         onExploreVision={handleScrollToVision}
       />
 
-      {/* 2. THE VISION BEHIND VYASAⁿ (Institutional Purpose & Leadership) */}
+      {/* 2. THE VISION BEHIND VYASAᴺ (Institutional Purpose & Leadership) */}
       <VisionSection />
 
-      {/* 3. THE FOUR DOMAINS OF VYASAⁿ (Institutional Architecture) */}
+      {/* 3. THE FOUR DOMAINS OF VYASAᴺ (Institutional Architecture) */}
       <FourDomainsSection />
 
-      {/* 4. THREE OPERATIONAL PILLARS (SAMIKSHA, NIVARAN & ANUDAAN) */}
+      {/* 4. FOUR OPERATIONAL PILLARS (SAMIKSHA, NIVARAN, ANUDAAN & SHODHSETU) */}
       <SignaturePillarsSection />
 
-      {/* 5. ANUDAAN (Dedicated Showcase & Incentive Processing) */}
+      {/* 5. SHODHSETU (Dedicated Showcase & Central Research Repository) */}
+      <ShodhsetuShowcaseSection />
+
+      {/* 6. ANUDAAN (Dedicated Showcase & Incentive Processing) */}
       <AnudaanShowcaseSection />
 
       {/* 6. SAMIKSHA (Detailed Branding & Research Services) */}

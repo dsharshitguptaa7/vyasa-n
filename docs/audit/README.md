@@ -1,7 +1,7 @@
-# VYASAⁿ — Full Platform UI/UX, Workshell & Experience Audit
+# VYASAᴺ — Full Platform UI/UX, Workshell & Experience Audit
 
 **Audit Date:** 2026-12-02  
-**Scope:** VYASAⁿ Frontend (`frontend/src/`, `packages/ui/src/`)  
+**Scope:** VYASAᴺ Frontend (`frontend/src/`, `packages/ui/src/`)  
 **Mode:** Strict Investigation-Only Audit (Zero source, CSS, routing, schema, or dependency changes)  
 **Environment Observed:** Live Vite dev server (`http://localhost:5173`) + backend (`http://localhost:8000`) inspected via Edge/Playwright across `1440×900`, `1280×800`, `768×1024`, `390×844`, and `360×800`; static inspection of routes, shells, styles, and modules; Vitest (`npm run --prefix frontend test`) attempted (failed at collection across 98 test files due to `TypeError: Cannot read properties of undefined (reading 'config')`).
 

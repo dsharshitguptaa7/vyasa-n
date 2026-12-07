@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Workflow State Machine
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Workflow State Machine
 
 **Document:** `P1R2_PhD_Workflow_State_Machine.md`  
 **Revision:** `R2` (Clarifies `THESIS_DISPATCHED` as a milestone event into persisted `REPORTS_PENDING`; aligns `REJECTED_BY_DEAN` terminal metadata lock under `PBD-05`; separates VC e-Office round immutability; integrates `P1-E`, `P1-C`, `P1-D`, and `PBD-08`)  

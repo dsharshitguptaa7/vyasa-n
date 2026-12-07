@@ -17,6 +17,7 @@ function spaFallbackPlugin() {
           'vyasa-assistant',
           'assistant',
           'phd',
+          'contact-us',
           'applicant/login',
           'dashboard',
           'admin',
@@ -27,6 +28,7 @@ function spaFallbackPlugin() {
           'admin/knowledge-centre/approvals',
           'admin/knowledge-centre/processing',
           'admin/knowledge-centre/failed',
+          'admin/website/contact-us',
         ];
         for (const route of routes) {
           const targetDir = path.join(distDir, route);

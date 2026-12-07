@@ -1,4 +1,4 @@
-# P1R2 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Risks, Edge Cases & Open Policy Register
+# P1R2 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Risks, Edge Cases & Open Policy Register
 
 **Document:** `P1R2_PhD_Risks_Open_Decisions.md`  
 **Revision:** `R2` (Supersedes P1 & P1R1; marks all unresolved policy items strictly `PENDING SIGN-OFF`, keeps `P1-E` neutral, adds `PBD-08` & `P1-F`, aligns VC immutability, `EmailOutbox` permanent failure, `THESIS_DISPATCHED` event semantics, VIVA/DB composite FKs, and report receipt date validation)  

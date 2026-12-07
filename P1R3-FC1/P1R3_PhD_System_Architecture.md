@@ -1,4 +1,4 @@
-# P1R3-FC1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: System Architecture
+# P1R3-FC1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: System Architecture
 
 **Document:** `P1R3_PhD_System_Architecture.md`  
 **Revision:** `R3-FC1` (Updated from P1R3 for `FC1-02` removal of redundant override reverse FK & `FC1-01`/`FC1-03`/`FC1-04` alignment)  

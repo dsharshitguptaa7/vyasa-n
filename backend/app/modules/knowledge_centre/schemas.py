@@ -1,5 +1,5 @@
 """
-Pydantic schemas and contracts for VYASAⁿ AI Knowledge Centre Administration.
+Pydantic schemas and contracts for VYASAᴺ AI Knowledge Centre Administration.
 """
 
 from datetime import datetime

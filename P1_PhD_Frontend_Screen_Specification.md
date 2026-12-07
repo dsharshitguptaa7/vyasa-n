@@ -1,4 +1,4 @@
-# P1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
+# P1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
 
 **Document:** `P1_PhD_Frontend_Screen_Specification.md`  
 **Phase:** P1 — Complete Technical & Functional Design (Design-Only; Zero Implementation)  

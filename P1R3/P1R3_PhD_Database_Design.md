@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Relational Database Design
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Relational Database Design
 
 **Document:** `P1R3_PhD_Database_Design.md`  
 **Revision:** `R3` (Verifies & fixes `UNIQUE(candidate_id, id)` targets on ALL composite FKs including `sama_phd_viva_schedules`, separates `initiation_remarks` vs `decision_remarks` on VC e-Office rounds, enforces `UNIQUE(candidate_id, eoffice_round_number)`, adds `P1-C` explicit withdrawal/cancellation columns, adds `PBD-08` Option C `sama_phd_viva_date_override_requests` table, and audits nullable composite FK semantics)  

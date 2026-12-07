@@ -1,4 +1,4 @@
-# P1 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Relational Database Design
+# P1 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Relational Database Design
 
 **Document:** `P1_PhD_Database_Design.md`  
 **Phase:** P1 — Complete Technical & Functional Design (Design-Only; Zero Migrations/Tables Created)  

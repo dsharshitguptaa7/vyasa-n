@@ -1,4 +1,4 @@
-# VYASAⁿ — Phase 1 Finalization: Minor Accessibility & Layout Report
+# VYASAᴺ — Phase 1 Finalization: Minor Accessibility & Layout Report
 
 **Date:** 2026-12-03  
 **Scope:** Strictly `DEF-P1-01`, `DEF-P1-02`, and `DEF-P1-03` verification (no Phase 2+ work, no unrelated file edits, no route guard/backend/schema changes, no commits or pushes).

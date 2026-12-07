@@ -1,5 +1,5 @@
 """
-VYASAⁿ Phase 1 Core Email Infrastructure Hardening Test Suite.
+VYASAᴺ Phase 1 Core Email Infrastructure Hardening Test Suite.
 
 Validates:
 1. Database-backed transactional email outbox model and queue lifecycle.

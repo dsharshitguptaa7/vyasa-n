@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-VYASAⁿ AI Knowledge Centre — Resilient Authoritative LLM Synthesis Service
+VYASAᴺ AI Knowledge Centre — Resilient Authoritative LLM Synthesis Service
 Provides strictly grounded, evidence-backed answer synthesis for university scholars.
 
 Hardened Features:

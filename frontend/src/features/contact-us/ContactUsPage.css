@@ -1,0 +1,244 @@
+.vyasa-contact-page {
+  padding: 2rem 0 4rem;
+}
+
+.vyasa-contact-hero {
+  background: linear-gradient(135deg, #0a192f 0%, #0f2b48 100%);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 2.25rem 2.5rem;
+  margin-bottom: 2.5rem;
+  border-bottom: 3px solid var(--vyasa-gold, #d4a017);
+  box-shadow: 0 10px 30px rgba(10, 25, 47, 0.12);
+}
+
+.vyasa-contact-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ecdfba;
+  margin-bottom: 0.65rem;
+}
+
+.vyasa-contact-hero__title {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.65rem, 2.8vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.vyasa-contact-hero__subtitle {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.vyasa-contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.vyasa-contact-section-header {
+  margin-bottom: 1.25rem;
+}
+
+.vyasa-contact-section-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-contact-section-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--vyasa-text-muted, #475569);
+  line-height: 1.5;
+}
+
+.vyasa-official-contacts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.vyasa-official-contact-card {
+  background: #ffffff;
+  border: 1px solid var(--vyasa-border, #e2e8f0);
+  border-left: 4px solid var(--vyasa-primary, #0f2b48);
+  border-radius: 10px;
+  padding: 1.15rem 1.25rem;
+  box-shadow: 0 2px 8px rgba(15, 43, 72, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.vyasa-official-contact-card:hover {
+  border-left-color: var(--vyasa-gold, #d4a017);
+  box-shadow: 0 6px 16px rgba(15, 43, 72, 0.08);
+}
+
+.vyasa-official-contact-card__name {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-official-contact-card__designation {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  color: var(--vyasa-text-muted, #475569);
+  line-height: 1.45;
+}
+
+.vyasa-official-contact-card__email {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1d4ed8;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.vyasa-official-contact-card__email:hover,
+.vyasa-official-contact-card__email:focus-visible {
+  text-decoration: underline;
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-enquiry-card {
+  background: #ffffff;
+  border: 1px solid var(--vyasa-border, #e2e8f0);
+  border-radius: 12px;
+  padding: 1.75rem;
+  box-shadow: 0 4px 16px rgba(15, 43, 72, 0.05);
+}
+
+.vyasa-enquiry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.vyasa-enquiry-textarea-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.vyasa-enquiry-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.vyasa-enquiry-required {
+  color: #dc2626;
+  margin-left: 0.2rem;
+}
+
+.vyasa-enquiry-textarea {
+  width: 100%;
+  min-height: 135px;
+  padding: 0.65rem 0.85rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #0f172a;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  resize: vertical;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.vyasa-enquiry-textarea:focus {
+  outline: none;
+  border-color: var(--vyasa-primary, #0f2b48);
+  box-shadow: 0 0 0 3px rgba(15, 43, 72, 0.12);
+}
+
+.vyasa-enquiry-textarea--error {
+  border-color: #dc2626;
+}
+
+.vyasa-enquiry-field-error {
+  font-size: 0.8rem;
+  color: #dc2626;
+  margin: 0;
+}
+
+.vyasa-enquiry-field-hint {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.vyasa-enquiry-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 1rem;
+}
+
+.vyasa-enquiry-banner--success {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.vyasa-enquiry-banner--error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.vyasa-enquiry-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vyasa-enquiry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+@media (max-width: 960px) {
+  .vyasa-contact-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .vyasa-contact-hero {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .vyasa-enquiry-card {
+    padding: 1.25rem;
+  }
+}

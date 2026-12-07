@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Frontend Screen Specification
 
 **Document:** `P1R3_PhD_Frontend_Screen_Specification.md`  
 **Revision:** `R3` (Updates dynamic `EMAIL_FAILED ({attempt_count}/{max_attempts} Attempts)` badge [`R3-10`], VC e-Office two-mode UI [`R3-02`], `PBD-08` Option C Dean override datepicker/modal [`R3-03`], `P1-E` Option A vs B1/B2 UI [`R3-04`], `P1-D` Option B Vault UX [`R3-05`], `P1-C` withdrawal CTA [`R3-06`], and exact 13-stage field-edit locking [`R3-07`])  

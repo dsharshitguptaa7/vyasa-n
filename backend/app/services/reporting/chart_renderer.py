@@ -1,5 +1,5 @@
 """
-Generic Vector Chart Renderer for VYASAⁿ Executive Intelligence Reports.
+Generic Vector Chart Renderer for VYASAᴺ Executive Intelligence Reports.
 Converts pillar-agnostic `PillarChartSpec` contracts into crisp, print-friendly
 ReportLab vector `Drawing` flowables embedded directly inside generated PDFs.
 """

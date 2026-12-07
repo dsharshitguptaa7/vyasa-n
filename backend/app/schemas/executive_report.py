@@ -1,5 +1,5 @@
 """
-Centralized Pydantic Schemas for VYASAⁿ Multi-Pillar Executive Intelligence & Reporting System.
+Centralized Pydantic Schemas for VYASAᴺ Multi-Pillar Executive Intelligence & Reporting System.
 Supports dynamic pillar discovery, pillar-specific filter & section selection,
 ecosystem-wide rollups, and persistent centralized report history.
 """

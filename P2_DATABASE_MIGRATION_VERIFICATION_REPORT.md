@@ -1,5 +1,5 @@
 # P2 — Isolated PostgreSQL Migration Verification Report
-## VYASAⁿ SAMIKSHA — Ph.D. Process Management (`sama_veda/phd`)
+## VYASAᴺ SAMIKSHA — Ph.D. Process Management (`sama_veda/phd`)
 
 **Date:** 2026-12-03 (IST)  
 **Target Migration Revision:** `8b29c54e1040` (Parent: `8b29c54e1039`)  

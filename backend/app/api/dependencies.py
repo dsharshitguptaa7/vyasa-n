@@ -283,7 +283,7 @@ def require_executive_dean(
     db: Session = Depends(get_db),
 ) -> User:
     """
-    Centralized RBAC guard for VYASAⁿ Multi-Pillar Executive Intelligence & Reporting.
+    Centralized RBAC guard for VYASAᴺ Multi-Pillar Executive Intelligence & Reporting.
     Permits access ONLY to:
     - The appointed institutional Dean (`NivaranAuthority` with `role == DEAN` and `is_active == True`), OR
     - Explicit core executive roles (`dean`, `dean_rd`, `vice_chancellor`).

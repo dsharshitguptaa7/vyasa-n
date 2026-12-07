@@ -559,3 +559,89 @@ def build_authority_temporary_password_reissued_email(
     )
     return subject, html_body, text_body
 
+
+def build_contact_enquiry_acknowledgement_email(
+    visitor_name: str,
+    enquiry_subject: str,
+    submitted_at_display: str,
+    support_email: str = "grievance.support@csjmu.ac.in",
+) -> Tuple[str, str, str]:
+    """
+    Build acknowledgement email sent to a visitor after submitting a Contact Us enquiry.
+    Returns (subject, html_body, text_body).
+    """
+    subject = "We have received your enquiry \u2013 VYASA\u1d3a"
+    headline = "Enquiry Received"
+    preheader = f"Thank you for contacting VYASA\u1d3a regarding: {enquiry_subject}"
+
+    paragraphs = [
+        f"Dear {visitor_name},",
+        "Thank you for contacting VYASA\u1d3a (Chhatrapati Shahu Ji Maharaj University, Kanpur).",
+        "We confirm that your enquiry has been successfully received by our administration team. A representative will review your message and respond as soon as possible.",
+        "Warm regards,\nThe VYASA\u1d3a Team",
+    ]
+
+    key_values = [
+        ("Submitted Subject", enquiry_subject),
+        ("Received On", submitted_at_display),
+    ]
+
+    html_body, text_body = render_email_layout(
+        title=subject,
+        preheader=preheader,
+        headline=headline,
+        body_paragraphs=paragraphs,
+        key_values=key_values,
+        pillar_label="VYASA\u1d3a Contact Desk",
+        is_alert=False,
+        support_email=support_email,
+    )
+    return subject, html_body, text_body
+
+
+def build_contact_enquiry_admin_notification_email(
+    visitor_name: str,
+    visitor_email: str,
+    enquiry_subject: str,
+    enquiry_message: str,
+    submitted_at_display: str,
+    admin_url: Optional[str] = None,
+    support_email: str = "grievance.support@csjmu.ac.in",
+) -> Tuple[str, str, str]:
+    """
+    Build internal notification email sent to VYASA\u1d3a administration upon new enquiry.
+    Returns (subject, html_body, text_body).
+    """
+    subject = f"New Contact Us Enquiry: {enquiry_subject}"
+    headline = "New Public Website Enquiry"
+    preheader = f"New enquiry from {visitor_name} ({visitor_email}): {enquiry_subject}"
+
+    paragraphs = [
+        "A new visitor enquiry has been submitted through the VYASA\u1d3a public Contact Us page.",
+        f"Message:\n{enquiry_message}",
+    ]
+
+    key_values = [
+        ("Visitor Name", visitor_name),
+        ("Visitor Email", visitor_email),
+        ("Subject", enquiry_subject),
+        ("Submitted At", submitted_at_display),
+    ]
+
+    action_button = (
+        ("Open Sadmin Enquiry Management", admin_url) if admin_url else None
+    )
+
+    html_body, text_body = render_email_layout(
+        title=subject,
+        preheader=preheader,
+        headline=headline,
+        body_paragraphs=paragraphs,
+        key_values=key_values,
+        action_button=action_button,
+        pillar_label="Website Management",
+        is_alert=True,
+        support_email=support_email,
+    )
+    return subject, html_body, text_body
+

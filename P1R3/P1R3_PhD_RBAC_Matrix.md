@@ -1,4 +1,4 @@
-# P1R3 — VYASAⁿ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
+# P1R3 — VYASAᴺ SAMIKSHA Ph.D. Process Management: Role-Based Access Control (RBAC) Matrix
 
 **Document:** `P1R3_PhD_RBAC_Matrix.md`  
 **Revision:** `R3` (Adds full 13-stage × field-group Candidate Metadata Matrix [`R3-07`], `PBD-08` Option C override permissions [`R3-03`], `P1-C` withdrawal/cancellation permissions [`R3-06`], `P1-D` Option B `OTHER` upload rule [`R3-05`], and two-mode VC e-Office RBAC [`R3-02`])  
