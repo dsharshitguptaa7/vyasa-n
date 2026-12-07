@@ -3373,3 +3373,195 @@ def decline_supervisor_connection_request(
         return ApiResponse(success=True, message="Connection request declined.", data=data)
     except PhdDomainError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Profile-Editor Scoped Scholar Reviews (edit_session cookie + CSRF)
+# ---------------------------------------------------------------------------
+
+
+def _resolve_editor_supervisor_actor(
+    db: Session,
+    *,
+    edit_session: Optional[str],
+    csrf_header: Optional[str],
+    require_csrf: bool,
+) -> SupervisorActorContext:
+    sup, _, _ = _run_editor_call(
+        lambda: SupervisorProfileKeyService.authenticate_edit_session(
+            db,
+            session_token=edit_session,
+            csrf_header=csrf_header,
+            require_csrf=require_csrf,
+        )
+    )
+    return SupervisorActorContext(
+        user=None,  # type: ignore[arg-type]
+        user_id=sup.user_id,  # type: ignore[arg-type]
+        supervisor=sup,
+        supervisor_id=sup.id,
+        employee_code=(sup.employee_or_faculty_code or "").strip(),
+        display_name=sup.full_name,
+    )
+
+
+@router.get(
+    "/public/profile-editor/scholar-reviews/eligible-scholars",
+    response_model=ApiResponse[List[EligibleReviewScholarOut]],
+)
+def list_editor_eligible_review_scholars(
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """List verified supervised scholars eligible for Scholar Review attribution inside Update Profile."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=False
+    )
+    data = ScholarReviewService.list_eligible_scholars(db, sup_actor)
+    return ApiResponse(success=True, message="Eligible scholars retrieved.", data=data)
+
+
+@router.get(
+    "/public/profile-editor/scholar-reviews",
+    response_model=ApiResponse[List[SupervisorScholarReviewOut]],
+)
+def list_editor_scholar_reviews(
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """List scholar reviews owned by the supervisor in the verified profile-editing session."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=False
+    )
+    data = ScholarReviewService.list_supervisor_reviews(db, sup_actor)
+    return ApiResponse(success=True, message="Scholar reviews retrieved.", data=data)
+
+
+@router.post(
+    "/public/profile-editor/scholar-reviews",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def create_editor_scholar_review(
+    payload: SupervisorScholarReviewCreateIn,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Create a written scholar review or YouTube video testimonial inside Update Profile."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+    )
+    try:
+        data = ScholarReviewService.create_review(db, sup_actor, payload)
+        return ApiResponse(success=True, message="Scholar review created.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.patch(
+    "/public/profile-editor/scholar-reviews/{review_id}",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def update_editor_scholar_review(
+    review_id: uuid.UUID,
+    payload: SupervisorScholarReviewUpdateIn,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Update an owned scholar review inside Update Profile."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+    )
+    try:
+        data = ScholarReviewService.update_review(db, sup_actor, review_id, payload)
+        return ApiResponse(success=True, message="Scholar review updated.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/public/profile-editor/scholar-reviews/{review_id}",
+    response_model=ApiResponse[Optional[dict]],
+)
+def delete_editor_scholar_review(
+    review_id: uuid.UUID,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Delete an owned scholar review inside Update Profile."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+    )
+    try:
+        ScholarReviewService.delete_review(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Scholar review deleted.", data=None)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/public/profile-editor/scholar-reviews/{review_id}/request-consent",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def request_editor_scholar_review_consent(
+    review_id: uuid.UUID,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Request scholar consent for an owned review inside Update Profile."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+    )
+    try:
+        data = ScholarReviewService.request_consent(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Consent request sent to scholar.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/public/profile-editor/scholar-reviews/{review_id}/publish",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def publish_editor_scholar_review(
+    review_id: uuid.UUID,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Publish a scholar-approved review inside Update Profile."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+    )
+    try:
+        data = ScholarReviewService.publish_review(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Scholar review published.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/public/profile-editor/scholar-reviews/{review_id}/unpublish",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def unpublish_editor_scholar_review(
+    review_id: uuid.UUID,
+    edit_session: Optional[str] = Cookie(default=None, alias=EDIT_SESSION_COOKIE_NAME),
+    x_anveshan_edit_csrf: Optional[str] = Header(default=None, alias="X-Anveshan-Edit-Csrf"),
+    db: Session = Depends(get_db),
+):
+    """Unpublish a scholar review inside Update Profile."""
+    sup_actor = _resolve_editor_supervisor_actor(
+        db, edit_session=edit_session, csrf_header=x_anveshan_edit_csrf, require_csrf=True
+    )
+    try:
+        data = ScholarReviewService.unpublish_review(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Scholar review unpublished.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

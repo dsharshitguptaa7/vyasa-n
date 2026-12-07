@@ -65,27 +65,39 @@ function parseScholarKey(key: string): {
   return { scholar_applicant_profile_id: null, scholar_phd_candidate_id: null };
 }
 
-function extractErrMessage(err: unknown, fallback: string): string {
+function extractErrInfo(err: unknown, fallback: string): { status?: number; message: string } {
   if (typeof err === 'object' && err !== null) {
     const anyErr = err as {
+      statusCode?: number;
       message?: string;
-      response?: { data?: { detail?: unknown; message?: unknown } };
+      response?: { status?: number; data?: { detail?: unknown; message?: unknown } };
     };
+    const status = anyErr.statusCode ?? anyErr.response?.status;
     const detail = anyErr.response?.data?.detail;
-    if (typeof detail === 'string' && detail.trim()) return detail;
+    if (typeof detail === 'string' && detail.trim()) return { status, message: detail };
     if (Array.isArray(detail) && detail.length > 0) {
       const firstMsg = (detail[0] as { msg?: string })?.msg;
-      if (firstMsg) return firstMsg;
+      if (firstMsg) return { status, message: firstMsg };
     }
     if (typeof anyErr.response?.data?.message === 'string' && anyErr.response.data.message.trim()) {
-      return anyErr.response.data.message;
+      return { status, message: anyErr.response.data.message };
     }
-    if (anyErr.message) return anyErr.message;
+    if (anyErr.message) return { status, message: anyErr.message };
   }
-  return fallback;
+  return { message: fallback };
 }
 
-export const ScholarReviewsManager: React.FC = () => {
+export interface ScholarReviewsManagerProps {
+  editorCsrfToken?: string;
+  onSessionExpired?: () => void;
+  onReviewsChanged?: () => Promise<void> | void;
+}
+
+export const ScholarReviewsManager: React.FC<ScholarReviewsManagerProps> = ({
+  editorCsrfToken,
+  onSessionExpired,
+  onReviewsChanged,
+}) => {
   const [reviews, setReviews] = useState<SupervisorScholarReview[]>([]);
   const [scholars, setScholars] = useState<EligibleReviewScholar[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,17 +128,26 @@ export const ScholarReviewsManager: React.FC = () => {
     setLoadError(null);
     try {
       const [revList, scholarList] = await Promise.all([
-        anveshanService.listSupervisorScholarReviews(),
-        anveshanService.listEligibleReviewScholars(),
+        editorCsrfToken
+          ? anveshanService.listEditorScholarReviews(editorCsrfToken)
+          : anveshanService.listSupervisorScholarReviews(),
+        editorCsrfToken
+          ? anveshanService.listEditorEligibleReviewScholars(editorCsrfToken)
+          : anveshanService.listEligibleReviewScholars(),
       ]);
       setReviews(revList);
       setScholars(scholarList);
     } catch (err) {
-      setLoadError(extractErrMessage(err, 'Unable to load Scholar Reviews workspace.'));
+      const info = extractErrInfo(err, 'Unable to load Scholar Reviews workspace.');
+      if (info.status === 401 && editorCsrfToken && onSessionExpired) {
+        onSessionExpired();
+        return;
+      }
+      setLoadError(info.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [editorCsrfToken, onSessionExpired]);
 
   useEffect(() => {
     void loadData();
@@ -191,27 +212,47 @@ export const ScholarReviewsManager: React.FC = () => {
     setSubmitting(true);
     try {
       if (editingReview) {
-        await anveshanService.updateSupervisorScholarReview(editingReview.id, {
+        const updatePayload = {
           title: trimmedTitle,
           content: trimmedContent || null,
           youtube_url: reviewType === 'VIDEO' ? youtubeUrl.trim() : null,
           ...scholarIds,
-        });
+        };
+        if (editorCsrfToken) {
+          await anveshanService.updateEditorScholarReview(
+            editorCsrfToken,
+            editingReview.id,
+            updatePayload
+          );
+        } else {
+          await anveshanService.updateSupervisorScholarReview(editingReview.id, updatePayload);
+        }
         setFeedback({ type: 'success', text: 'Scholar review updated.' });
       } else {
-        await anveshanService.createSupervisorScholarReview({
+        const createPayload = {
           review_type: reviewType,
           title: trimmedTitle,
           content: trimmedContent || null,
           youtube_url: reviewType === 'VIDEO' ? youtubeUrl.trim() : null,
           ...scholarIds,
-        });
+        };
+        if (editorCsrfToken) {
+          await anveshanService.createEditorScholarReview(editorCsrfToken, createPayload);
+        } else {
+          await anveshanService.createSupervisorScholarReview(createPayload);
+        }
         setFeedback({ type: 'success', text: 'Scholar review saved as draft.' });
       }
       setFormOpen(false);
       await loadData();
+      if (onReviewsChanged) await onReviewsChanged();
     } catch (err) {
-      setFormError(extractErrMessage(err, 'Unable to save scholar review.'));
+      const info = extractErrInfo(err, 'Unable to save scholar review.');
+      if (info.status === 401 && editorCsrfToken && onSessionExpired) {
+        onSessionExpired();
+        return;
+      }
+      setFormError(info.message);
     } finally {
       setSubmitting(false);
     }
@@ -229,10 +270,16 @@ export const ScholarReviewsManager: React.FC = () => {
       await action();
       setFeedback({ type: 'success', text: successMsg });
       await loadData();
+      if (onReviewsChanged) await onReviewsChanged();
     } catch (err) {
+      const info = extractErrInfo(err, 'Action could not be completed.');
+      if (info.status === 401 && editorCsrfToken && onSessionExpired) {
+        onSessionExpired();
+        return;
+      }
       setFeedback({
         type: 'error',
-        text: extractErrMessage(err, 'Action could not be completed.'),
+        text: info.message,
       });
     } finally {
       setBusyId(null);
@@ -412,7 +459,13 @@ export const ScholarReviewsManager: React.FC = () => {
                         onClick={() =>
                           void runRowAction(
                             rev.id,
-                            () => anveshanService.requestScholarReviewConsent(rev.id),
+                            () =>
+                              editorCsrfToken
+                                ? anveshanService.requestEditorScholarReviewConsent(
+                                    editorCsrfToken,
+                                    rev.id
+                                  )
+                                : anveshanService.requestScholarReviewConsent(rev.id),
                             'Consent request sent to the associated scholar.'
                           )
                         }
@@ -430,7 +483,13 @@ export const ScholarReviewsManager: React.FC = () => {
                         onClick={() =>
                           void runRowAction(
                             rev.id,
-                            () => anveshanService.unpublishSupervisorScholarReview(rev.id),
+                            () =>
+                              editorCsrfToken
+                                ? anveshanService.unpublishEditorScholarReview(
+                                    editorCsrfToken,
+                                    rev.id
+                                  )
+                                : anveshanService.unpublishSupervisorScholarReview(rev.id),
                             'Review unpublished from your public profile.'
                           )
                         }
@@ -451,7 +510,13 @@ export const ScholarReviewsManager: React.FC = () => {
                         onClick={() =>
                           void runRowAction(
                             rev.id,
-                            () => anveshanService.publishSupervisorScholarReview(rev.id),
+                            () =>
+                              editorCsrfToken
+                                ? anveshanService.publishEditorScholarReview(
+                                    editorCsrfToken,
+                                    rev.id
+                                  )
+                                : anveshanService.publishSupervisorScholarReview(rev.id),
                             'Scholar review published to your public profile.'
                           )
                         }
@@ -690,7 +755,10 @@ export const ScholarReviewsManager: React.FC = () => {
           setPendingDelete(null);
           void runRowAction(
             target.id,
-            () => anveshanService.deleteSupervisorScholarReview(target.id),
+            () =>
+              editorCsrfToken
+                ? anveshanService.deleteEditorScholarReview(editorCsrfToken, target.id)
+                : anveshanService.deleteSupervisorScholarReview(target.id),
             'Scholar review deleted.'
           );
         }}

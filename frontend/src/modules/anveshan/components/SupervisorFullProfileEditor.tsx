@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Modal } from '@vyasa/ui';
 import { config } from '../../../config';
-import { useAuth } from '../../../context/AuthContext';
 import { anveshanService } from '../services/anveshanService';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GoogleScholarMetricsEditorPanel } from './GoogleScholarMetricsEditorPanel';
@@ -92,7 +91,6 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
   onSessionExpired,
   onWorkspaceUpdated,
 }) => {
-  const auth = useAuth();
   const [ws, setWs] = useState<SupervisorFullEditorWorkspace>(initialWorkspace);
   const [activeSection, setActiveSection] = useState<EditorSectionId>('basic');
   const [busy, setBusy] = useState(false);
@@ -3125,29 +3123,13 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
       }
 
       case 'reviews': {
-        const isAuthenticatedSupervisor =
-          auth.isAuthenticated && auth.isSupervisor && !auth.isSuperAdmin;
-        if (!isAuthenticatedSupervisor) {
-          return (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-2">
-              <div className="font-semibold text-sm">
-                Authenticated Supervisor Sign-In Required
-              </div>
-              <p className="m-0">
-                Managing Scholar Reviews and requesting scholar consent requires signing in with
-                your authenticated Supervisor account (Employee ID + profile key editing sessions
-                cannot manage consent-gated reviews).
-              </p>
-              <a
-                href="/modules/anveshan/supervisor"
-                className="inline-flex items-center rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
-              >
-                Open Supervisor Self-Service Portal &rarr;
-              </a>
-            </div>
-          );
-        }
-        return <ScholarReviewsManager />;
+        return (
+          <ScholarReviewsManager
+            editorCsrfToken={csrfToken}
+            onSessionExpired={onSessionExpired}
+            onReviewsChanged={onWorkspaceUpdated}
+          />
+        );
       }
 
       case 'preview':

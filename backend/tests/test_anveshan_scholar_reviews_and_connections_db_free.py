@@ -557,3 +557,147 @@ def test_supervisor_connection_requests_workflow_and_security():
     assert r_out.status_code == 200
     assert len(r_out.json()["data"]) == 1
     assert r_out.json()["data"][0]["status"] == "ACCEPTED"
+
+
+def test_profile_editor_session_scholar_reviews_csrf_and_ownership():
+    from app.modules.atharva_veda.nivaran.models.enums import NivaranRole
+    from tests.test_sama_phd_core_api_and_rbac_db_free import _authority
+
+    db = _FakeScholarReviewDb()
+    ctx = _seed_stage_b_context(db)
+    sup1 = ctx["sup1"]
+    sup2 = ctx["sup2"]
+    db.public_profiles.append(
+        AnveshanPublicProfile(
+            id=uuid.uuid4(),
+            target_type="SUPERVISOR",
+            supervisor_id=sup2.id,
+            public_slug="dr-meera-nair",
+            is_public_visible=True,
+        )
+    )
+
+    mgr_user, mgr_headers = _make_user(
+        db, email="mgr@csjmu.ac.in", first="Research", last="Manager", role_name="authority"
+    )
+    db.authorities.append(_authority(mgr_user, NivaranRole.MANAGER))
+    client = _client_for(db)
+
+    r_gen1 = client.post(
+        f"{ANVESHAN_BASE}/supervisors/{sup1.id}/profile-key/generate",
+        headers=mgr_headers,
+    )
+    assert r_gen1.status_code in {200, 201}
+    secret1 = r_gen1.json()["data"]["secret_key"]
+
+    r_gen2 = client.post(
+        f"{ANVESHAN_BASE}/supervisors/{sup2.id}/profile-key/generate",
+        headers=mgr_headers,
+    )
+    assert r_gen2.status_code in {200, 201}
+    secret2 = r_gen2.json()["data"]["secret_key"]
+
+    # Missing session rejected
+    r_no_sess = client.get(f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews")
+    assert r_no_sess.status_code == 401
+
+    # Verify sup1 edit session (sets HttpOnly edit_session cookie + returns csrf_token)
+    r_ver1 = client.post(
+        f"{ANVESHAN_BASE}/public/supervisors/{sup1.id}/verify-profile-key",
+        json={"employee_id": "EMP-1001", "secret_key": secret1},
+    )
+    assert r_ver1.status_code == 200
+    csrf1 = r_ver1.json()["data"]["csrf_token"]
+    cookie1 = dict(r_ver1.cookies)
+
+    # List eligible scholars & reviews for sup1
+    r_scholars = client.get(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews/eligible-scholars",
+        cookies=cookie1,
+    )
+    assert r_scholars.status_code == 200
+    assert len(r_scholars.json()["data"]) == 1
+
+    # Missing CSRF blocks mutation
+    r_no_csrf = client.post(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews",
+        cookies=cookie1,
+        json={
+            "review_type": "WRITTEN",
+            "title": "CSRF Guard Test",
+            "content": "Valid review content with at least ten characters.",
+        },
+    )
+    assert r_no_csrf.status_code in {401, 403}
+
+    # Valid cookie + CSRF creates review for sup1
+    r_create = client.post(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews",
+        cookies=cookie1,
+        headers={"X-Anveshan-Edit-Csrf": csrf1},
+        json={
+            "review_type": "WRITTEN",
+            "title": "Direct Editor Written Review",
+            "content": "Created directly inside Update Profile with verified scholar.",
+            "scholar_applicant_profile_id": str(ctx["scholar1_ap"].id),
+        },
+    )
+    assert r_create.status_code == 201
+    rev_id = r_create.json()["data"]["id"]
+
+    # Request consent via editor session
+    r_req = client.post(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews/{rev_id}/request-consent",
+        cookies=cookie1,
+        headers={"X-Anveshan-Edit-Csrf": csrf1},
+    )
+    assert r_req.status_code == 200
+    assert r_req.json()["data"]["consent_status"] == "PENDING"
+
+    # Publish blocked before scholar approval
+    r_pub_blocked = client.post(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews/{rev_id}/publish",
+        cookies=cookie1,
+        headers={"X-Anveshan-Edit-Csrf": csrf1},
+    )
+    assert r_pub_blocked.status_code == 400
+
+    # Scholar approves via Stage D endpoint
+    r_approve = client.post(
+        f"{ANVESHAN_BASE}/scholar/review-consents/{rev_id}/approve",
+        headers=ctx["scholar1_headers"],
+    )
+    assert r_approve.status_code == 200
+
+    # Now editor session can publish
+    r_pub = client.post(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews/{rev_id}/publish",
+        cookies=cookie1,
+        headers={"X-Anveshan-Edit-Csrf": csrf1},
+    )
+    assert r_pub.status_code == 200
+    assert r_pub.json()["data"]["visibility_status"] == "PUBLISHED"
+
+    # Cross-supervisor editor session (sup2) cannot modify or delete sup1's review
+    r_ver2 = client.post(
+        f"{ANVESHAN_BASE}/public/supervisors/{sup2.id}/verify-profile-key",
+        json={"employee_id": "EMP-1002", "secret_key": secret2},
+    )
+    assert r_ver2.status_code == 200
+    csrf2 = r_ver2.json()["data"]["csrf_token"]
+    cookie2 = dict(r_ver2.cookies)
+
+    r_idor = client.patch(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews/{rev_id}",
+        cookies=cookie2,
+        headers={"X-Anveshan-Edit-Csrf": csrf2},
+        json={"title": "Cross-supervisor tamper"},
+    )
+    assert r_idor.status_code == 403
+
+    r_idor_del = client.delete(
+        f"{ANVESHAN_BASE}/public/profile-editor/scholar-reviews/{rev_id}",
+        cookies=cookie2,
+        headers={"X-Anveshan-Edit-Csrf": csrf2},
+    )
+    assert r_idor_del.status_code == 403

@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ScholarReviewsManager } from '../components/ScholarReviewsManager';
+import { SupervisorFullProfileEditor } from '../components/SupervisorFullProfileEditor';
 import { SupervisorRoute } from '../../../components/auth/SupervisorRoute';
 import { anveshanService } from '../services/anveshanService';
 import * as AuthContextModule from '../../../context/AuthContext';
@@ -191,5 +192,69 @@ describe('Stage C — ScholarReviewsManager & Authorization', () => {
     await waitFor(() => {
       expect(delSpy).toHaveBeenCalledWith('rev-w');
     });
+  });
+
+  it('5. Renders ScholarReviewsManager directly inside SupervisorFullProfileEditor using verified edit session CSRF', async () => {
+    const listSpy = vi
+      .spyOn(anveshanService, 'listEditorScholarReviews')
+      .mockResolvedValue(SAMPLE_REVIEWS);
+    const scholarsSpy = vi
+      .spyOn(anveshanService, 'listEditorEligibleReviewScholars')
+      .mockResolvedValue(SCHOLARS);
+
+    const workspace = {
+      supervisor_id: 'sup-1',
+      full_name: 'Dr. Rajesh Verma',
+      employee_or_faculty_code: 'EMP-1001',
+      faculty_category: 'SUPERVISOR',
+      is_public_visible: true,
+      subjects: [],
+      research_centres: [],
+      publications: [],
+      projects: [],
+      patents: [],
+      copyrights: [],
+      consultancies: [],
+      scholars: [],
+      awards: [],
+      fellowships: [],
+      memberships: [],
+      talks: [],
+      educational_qualifications: [],
+      teaching_experience: [],
+      administrative_roles: [],
+      research_areas_list: [],
+      research_keywords_list: [],
+      has_cv: false,
+      cv_is_public_opted_in: false,
+      cv_has_approved_version: false,
+      cv_is_publicly_accessible: false,
+      has_photo: false,
+      is_photo_public: false,
+      is_identifiers_public: true,
+      is_projects_public: false,
+      is_ip_public: false,
+      is_awards_public: false,
+      is_historical_scholars_public: false,
+    } as any;
+
+    render(
+      <MemoryRouter>
+        <SupervisorFullProfileEditor
+          csrfToken="csrf-xyz"
+          initialWorkspace={workspace}
+          onSessionExpired={vi.fn()}
+          onWorkspaceUpdated={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+
+    const reviewsTab = screen.getByRole('tab', { name: /11\. Scholar Reviews/i });
+    fireEvent.click(reviewsTab);
+
+    expect(screen.queryByText(/Authenticated Supervisor Sign-In Required/i)).not.toBeInTheDocument();
+    expect(await screen.findByText('Mentoring Excellence')).toBeInTheDocument();
+    expect(listSpy).toHaveBeenCalledWith('csrf-xyz');
+    expect(scholarsSpy).toHaveBeenCalledWith('csrf-xyz');
   });
 });

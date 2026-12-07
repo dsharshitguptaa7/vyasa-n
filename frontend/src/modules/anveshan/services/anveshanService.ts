@@ -1418,4 +1418,96 @@ export const anveshanService = {
     );
     return unwrap(res, 'Unable to load public scholar reviews.');
   },
+
+  // -------------------------------------------------------------------------
+  // Profile-Editor Scoped Scholar Reviews (edit_session cookie + CSRF)
+  // -------------------------------------------------------------------------
+
+  async listEditorEligibleReviewScholars(csrfToken: string): Promise<EligibleReviewScholar[]> {
+    const res = await apiClient.get<EligibleReviewScholar[]>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews/eligible-scholars`,
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to load eligible supervised scholars.');
+  },
+
+  async listEditorScholarReviews(csrfToken: string): Promise<SupervisorScholarReview[]> {
+    const res = await apiClient.get<SupervisorScholarReview[]>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews`,
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to load scholar reviews.');
+  },
+
+  async createEditorScholarReview(
+    csrfToken: string,
+    payload: SupervisorScholarReviewCreateInput
+  ): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews`,
+      payload,
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to create scholar review.');
+  },
+
+  async updateEditorScholarReview(
+    csrfToken: string,
+    reviewId: string,
+    payload: SupervisorScholarReviewUpdateInput
+  ): Promise<SupervisorScholarReview> {
+    const res = await apiClient.patch<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews/${reviewId}`,
+      payload,
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to update scholar review.');
+  },
+
+  async deleteEditorScholarReview(csrfToken: string, reviewId: string): Promise<void> {
+    const res = await apiClient.delete<null>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews/${reviewId}`,
+      undefined,
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    if (res && res.success === false) {
+      throw new Error(res.message || 'Unable to delete scholar review.');
+    }
+  },
+
+  async requestEditorScholarReviewConsent(
+    csrfToken: string,
+    reviewId: string
+  ): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews/${reviewId}/request-consent`,
+      {},
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to send consent request.');
+  },
+
+  async publishEditorScholarReview(
+    csrfToken: string,
+    reviewId: string
+  ): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews/${reviewId}/publish`,
+      {},
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to publish scholar review.');
+  },
+
+  async unpublishEditorScholarReview(
+    csrfToken: string,
+    reviewId: string
+  ): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/public/profile-editor/scholar-reviews/${reviewId}/unpublish`,
+      {},
+      { 'X-Anveshan-Edit-Csrf': csrfToken }
+    );
+    return unwrap(res, 'Unable to unpublish scholar review.');
+  },
 };
