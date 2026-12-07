@@ -215,7 +215,7 @@ export const ApplicantLoginPage: React.FC = () => {
             <CsjmuLogo size={62} />
           </div>
           <h1 className="vyasa-auth-page-title">
-            Applicant Login
+            Research Scholar Login
           </h1>
           <p className="vyasa-auth-page-subtitle">
             Chhatrapati Shahu Ji Maharaj University, Kanpur &bull; VYASAᴺ Research Ecosystem Gateway
@@ -224,9 +224,9 @@ export const ApplicantLoginPage: React.FC = () => {
 
         <Card
           className="vyasa-auth-card vyasa-auth-card--applicant"
-          title="Applicant Sign In"
-          subtitle="Authenticate with your verified doctoral scholar credentials"
-          headerAction={<Badge variant="gold">Applicant</Badge>}
+          title="Research Scholar Login"
+          subtitle="Authenticate with your verified research scholar credentials"
+          headerAction={<Badge variant="gold">Research Scholar</Badge>}
         >
           <form onSubmit={handleSubmit} noValidate>
             {locationState?.portalSwitchHint === 'shared' && (
@@ -361,7 +361,7 @@ export const ApplicantLoginPage: React.FC = () => {
                 disabled={submitting}
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                {submitting ? 'Verifying Credentials...' : 'Sign In as Applicant'}
+                {submitting ? 'Verifying Credentials...' : 'Sign In as Research Scholar'}
               </Button>
 
               <Button
@@ -372,7 +372,7 @@ export const ApplicantLoginPage: React.FC = () => {
                 disabled={submitting}
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                New Applicant? Register here &rarr;
+                New Research Scholar? Register here &rarr;
               </Button>
 
               <Button
@@ -389,7 +389,7 @@ export const ApplicantLoginPage: React.FC = () => {
                 disabled={submitting}
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                University Authority / Admin? Switch to Authority Console &rarr;
+                Dean / Admin or VC? Switch to Authority Console &rarr;
               </Button>
 
               <Button

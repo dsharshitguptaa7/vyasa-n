@@ -2,6 +2,14 @@ import { config } from '../../../config';
 import { apiClient } from '../../../services/apiClient';
 import { authService } from '../../../services/authService';
 import { ApiResponse } from '../../../types/api';
+import type {
+  EligibleReviewScholar,
+  PublicScholarReview,
+  ScholarConsentRequestItem,
+  SupervisorScholarReview,
+  SupervisorScholarReviewCreateInput,
+  SupervisorScholarReviewUpdateInput,
+} from '../types/anveshan';
 import {
   AnveshanScopusAnalytics,
   AnveshanSupervisorDetail,
@@ -1282,5 +1290,132 @@ export const anveshanService = {
       { 'X-Anveshan-Edit-Csrf': csrfToken }
     );
     return unwrap(res, 'Unable to unlink research scholar.');
+  },
+
+  // -------------------------------------------------------------------------
+  // Stage C: Authenticated Supervisor Scholar Reviews Management
+  // -------------------------------------------------------------------------
+
+  async listEligibleReviewScholars(): Promise<EligibleReviewScholar[]> {
+    const res = await apiClient.get<EligibleReviewScholar[]>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews/eligible-scholars`
+    );
+    return unwrap(res, 'Unable to load eligible supervised scholars.');
+  },
+
+  async listSupervisorScholarReviews(): Promise<SupervisorScholarReview[]> {
+    const res = await apiClient.get<SupervisorScholarReview[]>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews`
+    );
+    return unwrap(res, 'Unable to load scholar reviews.');
+  },
+
+  async createSupervisorScholarReview(
+    payload: SupervisorScholarReviewCreateInput
+  ): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews`,
+      payload
+    );
+    return unwrap(res, 'Unable to create scholar review.');
+  },
+
+  async updateSupervisorScholarReview(
+    reviewId: string,
+    payload: SupervisorScholarReviewUpdateInput
+  ): Promise<SupervisorScholarReview> {
+    const res = await apiClient.patch<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews/${reviewId}`,
+      payload
+    );
+    return unwrap(res, 'Unable to update scholar review.');
+  },
+
+  async deleteSupervisorScholarReview(reviewId: string): Promise<void> {
+    const res = await apiClient.delete<null>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews/${reviewId}`
+    );
+    if (res && res.success === false) {
+      throw new Error(res.message || 'Unable to delete scholar review.');
+    }
+  },
+
+  async requestScholarReviewConsent(reviewId: string): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews/${reviewId}/request-consent`,
+      {}
+    );
+    return unwrap(res, 'Unable to send consent request.');
+  },
+
+  async publishSupervisorScholarReview(reviewId: string): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews/${reviewId}/publish`,
+      {}
+    );
+    return unwrap(res, 'Unable to publish scholar review.');
+  },
+
+  async unpublishSupervisorScholarReview(reviewId: string): Promise<SupervisorScholarReview> {
+    const res = await apiClient.post<SupervisorScholarReview>(
+      `${ANVESHAN_BASE}/supervisor/me/scholar-reviews/${reviewId}/unpublish`,
+      {}
+    );
+    return unwrap(res, 'Unable to unpublish scholar review.');
+  },
+
+  // -------------------------------------------------------------------------
+  // Stage D: Authenticated Scholar Review Consent Management
+  // -------------------------------------------------------------------------
+
+  async listScholarReviewConsents(): Promise<ScholarConsentRequestItem[]> {
+    const res = await apiClient.get<ScholarConsentRequestItem[]>(
+      `${ANVESHAN_BASE}/scholar/review-consents`
+    );
+    return unwrap(res, 'Unable to load scholar review consent requests.');
+  },
+
+  async approveScholarReviewConsent(
+    reviewId: string,
+    notes?: string
+  ): Promise<ScholarConsentRequestItem> {
+    const res = await apiClient.post<ScholarConsentRequestItem>(
+      `${ANVESHAN_BASE}/scholar/review-consents/${reviewId}/approve`,
+      notes ? { notes } : {}
+    );
+    return unwrap(res, 'Unable to approve scholar review consent.');
+  },
+
+  async declineScholarReviewConsent(
+    reviewId: string,
+    notes?: string
+  ): Promise<ScholarConsentRequestItem> {
+    const res = await apiClient.post<ScholarConsentRequestItem>(
+      `${ANVESHAN_BASE}/scholar/review-consents/${reviewId}/decline`,
+      notes ? { notes } : {}
+    );
+    return unwrap(res, 'Unable to decline scholar review consent.');
+  },
+
+  async withdrawScholarReviewConsent(
+    reviewId: string,
+    notes?: string
+  ): Promise<ScholarConsentRequestItem> {
+    const res = await apiClient.post<ScholarConsentRequestItem>(
+      `${ANVESHAN_BASE}/scholar/review-consents/${reviewId}/withdraw`,
+      notes ? { notes } : {}
+    );
+    return unwrap(res, 'Unable to withdraw scholar review consent.');
+  },
+
+  // -------------------------------------------------------------------------
+  // Stage E: Public Read-Only Supervisor Scholar Reviews
+  // -------------------------------------------------------------------------
+
+  async listPublicSupervisorReviews(idOrSlug: string): Promise<PublicScholarReview[]> {
+    const res = await apiClient.get<PublicScholarReview[]>(
+      `${ANVESHAN_BASE}/public/supervisors/${encodeURIComponent(idOrSlug)}/reviews`
+    );
+    return unwrap(res, 'Unable to load public scholar reviews.');
   },
 };

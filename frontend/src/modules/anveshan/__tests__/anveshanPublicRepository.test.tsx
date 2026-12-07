@@ -237,6 +237,8 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
 
     expect(screen.getAllByText('Prof. Arvind Mishra').length).toBeGreaterThan(0);
     expect(screen.getByText('Ananya Verma')).toBeInTheDocument();
+    // Scopus Verified is selected by default; switch to All Sources to verify SAMIKSHA monograph
+    fireEvent.click(screen.getByRole('button', { name: /^All Sources \(/i }));
     expect(screen.getByText('SAMIKSHA University Monograph 2025')).toBeInTheDocument();
     expect(screen.getByText('CSJMU AI Research Excellence Spotlight')).toBeInTheDocument();
 
@@ -408,7 +410,8 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
     expect(await screen.findByRole('heading', { name: 'शोधसेतु' })).toBeInTheDocument();
     expect(screen.getByText('केंद्रीय शोध एवं ज्ञान संग्रहालय')).toBeInTheDocument();
 
-    // Publications are paginated at 10 per page
+    // Publications are paginated at 10 per page across All Sources
+    fireEvent.click(screen.getByRole('button', { name: /^All Sources \(/i }));
     expect(screen.getByText('Repository Publication 1')).toBeInTheDocument();
     expect(screen.queryByText('Repository Publication 11')).toBeNull();
     const nextBtn = screen.getByRole('button', { name: /Next/i });

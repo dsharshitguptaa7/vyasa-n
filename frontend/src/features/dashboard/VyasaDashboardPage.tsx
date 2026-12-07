@@ -7,6 +7,7 @@ import { getNivaranDestination } from '../../utils/personaRouting';
 import { grievanceService } from '../../modules/atharva-veda/nivaran/services/grievanceService';
 import { GrievanceSummaryItem } from '../../modules/atharva-veda/nivaran/types/grievance';
 import { VyasaPortalLayout } from './components/VyasaPortalLayout';
+import { ScholarReviewConsentsSection } from '../../modules/anveshan/components/ScholarReviewConsentsSection';
 import './Dashboard.css';
 
 export const VyasaDashboardPage: React.FC = () => {
@@ -762,6 +763,9 @@ export const VyasaDashboardPage: React.FC = () => {
             </div>
           </section>
         )}
+
+        {/* Scholar Reviews & Consent (Only for Applicants/Scholars) */}
+        {isApplicant && <ScholarReviewConsentsSection />}
 
         {/* Scholar Grievance Dossier Status & Recent Activity (Only for Applicants) */}
         {isApplicant && (

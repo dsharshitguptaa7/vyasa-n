@@ -62,6 +62,11 @@ from app.modules.anveshan.profile_extended_models import (
     AnveshanSupervisorProject,
     AnveshanSupervisorPublication,
 )
+from app.modules.anveshan.scholar_review_models import (
+    AnveshanScholarReviewConsentAudit,
+    AnveshanSupervisorConnectionRequest,
+    AnveshanSupervisorScholarReview,
+)
 from app.models.audit import AuditLog
 from app.models.settings import SystemSetting
 from app.models.visitor import PublicVisitor, PublicDailyVisit
@@ -281,6 +286,9 @@ __all__ = [
     "AnveshanSupervisorAward",
     "AnveshanSupervisorFellowship",
     "AnveshanSupervisorMembership",
+    "AnveshanSupervisorScholarReview",
+    "AnveshanScholarReviewConsentAudit",
+    "AnveshanSupervisorConnectionRequest",
     "ScopusVerificationStatus",
     "ScopusSyncStatus",
     "ScopusEntitlementStatus",

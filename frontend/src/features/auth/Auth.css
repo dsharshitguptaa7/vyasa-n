@@ -35,7 +35,14 @@
   border: 1.5px solid var(--vyasa-gold, #b2811a);
   box-shadow: 0 4px 16px rgba(15, 43, 72, 0.08);
   margin-bottom: 20px;
-  padding: 6px;
+  padding: 4px;
+  overflow: hidden;
+}
+
+.vyasa-auth-seal-wrap .csjmu-logo-container,
+.vyasa-auth-seal-wrap img {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .vyasa-auth-page-title {

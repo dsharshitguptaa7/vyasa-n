@@ -11,8 +11,10 @@ import {
 } from '../components/AnveshanPublicProfileWorkspace';
 import { PublicProfileUpdateModal, readStoredEditorCsrf } from '../components/PublicProfileUpdateModal';
 import { PdfDocumentViewer } from '../components/PdfDocumentViewer';
+import { PublicScholarReviewsSection } from '../components/PublicScholarReviewsSection';
 import { SupervisorTalksSection } from '../components/SupervisorTalksSection';
 import { anveshanService } from '../services/anveshanService';
+import type { PublicScholarReview } from '../types/anveshan';
 import { PublicSupervisorProfile } from '../types/publicRepository';
 import { SCHOLAR_STATUS_LABELS } from '../types/scholars';
 import '../../sama-veda/phd/components/phdTracking.css';
@@ -28,6 +30,7 @@ type PortfolioSectionId =
   | 'projects'
   | 'ip'
   | 'supervision'
+  | 'reviews'
   | 'awards'
   | 'talks'
   | 'cv';
@@ -85,6 +88,39 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
   const [updateModalOpen, setUpdateModalOpen] = useState(() =>
     Boolean(allowSelfUpdate && idOrSlug && readStoredEditorCsrf(idOrSlug))
   );
+  const [reviews, setReviews] = useState<PublicScholarReview[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
+
+  const reviewLookupKey = idOrSlug || profile?.slug || profile?.id || '';
+  useEffect(() => {
+    if (!profile?.id || !reviewLookupKey) {
+      setReviews([]);
+      return;
+    }
+    let active = true;
+    setReviewsLoading(true);
+    setReviewsError(null);
+    anveshanService
+      .listPublicSupervisorReviews(reviewLookupKey)
+      .then((data) => {
+        if (active) setReviews(data);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setReviews([]);
+          setReviewsError(
+            err instanceof Error ? err.message : 'Unable to load public scholar reviews.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setReviewsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile?.id, reviewLookupKey]);
 
   const visibleSections = useMemo<ProfileWorkspaceSectionItem<PortfolioSectionId>[]>(() => {
     if (!profile) return [];
@@ -173,6 +209,15 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
         available: supCount > 0,
       },
       {
+        id: 'reviews',
+        label: 'Scholar Reviews & Testimonials',
+        icon: 'achievements',
+        count: reviews.length,
+        description:
+          "Discover the experiences of research scholars and their academic journeys under this supervisor's guidance.",
+        available: reviews.length > 0,
+      },
+      {
         id: 'projects',
         label: 'Projects & Grants',
         icon: 'projects',
@@ -212,7 +257,7 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
         available: Boolean(profile.has_public_cv),
       },
     ];
-  }, [profile]);
+  }, [profile, reviews.length]);
 
   const requestedSection = (searchParams.get('section') || 'overview') as PortfolioSectionId;
   const activeSection: PortfolioSectionId = visibleSections.some((s) => s.id === requestedSection)
@@ -1176,6 +1221,14 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
 
               {activeSection === 'talks' && (
                 <SupervisorTalksSection talks={profile.talks || []} />
+              )}
+
+              {activeSection === 'reviews' && (
+                <PublicScholarReviewsSection
+                  reviews={reviews}
+                  loading={reviewsLoading}
+                  error={reviewsError}
+                />
               )}
 
               {activeSection === 'cv' && (

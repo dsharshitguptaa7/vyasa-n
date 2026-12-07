@@ -17,8 +17,9 @@ import uuid
 from fastapi import APIRouter, Cookie, Depends, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_db, get_optional_current_user, require_applicant_user
 from app.core.config import settings
+from app.models.user import User
 from app.modules.anveshan.schemas import (
     AnveshanResearchCentreDetailOut,
     AnveshanResearchCentreOut,
@@ -75,6 +76,21 @@ from app.modules.anveshan.document_schemas import (
 )
 from app.modules.anveshan.services.public_repository_service import AnveshanPublicRepositoryService
 from app.modules.anveshan.services.scholar_service import AnveshanScholarService
+from app.modules.anveshan.services.scholar_review_service import ScholarReviewService
+from app.modules.sama_veda.phd.exceptions import PhdDomainError
+from app.modules.anveshan.scholar_review_schemas import (
+    ConnectionRequestCreateIn,
+    ConnectionRequestDecisionIn,
+    EligibleReviewScholarOut,
+    PublicScholarReviewOut,
+    PublicSupervisorConnectionStatusOut,
+    ReviewConsentActionIn,
+    ScholarConsentRequestOut,
+    SupervisorConnectionRequestOut,
+    SupervisorScholarReviewCreateIn,
+    SupervisorScholarReviewOut,
+    SupervisorScholarReviewUpdateIn,
+)
 from app.modules.anveshan.services.scopus_client import ElsevierScopusClient
 from app.modules.anveshan.services.scopus_service import AnveshanScopusService
 from app.modules.anveshan.services.supervisor_access_service import SupervisorAccessService
@@ -3031,3 +3047,329 @@ def unlink_public_profile_editor_canonical_scholar(
         )
     )
     return ApiResponse(success=True, message="Research scholar unlinked.", data=data)
+
+
+# ---------------------------------------------------------------------------
+# Stage B: Scholar Reviews, Consent & Connection Requests
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/supervisor/me/scholar-reviews/eligible-scholars",
+    response_model=ApiResponse[List[EligibleReviewScholarOut]],
+)
+def list_eligible_review_scholars(
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """List verified supervised scholars eligible for Scholar Review attribution."""
+    data = ScholarReviewService.list_eligible_scholars(db, sup_actor)
+    return ApiResponse(success=True, message="Eligible scholars retrieved.", data=data)
+
+
+@router.get(
+    "/supervisor/me/scholar-reviews",
+    response_model=ApiResponse[List[SupervisorScholarReviewOut]],
+)
+def list_supervisor_scholar_reviews(
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """List all scholar reviews owned by the authenticated supervisor."""
+    data = ScholarReviewService.list_supervisor_reviews(db, sup_actor)
+    return ApiResponse(success=True, message="Scholar reviews retrieved.", data=data)
+
+
+@router.post(
+    "/supervisor/me/scholar-reviews",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def create_supervisor_scholar_review(
+    payload: SupervisorScholarReviewCreateIn,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Create a written scholar review or YouTube video testimonial in DRAFT state."""
+    try:
+        data = ScholarReviewService.create_review(db, sup_actor, payload)
+        return ApiResponse(success=True, message="Scholar review created.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.patch(
+    "/supervisor/me/scholar-reviews/{review_id}",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def update_supervisor_scholar_review(
+    review_id: uuid.UUID,
+    payload: SupervisorScholarReviewUpdateIn,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Update a supervisor-owned scholar review."""
+    try:
+        data = ScholarReviewService.update_review(db, sup_actor, review_id, payload)
+        return ApiResponse(success=True, message="Scholar review updated.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/supervisor/me/scholar-reviews/{review_id}",
+    response_model=ApiResponse[Optional[dict]],
+)
+def delete_supervisor_scholar_review(
+    review_id: uuid.UUID,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Delete a supervisor-owned scholar review."""
+    try:
+        ScholarReviewService.delete_review(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Scholar review deleted.", data=None)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/supervisor/me/scholar-reviews/{review_id}/request-consent",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def request_scholar_review_consent(
+    review_id: uuid.UUID,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Request explicit scholar consent for a verified associated scholar review."""
+    try:
+        data = ScholarReviewService.request_consent(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Consent request sent to scholar.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/supervisor/me/scholar-reviews/{review_id}/publish",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def publish_supervisor_scholar_review(
+    review_id: uuid.UUID,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Publish a scholar review (blocked unless scholar consent is APPROVED)."""
+    try:
+        data = ScholarReviewService.publish_review(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Scholar review published.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/supervisor/me/scholar-reviews/{review_id}/unpublish",
+    response_model=ApiResponse[SupervisorScholarReviewOut],
+)
+def unpublish_supervisor_scholar_review(
+    review_id: uuid.UUID,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Unpublish a scholar review from public visibility."""
+    try:
+        data = ScholarReviewService.unpublish_review(db, sup_actor, review_id)
+        return ApiResponse(success=True, message="Scholar review unpublished.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get(
+    "/scholar/review-consents",
+    response_model=ApiResponse[List[ScholarConsentRequestOut]],
+)
+def list_scholar_review_consents(
+    current_user: User = Depends(require_applicant_user),
+    db: Session = Depends(get_db),
+):
+    """List pending and historical scholar review consent requests for the authenticated scholar."""
+    data = ScholarReviewService.list_scholar_consents(db, current_user)
+    return ApiResponse(success=True, message="Scholar consent requests retrieved.", data=data)
+
+
+@router.post(
+    "/scholar/review-consents/{review_id}/approve",
+    response_model=ApiResponse[ScholarConsentRequestOut],
+)
+def approve_scholar_review_consent(
+    review_id: uuid.UUID,
+    payload: Optional[ReviewConsentActionIn] = None,
+    current_user: User = Depends(require_applicant_user),
+    db: Session = Depends(get_db),
+):
+    """Scholar approves consent for a review attributing them."""
+    try:
+        data = ScholarReviewService.respond_to_consent(
+            db, current_user, review_id, "APPROVE", payload
+        )
+        return ApiResponse(success=True, message="Consent approved.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/scholar/review-consents/{review_id}/decline",
+    response_model=ApiResponse[ScholarConsentRequestOut],
+)
+def decline_scholar_review_consent(
+    review_id: uuid.UUID,
+    payload: Optional[ReviewConsentActionIn] = None,
+    current_user: User = Depends(require_applicant_user),
+    db: Session = Depends(get_db),
+):
+    """Scholar declines consent for a review attributing them."""
+    try:
+        data = ScholarReviewService.respond_to_consent(
+            db, current_user, review_id, "DECLINE", payload
+        )
+        return ApiResponse(success=True, message="Consent declined.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/scholar/review-consents/{review_id}/withdraw",
+    response_model=ApiResponse[ScholarConsentRequestOut],
+)
+def withdraw_scholar_review_consent(
+    review_id: uuid.UUID,
+    payload: Optional[ReviewConsentActionIn] = None,
+    current_user: User = Depends(require_applicant_user),
+    db: Session = Depends(get_db),
+):
+    """Scholar withdraws previously granted consent and removes public visibility."""
+    try:
+        data = ScholarReviewService.respond_to_consent(
+            db, current_user, review_id, "WITHDRAW", payload
+        )
+        return ApiResponse(success=True, message="Consent withdrawn.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get(
+    "/public/supervisors/{id_or_slug}/reviews",
+    response_model=ApiResponse[List[PublicScholarReviewOut]],
+)
+def list_public_supervisor_reviews(
+    id_or_slug: str,
+    db: Session = Depends(get_db),
+):
+    """Public read-only endpoint returning only published and scholar-consented reviews."""
+    try:
+        data = ScholarReviewService.list_public_supervisor_reviews(db, id_or_slug)
+        return ApiResponse(success=True, message="Public scholar reviews retrieved.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get(
+    "/public/supervisors/{id_or_slug}/connection-status",
+    response_model=ApiResponse[PublicSupervisorConnectionStatusOut],
+)
+def get_public_supervisor_connection_status(
+    id_or_slug: str,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    """Check connection status between the current authenticated scholar and a public supervisor."""
+    try:
+        data = ScholarReviewService.get_public_connection_status(db, id_or_slug, current_user)
+        return ApiResponse(success=True, message="Connection status retrieved.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/public/supervisors/{id_or_slug}/connect",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ApiResponse[SupervisorConnectionRequestOut],
+)
+def create_supervisor_connection_request(
+    id_or_slug: str,
+    payload: ConnectionRequestCreateIn,
+    current_user: User = Depends(require_applicant_user),
+    db: Session = Depends(get_db),
+):
+    """Authenticated scholar initiates a connection request with a public supervisor."""
+    try:
+        data = ScholarReviewService.create_connection_request(db, id_or_slug, current_user, payload)
+        return ApiResponse(success=True, message="Connection request sent.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get(
+    "/scholar/connection-requests",
+    response_model=ApiResponse[List[SupervisorConnectionRequestOut]],
+)
+def list_applicant_connection_requests(
+    current_user: User = Depends(require_applicant_user),
+    db: Session = Depends(get_db),
+):
+    """List outgoing connection requests for the authenticated scholar."""
+    data = ScholarReviewService.list_applicant_connection_requests(db, current_user)
+    return ApiResponse(success=True, message="Connection requests retrieved.", data=data)
+
+
+@router.get(
+    "/supervisor/me/connection-requests",
+    response_model=ApiResponse[List[SupervisorConnectionRequestOut]],
+)
+def list_supervisor_connection_requests(
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """List incoming scholar connection requests for the authenticated supervisor."""
+    data = ScholarReviewService.list_supervisor_connection_requests(db, sup_actor)
+    return ApiResponse(success=True, message="Incoming connection requests retrieved.", data=data)
+
+
+@router.post(
+    "/supervisor/me/connection-requests/{request_id}/accept",
+    response_model=ApiResponse[SupervisorConnectionRequestOut],
+)
+def accept_supervisor_connection_request(
+    request_id: uuid.UUID,
+    payload: Optional[ConnectionRequestDecisionIn] = None,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Authenticated supervisor accepts an incoming connection request."""
+    try:
+        data = ScholarReviewService.respond_to_connection_request(
+            db, sup_actor, request_id, "ACCEPTED", payload
+        )
+        return ApiResponse(success=True, message="Connection request accepted.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/supervisor/me/connection-requests/{request_id}/decline",
+    response_model=ApiResponse[SupervisorConnectionRequestOut],
+)
+def decline_supervisor_connection_request(
+    request_id: uuid.UUID,
+    payload: Optional[ConnectionRequestDecisionIn] = None,
+    sup_actor: SupervisorActorContext = Depends(get_phd_supervisor),
+    db: Session = Depends(get_db),
+):
+    """Authenticated supervisor declines an incoming connection request."""
+    try:
+        data = ScholarReviewService.respond_to_connection_request(
+            db, sup_actor, request_id, "DECLINED", payload
+        )
+        return ApiResponse(success=True, message="Connection request declined.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

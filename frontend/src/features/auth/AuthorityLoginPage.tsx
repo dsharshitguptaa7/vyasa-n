@@ -167,10 +167,10 @@ export const AuthorityLoginPage: React.FC = () => {
     const trimmedIdentifier = email.trim();
     if (loginMode === 'login_id') {
       if (!trimmedIdentifier) {
-        setEmailError('Employee ID / Login ID is required.');
+        setEmailError('Login ID is required.');
         isValid = false;
       } else if (!/^[A-Za-z0-9._@-]{3,100}$/.test(trimmedIdentifier)) {
-        setEmailError('Please enter a valid Employee ID / Login ID (3-100 letters, numbers, ".", "_", "@", or "-").');
+        setEmailError('Please enter a valid Login ID (3-100 letters, numbers, ".", "_", "@", or "-").');
         isValid = false;
       }
     } else {
@@ -644,14 +644,14 @@ export const AuthorityLoginPage: React.FC = () => {
                     boxShadow: loginMode === 'login_id' ? '0 1px 2px rgba(15, 43, 72, 0.08)' : 'none',
                   }}
                 >
-                  Employee ID / VC Login
+                  VC Login
                 </button>
               </div>
 
               <div style={{ marginBottom: '18px' }}>
                 <Input
                   id="authority-email"
-                  label={loginMode === 'login_id' ? 'Employee ID / Login ID' : 'Institutional Email'}
+                  label={loginMode === 'login_id' ? 'Login ID' : 'Institutional Email'}
                   placeholder={loginMode === 'login_id' ? 'e.g. T3268E or VC-CSJMU-01' : 'e.g. ankit.trivedi@csjmu.ac.in'}
                   type={loginMode === 'login_id' ? 'text' : 'email'}
                   value={email}
@@ -696,7 +696,7 @@ export const AuthorityLoginPage: React.FC = () => {
                   disabled={submitting}
                   style={{ width: '100%', justifyContent: 'center' }}
                 >
-                  {submitting ? 'Verifying Credentials...' : 'Sign In as Authority \u2192'}
+                  {submitting ? 'Verifying Credentials...' : 'Sign In as Research Scholar \u2192'}
                 </Button>
 
                 <Button
@@ -713,7 +713,7 @@ export const AuthorityLoginPage: React.FC = () => {
                   disabled={submitting}
                   style={{ width: '100%', justifyContent: 'center' }}
                 >
-                  Doctoral Scholar / Applicant? Switch to Applicant Login &rarr;
+                  Research Scholar? Switch to Applicant Login &rarr;
                 </Button>
 
                 <Button

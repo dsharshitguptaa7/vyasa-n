@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, LoadingState, PageContainer, SectionHeading } from '@vyasa/ui';
 import { SupervisorDocumentsWorkspace } from '../components/SupervisorDocumentsWorkspace';
+import { ScholarReviewsManager } from '../components/ScholarReviewsManager';
 import { anveshanService } from '../services/anveshanService';
 import type {
   SupervisorSelfAccessStatus,
@@ -209,6 +210,8 @@ export const SupervisorSelfServicePage: React.FC = () => {
       </div>
 
       <SupervisorDocumentsWorkspace />
+
+      <ScholarReviewsManager />
 
       <section className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-5 space-y-2">
         <div className="flex items-center gap-2 text-sm font-semibold text-indigo-950">

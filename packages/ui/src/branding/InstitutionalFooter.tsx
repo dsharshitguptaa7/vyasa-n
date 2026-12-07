@@ -166,7 +166,7 @@ export const InstitutionalFooter: React.FC<InstitutionalFooterProps> = ({
                     }}
                     style={{ color: '#ffffff', textDecoration: 'none' }}
                   >
-                    Applicant Portal
+                    Research Scholar Portal
                   </a>
                   <a
                     href="#governance"
@@ -177,21 +177,6 @@ export const InstitutionalFooter: React.FC<InstitutionalFooterProps> = ({
                     style={{ color: '#ffffff', textDecoration: 'none' }}
                   >
                     Institutional Authority
-                  </a>
-                  <a
-                    href="#system"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onSelectTab?.('system');
-                    }}
-                    style={{
-                      color: 'var(--vyasa-gold-border, #ecdfba)',
-                      textDecoration: 'none',
-                      fontSize: '12px',
-                      marginTop: '4px',
-                    }}
-                  >
-                    &bull; System Diagnostics (/system)
                   </a>
                 </div>
               </div>

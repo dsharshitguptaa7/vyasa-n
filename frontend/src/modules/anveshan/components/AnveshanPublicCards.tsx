@@ -541,7 +541,7 @@ export const PublicPublicationsList: React.FC<{
   showCategoryTabs = true,
 }) => {
   const [pubTypeFilter, setPubTypeFilter] = useState<PubFilterType>('ALL');
-  const [sourceFilter, setSourceFilter] = useState<'ALL' | 'SAMIKSHA_CMS' | 'SCOPUS' | 'MANUAL'>('ALL');
+  const [sourceFilter, setSourceFilter] = useState<'ALL' | 'SAMIKSHA_CMS' | 'SCOPUS' | 'MANUAL'>('SCOPUS');
   const [yearFilter, setYearFilter] = useState<string>('');
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<'year_desc' | 'year_asc' | 'citations_desc' | 'title_asc'>(
@@ -572,11 +572,19 @@ export const PublicPublicationsList: React.FC<{
     return yrs.sort((a, b) => b - a);
   }, [publications]);
 
+  const samikshaCount = publications.filter((p) => p.source === 'SAMIKSHA_CMS').length;
+  const scopusCount = publications.filter((p) => p.source === 'SCOPUS').length;
+  const manualCount = publications.filter((p) => p.source === 'MANUAL').length;
+  const distinctSourceCount = [samikshaCount > 0, scopusCount > 0, manualCount > 0].filter(Boolean).length;
+
+  const effectiveSourceFilter =
+    sourceFilter === 'SCOPUS' && scopusCount === 0 ? 'ALL' : sourceFilter;
+
   const filteredPublications = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = publications.filter((p) => {
       if (showCategoryTabs && !matchesPubCategory(p, pubTypeFilter)) return false;
-      if (sourceFilter !== 'ALL' && p.source !== sourceFilter) return false;
+      if (effectiveSourceFilter !== 'ALL' && p.source !== effectiveSourceFilter) return false;
       if (yearFilter && String(p.year ?? '') !== yearFilter) return false;
       if (q) {
         const haystack = [
@@ -601,7 +609,7 @@ export const PublicPublicationsList: React.FC<{
       if (sortBy === 'title_asc') return a.title.localeCompare(b.title);
       return (b.year ?? 0) - (a.year ?? 0);
     });
-  }, [publications, showCategoryTabs, pubTypeFilter, sourceFilter, yearFilter, query, sortBy]);
+  }, [publications, showCategoryTabs, pubTypeFilter, effectiveSourceFilter, yearFilter, query, sortBy]);
 
   if (!publications.length) {
     return (
@@ -610,11 +618,6 @@ export const PublicPublicationsList: React.FC<{
       </div>
     );
   }
-
-  const samikshaCount = publications.filter((p) => p.source === 'SAMIKSHA_CMS').length;
-  const scopusCount = publications.filter((p) => p.source === 'SCOPUS').length;
-  const manualCount = publications.filter((p) => p.source === 'MANUAL').length;
-  const distinctSourceCount = [samikshaCount > 0, scopusCount > 0, manualCount > 0].filter(Boolean).length;
 
   const totalPages = Math.max(1, Math.ceil(filteredPublications.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -666,29 +669,12 @@ export const PublicPublicationsList: React.FC<{
         <div className="anveshan-pub-filterbar">
           {distinctSourceCount > 1 && (
             <div className="anveshan-pub-pills" role="group" aria-label="Filter publications by source">
-              <Button
-                type="button"
-                size="sm"
-                variant={sourceFilter === 'ALL' ? 'primary' : 'outline'}
-                onClick={() => handleSourceChange('ALL')}
-              >
-                All Sources ({publications.length})
-              </Button>
-              {samikshaCount > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={sourceFilter === 'SAMIKSHA_CMS' ? 'primary' : 'outline'}
-                  onClick={() => handleSourceChange('SAMIKSHA_CMS')}
-                >
-                  SAMIKSHA ({samikshaCount})
-                </Button>
-              )}
               {scopusCount > 0 && (
                 <Button
                   type="button"
                   size="sm"
-                  variant={sourceFilter === 'SCOPUS' ? 'primary' : 'outline'}
+                  variant={effectiveSourceFilter === 'SCOPUS' ? 'primary' : 'outline'}
+                  aria-pressed={effectiveSourceFilter === 'SCOPUS'}
                   onClick={() => handleSourceChange('SCOPUS')}
                 >
                   Scopus Verified ({scopusCount})
@@ -698,12 +684,33 @@ export const PublicPublicationsList: React.FC<{
                 <Button
                   type="button"
                   size="sm"
-                  variant={sourceFilter === 'MANUAL' ? 'primary' : 'outline'}
+                  variant={effectiveSourceFilter === 'MANUAL' ? 'primary' : 'outline'}
+                  aria-pressed={effectiveSourceFilter === 'MANUAL'}
                   onClick={() => handleSourceChange('MANUAL')}
                 >
                   Self-Reported ({manualCount})
                 </Button>
               )}
+              {samikshaCount > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={effectiveSourceFilter === 'SAMIKSHA_CMS' ? 'primary' : 'outline'}
+                  aria-pressed={effectiveSourceFilter === 'SAMIKSHA_CMS'}
+                  onClick={() => handleSourceChange('SAMIKSHA_CMS')}
+                >
+                  SAMIKSHA ({samikshaCount})
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant={effectiveSourceFilter === 'ALL' ? 'primary' : 'outline'}
+                aria-pressed={effectiveSourceFilter === 'ALL'}
+                onClick={() => handleSourceChange('ALL')}
+              >
+                All Sources ({publications.length})
+              </Button>
             </div>
           )}
 
