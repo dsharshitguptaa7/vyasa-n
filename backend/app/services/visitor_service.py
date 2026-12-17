@@ -2,6 +2,7 @@ import re
 import secrets
 import hashlib
 import time
+import threading
 from collections import defaultdict
 from datetime import date, datetime
 from typing import Optional, Tuple, Set
@@ -40,9 +41,12 @@ ADMIN_ROLES: Set[str] = {
 }
 
 # In-memory sliding window rate limiter: client_hash -> list of unix timestamps
+_RATE_LIMIT_LOCK = threading.Lock()
 _RATE_LIMIT_BUCKET = defaultdict(list)
 _RATE_LIMIT_WINDOW = 60  # seconds
 _MAX_REQUESTS_PER_WINDOW = 60
+_MAX_RATE_LIMIT_BUCKETS = 10_000
+_LAST_RATE_LIMIT_CLEANUP = 0.0
 
 
 def is_bot_or_crawler(user_agent: Optional[str]) -> bool:
@@ -69,17 +73,34 @@ def is_internal_administrative_user(user: Optional[User]) -> bool:
 def check_rate_limit(client_hash: str) -> bool:
     """
     Thread-safe sliding-window rate limit check using a one-way hashed client identifier.
-    Guarantees raw IP addresses are never stored. Returns True if allowed, False if rate limited.
+    Periodically evicts expired client buckets and caps total bucket count to prevent unbounded RAM growth.
     """
+    global _LAST_RATE_LIMIT_CLEANUP
     now = time.time()
     cutoff = now - _RATE_LIMIT_WINDOW
-    timestamps = _RATE_LIMIT_BUCKET[client_hash]
-    # Prune old timestamps
-    _RATE_LIMIT_BUCKET[client_hash] = [t for t in timestamps if t > cutoff]
-    if len(_RATE_LIMIT_BUCKET[client_hash]) >= _MAX_REQUESTS_PER_WINDOW:
-        return False
-    _RATE_LIMIT_BUCKET[client_hash].append(now)
-    return True
+    with _RATE_LIMIT_LOCK:
+        if (now - _LAST_RATE_LIMIT_CLEANUP) >= 120.0 or len(_RATE_LIMIT_BUCKET) > _MAX_RATE_LIMIT_BUCKETS:
+            _LAST_RATE_LIMIT_CLEANUP = now
+            stale_keys = [
+                k for k, ts_list in _RATE_LIMIT_BUCKET.items()
+                if not any(t > cutoff for t in ts_list)
+            ]
+            for k in stale_keys:
+                _RATE_LIMIT_BUCKET.pop(k, None)
+            if len(_RATE_LIMIT_BUCKET) >= _MAX_RATE_LIMIT_BUCKETS:
+                # Evict oldest-active keys to keep memory strictly bounded
+                overflow = len(_RATE_LIMIT_BUCKET) - _MAX_RATE_LIMIT_BUCKETS + 1
+                for k in list(_RATE_LIMIT_BUCKET.keys())[:overflow]:
+                    _RATE_LIMIT_BUCKET.pop(k, None)
+
+        timestamps = _RATE_LIMIT_BUCKET.get(client_hash, [])
+        valid = [t for t in timestamps if t > cutoff]
+        if len(valid) >= _MAX_REQUESTS_PER_WINDOW:
+            _RATE_LIMIT_BUCKET[client_hash] = valid
+            return False
+        valid.append(now)
+        _RATE_LIMIT_BUCKET[client_hash] = valid
+        return True
 
 
 def hash_client_ip(ip_address: Optional[str], salt: str = "vyasa-visitor-salt") -> str:

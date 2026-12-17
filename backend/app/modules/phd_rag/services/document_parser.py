@@ -3,9 +3,6 @@ import os
 import re
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any, Tuple
-import pypdf
-import pptx
-import docx
 
 
 @dataclass
@@ -110,6 +107,8 @@ class DocumentParser:
         filename = os.path.basename(filepath)
         doc_type, title, session = self.classify_document(filename)
 
+        import pypdf
+
         reader = pypdf.PdfReader(filepath)
         total_pages = len(reader.pages)
         empty_pages = []
@@ -177,6 +176,8 @@ class DocumentParser:
         checksum = self.compute_sha256(filepath)
         filename = os.path.basename(filepath)
         doc_type, title, session = self.classify_document(filename)
+
+        import pptx
 
         prs = pptx.Presentation(filepath)
         total_slides = len(prs.slides)
@@ -259,6 +260,8 @@ class DocumentParser:
         checksum = self.compute_sha256(filepath)
         filename = os.path.basename(filepath)
         doc_type, title, session = self.classify_document(filename)
+
+        import docx
 
         doc = docx.Document(filepath)
         items: List[RawExtractedItem] = []

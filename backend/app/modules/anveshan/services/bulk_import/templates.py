@@ -8,9 +8,6 @@ from io import BytesIO
 import json
 from typing import Any, Dict, List, Tuple
 
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
-
 from app.modules.anveshan.bulk_import_models import AnveshanImportBatch
 from app.modules.anveshan.services.bulk_import.constants import (
     ENTITY_RESEARCH_CENTRE,
@@ -238,6 +235,9 @@ def generate_template_bytes(entity_type: str, fmt: str) -> Tuple[bytes, str, str
         return raw, f"{spec['filename_base']}.json", "application/json"
 
     if fmt_norm in {"xlsx", "excel"}:
+        from openpyxl import Workbook
+        from openpyxl.styles import Font, PatternFill
+
         wb = Workbook()
         ws_data = wb.active
         ws_data.title = "Data"
@@ -274,6 +274,9 @@ def generate_template_bytes(entity_type: str, fmt: str) -> Tuple[bytes, str, str
 
 def generate_error_report_xlsx(batch: AnveshanImportBatch) -> Tuple[bytes, str]:
     """Generate an Excel validation/execution report for a batch with formula-safe cells."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
     wb = Workbook()
     ws = wb.active
     ws.title = "Validation_Report"

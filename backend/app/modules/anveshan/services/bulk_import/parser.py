@@ -11,8 +11,6 @@ from io import BytesIO
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
-from openpyxl import load_workbook
-
 from app.modules.anveshan.services.bulk_import.constants import (
     ALLOWED_JSON_MIME_TYPES,
     ALLOWED_XLSX_MIME_TYPES,
@@ -154,6 +152,8 @@ def parse_import_file(
 def _parse_xlsx(
     content_bytes: bytes, aliases: Dict[str, str], *, max_rows: int
 ) -> List[ParsedImportRow]:
+    from openpyxl import load_workbook
+
     try:
         wb = load_workbook(filename=BytesIO(content_bytes), read_only=True, data_only=True)
     except Exception as exc:

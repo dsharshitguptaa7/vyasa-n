@@ -15,6 +15,7 @@ Implements Phase 2, 3, and 4 requirements:
 
 import os
 import time
+import threading
 import uuid
 import secrets
 import logging
@@ -35,6 +36,7 @@ from app.core.security import create_access_token, decode_access_token
 logger = logging.getLogger("vyasa.sama.discovery")
 
 # In-memory store for researcher OTP challenges: scopus_id -> {code, expires_at, attempts, email}
+_STORE_LOCK = threading.Lock()
 OTP_STORE: Dict[str, Dict[str, Any]] = {}
 # Rate limit store for discovery attempts: ip_or_scopus -> list of timestamps
 RATE_LIMIT_STORE: Dict[str, List[float]] = {}
@@ -43,6 +45,8 @@ MAX_OTP_ATTEMPTS = 5
 OTP_EXPIRY_SECONDS = 600  # 10 minutes
 RATE_LIMIT_WINDOW_SECONDS = 300  # 5 minutes
 RATE_LIMIT_MAX_ATTEMPTS = 30
+_MAX_STORE_ENTRIES = 10_000
+_LAST_CLEANUP_AT = 0.0
 
 
 def normalize_scopus_id(raw_scopus: Optional[str]) -> Optional[str]:
@@ -65,18 +69,48 @@ def mask_email(email: Optional[str]) -> Optional[str]:
     return f"{masked_user}@{domain}"
 
 
+def _prune_in_memory_stores(now: float) -> None:
+    """Evict expired OTP challenges and stale rate-limit windows to bound memory."""
+    global _LAST_CLEANUP_AT
+    if (
+        (now - _LAST_CLEANUP_AT) < 120.0
+        and len(OTP_STORE) <= _MAX_STORE_ENTRIES
+        and len(RATE_LIMIT_STORE) <= _MAX_STORE_ENTRIES
+    ):
+        return
+    _LAST_CLEANUP_AT = now
+    expired_otps = [k for k, rec in OTP_STORE.items() if rec.get("expires_at", 0) <= now]
+    for k in expired_otps:
+        OTP_STORE.pop(k, None)
+    if len(OTP_STORE) > _MAX_STORE_ENTRIES:
+        for k in list(OTP_STORE.keys())[: len(OTP_STORE) - _MAX_STORE_ENTRIES]:
+            OTP_STORE.pop(k, None)
+
+    stale_rl = [
+        k for k, ts_list in RATE_LIMIT_STORE.items()
+        if not any((now - t) < RATE_LIMIT_WINDOW_SECONDS for t in ts_list)
+    ]
+    for k in stale_rl:
+        RATE_LIMIT_STORE.pop(k, None)
+    if len(RATE_LIMIT_STORE) > _MAX_STORE_ENTRIES:
+        for k in list(RATE_LIMIT_STORE.keys())[: len(RATE_LIMIT_STORE) - _MAX_STORE_ENTRIES]:
+            RATE_LIMIT_STORE.pop(k, None)
+
+
 def check_rate_limit(key: str) -> bool:
-    """Enforces simple sliding window rate limiting."""
+    """Enforces simple sliding window rate limiting (thread-safe)."""
     now = time.time()
-    timestamps = RATE_LIMIT_STORE.get(key, [])
-    # Filter out timestamps older than window
-    timestamps = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW_SECONDS]
-    if len(timestamps) >= RATE_LIMIT_MAX_ATTEMPTS:
+    with _STORE_LOCK:
+        _prune_in_memory_stores(now)
+        timestamps = RATE_LIMIT_STORE.get(key, [])
+        # Filter out timestamps older than window
+        timestamps = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW_SECONDS]
+        if len(timestamps) >= RATE_LIMIT_MAX_ATTEMPTS:
+            RATE_LIMIT_STORE[key] = timestamps
+            return False
+        timestamps.append(now)
         RATE_LIMIT_STORE[key] = timestamps
-        return False
-    timestamps.append(now)
-    RATE_LIMIT_STORE[key] = timestamps
-    return True
+        return True
 
 
 class ResearcherDiscoveryService:
@@ -261,13 +295,16 @@ class ResearcherDiscoveryService:
 
         # Generate 6-digit OTP
         code = f"{secrets.randbelow(900000) + 100000}"
-        OTP_STORE[norm_scopus.lower()] = {
-            "code": code,
-            "expires_at": time.time() + OTP_EXPIRY_SECONDS,
-            "attempts": 0,
-            "email": email,
-            "author_id": str(author.id),
-        }
+        now = time.time()
+        with _STORE_LOCK:
+            _prune_in_memory_stores(now)
+            OTP_STORE[norm_scopus.lower()] = {
+                "code": code,
+                "expires_at": now + OTP_EXPIRY_SECONDS,
+                "attempts": 0,
+                "email": email,
+                "author_id": str(author.id),
+            }
 
         logger.info("OTP generated for Scopus ID %s (%s): %s", norm_scopus, email, code)
 
@@ -287,25 +324,27 @@ class ResearcherDiscoveryService:
         if not norm_scopus:
             return {"success": False, "message": "Invalid Scopus ID provided."}
 
-        record = OTP_STORE.get(norm_scopus.lower())
-        if not record:
-            return {"success": False, "message": "No active verification challenge found. Please request a new code."}
+        key = norm_scopus.lower()
+        with _STORE_LOCK:
+            record = OTP_STORE.get(key)
+            if not record:
+                return {"success": False, "message": "No active verification challenge found. Please request a new code."}
 
-        if time.time() > record["expires_at"]:
-            OTP_STORE.pop(norm_scopus.lower(), None)
-            return {"success": False, "message": "Verification code has expired. Please request a new code."}
+            if time.time() > record["expires_at"]:
+                OTP_STORE.pop(key, None)
+                return {"success": False, "message": "Verification code has expired. Please request a new code."}
 
-        record["attempts"] += 1
-        if record["attempts"] > MAX_OTP_ATTEMPTS:
-            OTP_STORE.pop(norm_scopus.lower(), None)
-            return {"success": False, "message": "Too many invalid attempts. Challenge invalidated."}
+            record["attempts"] += 1
+            if record["attempts"] > MAX_OTP_ATTEMPTS:
+                OTP_STORE.pop(key, None)
+                return {"success": False, "message": "Too many invalid attempts. Challenge invalidated."}
 
-        if record["code"] != str(otp).strip():
-            return {"success": False, "message": "Incorrect verification code. Please try again."}
+            if record["code"] != str(otp).strip():
+                return {"success": False, "message": "Incorrect verification code. Please try again."}
 
-        # Validated successfully - clear challenge and mint scoped token
-        author_id = record["author_id"]
-        OTP_STORE.pop(norm_scopus.lower(), None)
+            # Validated successfully - clear challenge and mint scoped token
+            author_id = record["author_id"]
+            OTP_STORE.pop(key, None)
 
         token = create_access_token(
             data={

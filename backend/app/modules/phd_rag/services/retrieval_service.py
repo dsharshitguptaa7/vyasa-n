@@ -1,3 +1,4 @@
+import heapq
 import logging
 import re
 from dataclasses import dataclass
@@ -200,9 +201,94 @@ class PhdRetrievalService:
             query_vector = np.zeros(getattr(self.embedder, "dimensions", 768), dtype=np.float32)
             q_norm = 0.0
 
-        all_candidates: List[CandidatePassage] = []
+        # Stream candidates in bounded batches and retain only a bounded top-N heap
+        # (never storing raw 768-float embeddings in memory across the whole corpus).
+        max_retained = max(top_k * 8, 50)
+        top_heap: List[Tuple[float, int, CandidatePassage]] = []
+        seq_idx = 0
+        has_any_candidate = False
 
-        # 1. Fetch eligible passages from authoritative AiKnowledgeChunk records (CMS)
+        def _score_and_push(chunk: CandidatePassage, embedding: Optional[list]) -> None:
+            nonlocal seq_idx, has_any_candidate
+            has_any_candidate = True
+            seq_idx += 1
+
+            semantic_score = 0.0
+            if embedding and q_norm > 0:
+                try:
+                    c_vec = np.array(embedding, dtype=np.float32)
+                    if c_vec.ndim != 1 or len(c_vec) != len(query_vector):
+                        logger.warning(
+                            "Embedding dimension mismatch for chunk %s: expected %d, got %d. Skipping semantic score.",
+                            chunk.id, len(query_vector), len(c_vec),
+                        )
+                    elif not np.all(np.isfinite(c_vec)):
+                        logger.warning(
+                            "Embedding for chunk %s contains non-finite values. Skipping semantic score.",
+                            chunk.id,
+                        )
+                    else:
+                        c_norm = np.linalg.norm(c_vec)
+                        if c_norm > 0:
+                            semantic_score = float(np.dot(query_vector, c_vec) / (q_norm * c_norm))
+                except Exception as sim_exc:
+                    logger.warning("Error computing similarity for chunk %s: %s", chunk.id, sim_exc)
+                    semantic_score = 0.0
+
+            lexical_score = self.compute_lexical_overlap(
+                query=query_clean,
+                text=chunk.chunk_text,
+                title=chunk.document_title,
+                heading=chunk.section_heading or "",
+            )
+
+            base_score = (0.7 * max(0.0, semantic_score)) + (0.3 * lexical_score)
+            doc_type = (chunk.doc_type or "").lower()
+
+            if intent["is_coursework"] and not intent["is_explicit_ordinance"] and not intent["is_conflict_or_comparison"]:
+                if doc_type == "coursework_ppt":
+                    base_score += 0.45
+                    if intent["is_credit_specific"] and "12 credits" in chunk.chunk_text.lower():
+                        base_score += 0.45
+                elif doc_type == "ordinance":
+                    base_score -= 0.30
+                elif doc_type == "brochure":
+                    base_score -= 0.15
+            elif intent["is_explicit_ordinance"] and not intent["is_conflict_or_comparison"]:
+                if doc_type == "ordinance":
+                    base_score += 0.40
+                    if intent["is_credit_specific"] and ("credit" in chunk.chunk_text.lower() or "6." in (chunk.section_heading or "").lower()):
+                        base_score += 0.35
+                elif doc_type == "coursework_ppt":
+                    base_score -= 0.25
+            elif intent["is_conflict_or_comparison"]:
+                if doc_type == "coursework_ppt" and "12 credits" in chunk.chunk_text.lower():
+                    base_score += 0.45
+                elif doc_type == "ordinance" and ("credit" in chunk.chunk_text.lower() or "6." in (chunk.section_heading or "").lower()):
+                    base_score += 0.45
+            elif intent["is_admission"]:
+                if doc_type in ("brochure", "policy", "guideline", "circular", "ordinance", "regulation"):
+                    base_score += 0.35
+                elif doc_type == "coursework_ppt":
+                    base_score -= 0.20
+            elif intent["is_ordinance"]:
+                if doc_type in ("ordinance", "regulation", "act", "statute"):
+                    base_score += 0.35
+                elif doc_type == "coursework_ppt":
+                    base_score -= 0.20
+
+            heading_lower = (chunk.section_heading or "").lower()
+            title_lower = (chunk.document_title or "").lower()
+            if any(w in heading_lower or w in title_lower for w in query_clean.lower().split() if len(w) > 3):
+                base_score += 0.10
+
+            entry = (base_score, -seq_idx, chunk)
+            if len(top_heap) < max_retained:
+                heapq.heappush(top_heap, entry)
+            elif base_score > top_heap[0][0]:
+                heapq.heapreplace(top_heap, entry)
+
+        # 1. Stream eligible passages from authoritative AiKnowledgeChunk records (CMS)
         try:
             ai_stmt = (
                 select(AiKnowledgeChunk, AiKnowledgeDocument, AiKnowledgeDocumentVersion)
@@ -225,10 +311,9 @@ class PhdRetrievalService:
             if doc_type_filter:
                 ai_stmt = ai_stmt.where(AiKnowledgeDocument.document_type == doc_type_filter)
 
-            ai_rows = db.execute(ai_stmt).all()
-            for chunk, doc, ver in ai_rows:
+            for chunk, doc, ver in db.execute(ai_stmt).yield_per(200):
                 meta = chunk.chunk_metadata or {}
-                all_candidates.append(
+                _score_and_push(
                     CandidatePassage(
                         id=str(chunk.id),
                         doc_type=doc.document_type,
@@ -239,15 +324,16 @@ class PhdRetrievalService:
                         slide_number=meta.get("slide_number"),
                         section_heading=meta.get("section_heading"),
                         chunk_text=chunk.content,
-                        embedding=chunk.embedding,
+                        embedding=None,
                         chunk_metadata=meta,
                         source_table="ai_knowledge",
-                    )
+                    ),
+                    chunk.embedding,
                 )
         except Exception as ai_exc:
             logger.warning("Error fetching AiKnowledgeChunk candidates: %s", ai_exc)
 
-        # 2. Fetch candidate chunks from legacy phd_admission tables
+        # 2. Stream candidate chunks from legacy phd_admission tables
         try:
             stmt_phd = (
                 select(PhdChunk, PhdDocument)
@@ -257,9 +343,8 @@ class PhdRetrievalService:
             if doc_type_filter:
                 stmt_phd = stmt_phd.where(PhdChunk.doc_type == doc_type_filter)
 
-            phd_rows = db.execute(stmt_phd).all()
-            for chunk, doc in phd_rows:
-                all_candidates.append(
+            for chunk, doc in db.execute(stmt_phd).yield_per(200):
+                _score_and_push(
                     CandidatePassage(
                         id=str(chunk.id),
                         doc_type=chunk.doc_type,
@@ -270,115 +355,27 @@ class PhdRetrievalService:
                         slide_number=chunk.slide_number,
                         section_heading=chunk.section_heading,
                         chunk_text=chunk.chunk_text,
-                        embedding=chunk.embedding,
+                        embedding=None,
                         chunk_metadata={"embedding_model": getattr(self.embedder, "model_name", "gemini-embedding-001")},
                         source_table="phd_legacy",
-                    )
+                    ),
+                    chunk.embedding,
                 )
         except Exception as phd_exc:
             logger.warning("Error fetching PhdChunk candidates: %s", phd_exc)
 
-        if not all_candidates:
+        if not has_any_candidate:
             logger.warning("No candidate chunks found in database for retrieval.")
             return []
 
-        ranked_items: List[Tuple[float, CandidatePassage]] = []
-
-        # Interleaving applies when user explicitly asks for cross-document comparison
         is_cross_doc = intent["is_conflict_or_comparison"] or (
             ("ordinance" in query_clean.lower() and ("ppt" in query_clean.lower() or "brochure" in query_clean.lower()))
             or ("brochure" in query_clean.lower() and ("ordinance" in query_clean.lower() or "ppt" in query_clean.lower()))
         )
 
-        for chunk in all_candidates:
-            # 1. Semantic Cosine Similarity (with dimension safety guard)
-            semantic_score = 0.0
-            if chunk.embedding and q_norm > 0:
-                try:
-                    c_vec = np.array(chunk.embedding, dtype=np.float32)
-                    if c_vec.ndim != 1 or len(c_vec) != len(query_vector):
-                        logger.warning(
-                            "Embedding dimension mismatch for chunk %s: expected %d, got %d. Skipping semantic score.",
-                            chunk.id, len(query_vector), len(c_vec),
-                        )
-                    elif not np.all(np.isfinite(c_vec)):
-                        logger.warning(
-                            "Embedding for chunk %s contains non-finite values. Skipping semantic score.",
-                            chunk.id,
-                        )
-                    else:
-                        c_norm = np.linalg.norm(c_vec)
-                        if c_norm > 0:
-                            semantic_score = float(np.dot(query_vector, c_vec) / (q_norm * c_norm))
-                except Exception as sim_exc:
-                    logger.warning("Error computing similarity for chunk %s: %s", chunk.id, sim_exc)
-                    semantic_score = 0.0
-
-            # 2. Lexical Keyword Overlap with title & heading support
-            lexical_score = self.compute_lexical_overlap(
-                query=query_clean,
-                text=chunk.chunk_text,
-                title=chunk.document_title,
-                heading=chunk.section_heading or "",
-            )
-
-            # Combined base score (70% semantic, 30% lexical)
-            base_score = (0.7 * max(0.0, semantic_score)) + (0.3 * lexical_score)
-
-            # 3. Document-Specific Rule Routing Boosts
-            doc_type = (chunk.doc_type or "").lower()
-
-            # Rule A: Ordinary Course Work Questions (PPT is authoritative source of truth for 2026-27)
-            if intent["is_coursework"] and not intent["is_explicit_ordinance"] and not intent["is_conflict_or_comparison"]:
-                if doc_type == "coursework_ppt":
-                    base_score += 0.45
-                    if intent["is_credit_specific"] and "12 credits" in chunk.chunk_text.lower():
-                        base_score += 0.45
-                elif doc_type == "ordinance":
-                    base_score -= 0.30
-                elif doc_type == "brochure":
-                    base_score -= 0.15
-
-            # Rule B: Explicit Ordinance queries (User specifically asks for Ordinance or regulatory rules)
-            elif intent["is_explicit_ordinance"] and not intent["is_conflict_or_comparison"]:
-                if doc_type == "ordinance":
-                    base_score += 0.40
-                    if intent["is_credit_specific"] and ("credit" in chunk.chunk_text.lower() or "6." in (chunk.section_heading or "").lower()):
-                        base_score += 0.35
-                elif doc_type == "coursework_ppt":
-                    base_score -= 0.25
-
-            # Rule C: Comparison / Discrepancy queries (Boost both PPT and Ordinance)
-            elif intent["is_conflict_or_comparison"]:
-                if doc_type == "coursework_ppt" and "12 credits" in chunk.chunk_text.lower():
-                    base_score += 0.45
-                elif doc_type == "ordinance" and ("credit" in chunk.chunk_text.lower() or "6." in (chunk.section_heading or "").lower()):
-                    base_score += 0.45
-
-            # Rule D: Admission & Fellowship questions (Brochure, policies, circulars are authoritative)
-            elif intent["is_admission"]:
-                if doc_type in ("brochure", "policy", "guideline", "circular", "ordinance", "regulation"):
-                    base_score += 0.35
-                elif doc_type == "coursework_ppt":
-                    base_score -= 0.20
-
-            # Rule E: General Ordinance / Regulatory questions
-            elif intent["is_ordinance"]:
-                if doc_type in ("ordinance", "regulation", "act", "statute"):
-                    base_score += 0.35
-                elif doc_type == "coursework_ppt":
-                    base_score -= 0.20
-
-            # Title or heading match bonus
-            heading_lower = (chunk.section_heading or "").lower()
-            title_lower = (chunk.document_title or "").lower()
-            if any(w in heading_lower or w in title_lower for w in query_clean.lower().split() if len(w) > 3):
-                base_score += 0.10
-
-            ranked_items.append((base_score, chunk))
-
-        # Sort by total score descending
-        ranked_items.sort(key=lambda x: x[0], reverse=True)
+        # Sort bounded top candidates by total score descending
+        top_heap.sort(key=lambda x: x[0], reverse=True)
+        ranked_items: List[Tuple[float, CandidatePassage]] = [(s, c) for s, _, c in top_heap]
 
         # Select top-k distinct or most relevant chunks with cross-document coverage
         selected: List[RetrievedEvidence] = []

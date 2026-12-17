@@ -15,11 +15,12 @@ import math
 from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.applicant_profile import ApplicantProfile
 from app.models.audit import AuditLog
+from app.models.role import Role
 from app.models.user import User
 from app.modules.anveshan.models import (
     ACTIVE_SCHOLAR_STATUSES,
@@ -333,14 +334,23 @@ class AnveshanScholarService:
         *,
         include_incomplete: bool = False,
     ) -> Tuple[List[_ScholarRecordBundle], Dict[str, int]]:
+        applicant_users_stmt = (
+            select(User)
+            .where(
+                User.is_deleted.is_(False),
+                User.roles.any(func.lower(Role.name) == "applicant"),
+            )
+        )
         users = [
             u
-            for u in db.scalars(
-                select(User)
-                .options(selectinload(User.roles))
-                .where(User.is_deleted.is_(False))
-            ).all()
-            if any((getattr(r, "name", "") or "").lower() == "applicant" for r in (getattr(u, "roles", None) or []))
+            for u in db.scalars(applicant_users_stmt).all()
+            if (
+                not u.is_deleted
+                and (
+                    "roles" not in u.__dict__
+                    or any((getattr(r, "name", "") or "").lower() == "applicant" for r in (u.__dict__.get("roles") or []))
+                )
+            )
         ]
         profiles = list(db.scalars(select(ApplicantProfile)).all())
         student_records = list(db.scalars(select(StudentMasterRecord)).all())
@@ -363,7 +373,11 @@ class AnveshanScholarService:
             if sp.user_id is not None:
                 scopus_by_user[sp.user_id] = sp
 
-        public_profiles = list(db.scalars(select(AnveshanPublicProfile)).all())
+        public_profiles = list(
+            db.scalars(
+                select(AnveshanPublicProfile).where(AnveshanPublicProfile.target_type == "SCHOLAR")
+            ).all()
+        )
         pub_by_ap: Dict[uuid.UUID, AnveshanPublicProfile] = {}
         pub_by_cand: Dict[uuid.UUID, AnveshanPublicProfile] = {}
         for pp in public_profiles:

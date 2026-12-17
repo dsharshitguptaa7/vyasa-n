@@ -136,7 +136,11 @@ class AnveshanPublicRepositoryService:
     def _find_supervisor_public_row(
         db: Session, supervisor_id: uuid.UUID
     ) -> Optional[AnveshanPublicProfile]:
-        for pp in db.scalars(select(AnveshanPublicProfile)).all():
+        stmt = select(AnveshanPublicProfile).where(
+            AnveshanPublicProfile.target_type.in_(("SUPERVISOR", "FACULTY_RESEARCHER")),
+            AnveshanPublicProfile.supervisor_id == supervisor_id,
+        )
+        for pp in db.scalars(stmt).all():
             if pp.target_type in ("SUPERVISOR", "FACULTY_RESEARCHER") and pp.supervisor_id == supervisor_id:
                 return pp
         return None
@@ -147,7 +151,8 @@ class AnveshanPublicRepositoryService:
     ) -> Optional[AnveshanPublicProfile]:
         ap_id = bundle.profile.id if bundle.profile else None
         cand_id = bundle.candidate.id if bundle.candidate else None
-        for pp in db.scalars(select(AnveshanPublicProfile)).all():
+        stmt = select(AnveshanPublicProfile).where(AnveshanPublicProfile.target_type == "SCHOLAR")
+        for pp in db.scalars(stmt).all():
             if pp.target_type != "SCHOLAR":
                 continue
             if ap_id is not None and pp.applicant_profile_id == ap_id:
@@ -166,7 +171,7 @@ class AnveshanPublicRepositoryService:
     ) -> Tuple[AnveshanPublicProfile, str]:
         if target_type in ("SUPERVISOR", "FACULTY_RESEARCHER"):
             sup = next(
-                (s for s in db.scalars(select(PhdSupervisor)).all() if s.id == target_id),
+                (s for s in db.scalars(select(PhdSupervisor).where(PhdSupervisor.id == target_id)).all() if s.id == target_id),
                 None,
             )
             if sup is None:
@@ -227,7 +232,7 @@ class AnveshanPublicRepositoryService:
         resolved_type = target_type
         if target_type in ("SUPERVISOR", "FACULTY_RESEARCHER"):
             sup = next(
-                (s for s in db.scalars(select(PhdSupervisor)).all() if s.id == target_id),
+                (s for s in db.scalars(select(PhdSupervisor).where(PhdSupervisor.id == target_id)).all() if s.id == target_id),
                 None,
             )
             if sup is None:
@@ -742,21 +747,32 @@ class AnveshanPublicRepositoryService:
     ) -> PublicSupervisorProfileOut:
         rc = (
             next(
-                (c for c in db.scalars(select(PhdResearchCentre)).all() if c.id == sup.research_centre_id),
+                (
+                    c
+                    for c in db.scalars(
+                        select(PhdResearchCentre).where(PhdResearchCentre.id == sup.research_centre_id)
+                    ).all()
+                    if c.id == sup.research_centre_id
+                ),
                 None,
             )
             if sup.research_centre_id
             else None
         )
         subj = (
-            next((s for s in db.scalars(select(Subject)).all() if s.id == sup.subject_id), None)
+            next(
+                (s for s in db.scalars(select(Subject).where(Subject.id == sup.subject_id)).all() if s.id == sup.subject_id),
+                None,
+            )
             if sup.subject_id
             else None
         )
         sc_prof = next(
             (
                 sp
-                for sp in db.scalars(select(AnveshanScopusProfile)).all()
+                for sp in db.scalars(
+                    select(AnveshanScopusProfile).where(AnveshanScopusProfile.supervisor_id == sup.id)
+                ).all()
                 if sp.supervisor_id == sup.id
             ),
             None,
@@ -1275,7 +1291,7 @@ class AnveshanPublicRepositoryService:
             )
 
         sup = next(
-            (s for s in db.scalars(select(PhdSupervisor)).all() if s.id == supervisor_id),
+            (s for s in db.scalars(select(PhdSupervisor).where(PhdSupervisor.id == supervisor_id)).all() if s.id == supervisor_id),
             None,
         )
         if sup is None:
@@ -1294,19 +1310,34 @@ class AnveshanPublicRepositoryService:
 
         rc = (
             next(
-                (c for c in db.scalars(select(PhdResearchCentre)).all() if c.id == sup.research_centre_id),
+                (
+                    c
+                    for c in db.scalars(
+                        select(PhdResearchCentre).where(PhdResearchCentre.id == sup.research_centre_id)
+                    ).all()
+                    if c.id == sup.research_centre_id
+                ),
                 None,
             )
             if sup.research_centre_id
             else None
         )
         subj = (
-            next((s for s in db.scalars(select(Subject)).all() if s.id == sup.subject_id), None)
+            next(
+                (s for s in db.scalars(select(Subject).where(Subject.id == sup.subject_id)).all() if s.id == sup.subject_id),
+                None,
+            )
             if sup.subject_id
             else None
         )
         sc_prof = next(
-            (sp for sp in db.scalars(select(AnveshanScopusProfile)).all() if sp.supervisor_id == sup.id),
+            (
+                sp
+                for sp in db.scalars(
+                    select(AnveshanScopusProfile).where(AnveshanScopusProfile.supervisor_id == sup.id)
+                ).all()
+                if sp.supervisor_id == sup.id
+            ),
             None,
         )
         detail = db.scalar(
@@ -1776,16 +1807,32 @@ class AnveshanPublicRepositoryService:
 
         verified_sc_profiles = [
             sp
-            for sp in db.scalars(select(AnveshanScopusProfile)).all()
+            for sp in db.scalars(
+                select(AnveshanScopusProfile).where(
+                    AnveshanScopusProfile.verification_status == "VERIFIED",
+                    AnveshanScopusProfile.is_public_enabled.is_(True),
+                )
+            ).all()
             if cls._is_scopus_publicly_permitted(sp)
         ]
         if verified_sc_profiles:
+            verified_sp_ids = {sp.id for sp in verified_sc_profiles}
             pub_links = {
                 lnk.publication_id
-                for lnk in db.scalars(select(AnveshanScopusPublicationLink)).all()
-                if lnk.is_active and lnk.scopus_profile_id in {sp.id for sp in verified_sc_profiles}
+                for lnk in db.scalars(
+                    select(AnveshanScopusPublicationLink).where(
+                        AnveshanScopusPublicationLink.is_active.is_(True),
+                        AnveshanScopusPublicationLink.scopus_profile_id.in_(verified_sp_ids),
+                    )
+                ).all()
+                if lnk.is_active and lnk.scopus_profile_id in verified_sp_ids
             }
-            for sc_p in db.scalars(select(AnveshanScopusPublication)).all():
+            sc_pub_stmt = select(AnveshanScopusPublication)
+            if pub_links:
+                sc_pub_stmt = sc_pub_stmt.where(AnveshanScopusPublication.id.in_(pub_links))
+            if year is not None:
+                sc_pub_stmt = sc_pub_stmt.where(AnveshanScopusPublication.publication_year == year)
+            for sc_p in (db.scalars(sc_pub_stmt).all() if pub_links else []):
                 if sc_p.id not in pub_links:
                     continue
                 if year is not None and sc_p.publication_year != year:

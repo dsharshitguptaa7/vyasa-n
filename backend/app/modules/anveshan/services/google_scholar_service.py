@@ -173,11 +173,15 @@ class GoogleScholarMetricsService:
         rows = [
             r
             for r in db.scalars(
-                select(AnveshanGoogleScholarMetricSnapshot).where(
+                select(AnveshanGoogleScholarMetricSnapshot)
+                .where(
                     AnveshanGoogleScholarMetricSnapshot.supervisor_id == supervisor_id,
                     AnveshanGoogleScholarMetricSnapshot.status == "SUCCESS",
                 )
+                .order_by(AnveshanGoogleScholarMetricSnapshot.fetched_at.desc())
+                .limit(1)
             ).all()
+            if r.supervisor_id == supervisor_id and r.status == "SUCCESS"
         ]
         if not rows:
             return None
@@ -188,13 +192,16 @@ class GoogleScholarMetricsService:
     def get_latest_attempt(
         cls, db: Session, supervisor_id: uuid.UUID
     ) -> Optional[GoogleScholarMetricsOut]:
-        rows = list(
-            db.scalars(
-                select(AnveshanGoogleScholarMetricSnapshot).where(
-                    AnveshanGoogleScholarMetricSnapshot.supervisor_id == supervisor_id
-                )
+        rows = [
+            r
+            for r in db.scalars(
+                select(AnveshanGoogleScholarMetricSnapshot)
+                .where(AnveshanGoogleScholarMetricSnapshot.supervisor_id == supervisor_id)
+                .order_by(AnveshanGoogleScholarMetricSnapshot.fetched_at.desc())
+                .limit(1)
             ).all()
-        )
+            if r.supervisor_id == supervisor_id
+        ]
         if not rows:
             return None
         rows.sort(key=lambda r: r.fetched_at, reverse=True)
@@ -204,13 +211,16 @@ class GoogleScholarMetricsService:
     def get_history(
         cls, db: Session, supervisor_id: uuid.UUID, limit: int = 20
     ) -> List[GoogleScholarMetricsOut]:
-        rows = list(
-            db.scalars(
-                select(AnveshanGoogleScholarMetricSnapshot).where(
-                    AnveshanGoogleScholarMetricSnapshot.supervisor_id == supervisor_id
-                )
+        rows = [
+            r
+            for r in db.scalars(
+                select(AnveshanGoogleScholarMetricSnapshot)
+                .where(AnveshanGoogleScholarMetricSnapshot.supervisor_id == supervisor_id)
+                .order_by(AnveshanGoogleScholarMetricSnapshot.fetched_at.desc())
+                .limit(limit)
             ).all()
-        )
+            if r.supervisor_id == supervisor_id
+        ]
         rows.sort(key=lambda r: r.fetched_at, reverse=True)
         return [_serialize_snapshot(r) for r in rows[:limit]]
 

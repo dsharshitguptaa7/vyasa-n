@@ -20,6 +20,7 @@ Guarantees:
 
 from dataclasses import dataclass, field
 import hashlib
+import heapq
 import logging
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -350,26 +351,16 @@ class KnowledgeRetrievalService:
         if retrieval_query.subdomain:
             stmt = stmt.where(AiKnowledgeDocument.subdomain == retrieval_query.subdomain)
 
-        # Execute candidate fetch
-        candidate_rows = db.execute(stmt).all()
-        total_candidates = len(candidate_rows)
-
-        if total_candidates == 0:
-            return KnowledgeRetrievalResult(
-                query=raw_query,
-                total_candidates_examined=0,
-                matched_passages_count=0,
-                top_evidence=[],
-                applied_filters=applied_filters,
-                has_sufficient_evidence=False,
-                diagnostic_warnings=diagnostic_warnings,
-            )
-
-        # 4. Score and Rank Eligible Candidates
-        scored_evidence: List[KnowledgeRetrievedEvidence] = []
+        # Stream candidates in bounded batches to avoid loading all embeddings and texts into RAM
+        total_candidates = 0
+        matched_count = 0
+        top_k = max(0, int(retrieval_query.top_k))
+        # Min-heap of (combined_score, -order_idx, KnowledgeRetrievedEvidence)
+        top_heap: List[Tuple[float, int, KnowledgeRetrievedEvidence]] = []
         seen_passage_hashes: Set[str] = set()
 
-        for chunk, doc, ver in candidate_rows:
+        for chunk, doc, ver in db.execute(stmt).yield_per(200):
+            total_candidates += 1
             meta = chunk.chunk_metadata or {}
 
             # --- Embedding Provenance Validation ---
@@ -435,6 +426,12 @@ class KnowledgeRetrievalService:
             if text_hash in seen_passage_hashes:
                 continue
             seen_passage_hashes.add(text_hash)
+            matched_count += 1
+
+            if top_k == 0:
+                continue
+            if len(top_heap) >= top_k and combined_score <= top_heap[0][0]:
+                continue
 
             # Determine retrieval method tag
             if semantic_score > 0 and lexical_score > 0:
@@ -479,19 +476,31 @@ class KnowledgeRetrievalService:
                 embedding_dimensions=len(chunk.embedding) if chunk.embedding else self.dimensions,
                 citation_label=citation,
             )
-            scored_evidence.append(evidence_item)
+            entry = (combined_score, -total_candidates, evidence_item)
+            if len(top_heap) < top_k:
+                heapq.heappush(top_heap, entry)
+            else:
+                heapq.heapreplace(top_heap, entry)
 
-        # 5. Sort by Relevance Score Descending
-        scored_evidence.sort(key=lambda x: x.relevance_score, reverse=True)
+        if total_candidates == 0:
+            return KnowledgeRetrievalResult(
+                query=raw_query,
+                total_candidates_examined=0,
+                matched_passages_count=0,
+                top_evidence=[],
+                applied_filters=applied_filters,
+                has_sufficient_evidence=False,
+                diagnostic_warnings=diagnostic_warnings,
+            )
 
-        # 6. Apply Top-K Bound
-        top_k_evidence = scored_evidence[: retrieval_query.top_k]
+        top_heap.sort(key=lambda x: x[0], reverse=True)
+        top_k_evidence = [item for _, _, item in top_heap]
         has_sufficient = len(top_k_evidence) > 0
 
         return KnowledgeRetrievalResult(
             query=raw_query,
             total_candidates_examined=total_candidates,
-            matched_passages_count=len(scored_evidence),
+            matched_passages_count=matched_count,
             top_evidence=top_k_evidence,
             applied_filters=applied_filters,
             has_sufficient_evidence=has_sufficient,

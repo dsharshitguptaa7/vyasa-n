@@ -18,7 +18,7 @@ import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -1690,7 +1690,15 @@ class AnveshanScopusService:
 
         now = datetime.now(timezone.utc)
         due_profiles: List[AnveshanScopusProfile] = []
-        for prof in db.scalars(select(AnveshanScopusProfile)).all():
+        due_stmt = select(AnveshanScopusProfile).where(
+            AnveshanScopusProfile.verification_status == ScopusVerificationStatus.VERIFIED.value,
+            AnveshanScopusProfile.verified_scopus_id.is_not(None),
+            or_(
+                AnveshanScopusProfile.next_scheduled_sync_at.is_(None),
+                AnveshanScopusProfile.next_scheduled_sync_at <= now,
+            ),
+        )
+        for prof in db.scalars(due_stmt).all():
             if prof.verification_status != ScopusVerificationStatus.VERIFIED.value or not prof.verified_scopus_id:
                 continue
             nxt = prof.next_scheduled_sync_at
