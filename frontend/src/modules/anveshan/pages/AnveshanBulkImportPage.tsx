@@ -44,7 +44,7 @@ const ENTITY_OPTIONS: EntityOption[] = [
 
 const STATUS_BADGE_VARIANT: Record<
   BulkRowValidationStatus,
-  'success' | 'warning' | 'danger' | 'info' | 'default'
+  'success' | 'warning' | 'danger' | 'info' | 'neutral'
 > = {
   VALID: 'success',
   WARNING: 'warning',
@@ -347,7 +347,7 @@ export const AnveshanBulkImportPage: React.FC = () => {
                     <strong style={{ color: '#0f2b48', fontSize: '1rem' }}>
                       {opt.title}
                     </strong>
-                    <Badge variant={isSelected ? 'info' : 'default'} size="sm">
+                    <Badge variant={isSelected ? 'info' : 'neutral'} size="sm">
                       {opt.orderHint}
                     </Badge>
                   </div>
@@ -368,7 +368,7 @@ export const AnveshanBulkImportPage: React.FC = () => {
                       isLoading={downloadingKey === `${opt.type}-xlsx`}
                       onClick={() => handleDownloadTemplate(opt.type, 'xlsx')}
                     >
-                      <AppIcon name="download" size={14} /> Excel Template
+                      <AppIcon name="file-text" size={14} /> Excel Template
                     </Button>
                     <Button
                       size="sm"
@@ -376,7 +376,7 @@ export const AnveshanBulkImportPage: React.FC = () => {
                       isLoading={downloadingKey === `${opt.type}-json`}
                       onClick={() => handleDownloadTemplate(opt.type, 'json')}
                     >
-                      <AppIcon name="download" size={14} /> JSON Sample
+                      <AppIcon name="file-text" size={14} /> JSON Sample
                     </Button>
                   </div>
                 </div>
@@ -461,7 +461,7 @@ export const AnveshanBulkImportPage: React.FC = () => {
                     handleDownloadErrorReport(preview.batch_id, preview.batch_number)
                   }
                 >
-                  <AppIcon name="download" size={14} /> Download Validation Report (.xlsx)
+                  <AppIcon name="file-text" size={14} /> Download Validation Report (.xlsx)
                 </Button>
               </div>
 
@@ -566,7 +566,7 @@ export const AnveshanBulkImportPage: React.FC = () => {
                         </td>
                         {execution && (
                           <td style={{ padding: '0.5rem', borderBottom: '1px solid #f1f5f9' }}>
-                            <Badge variant="default" size="sm">
+                            <Badge variant="neutral" size="sm">
                               {row.result_status}
                             </Badge>
                           </td>

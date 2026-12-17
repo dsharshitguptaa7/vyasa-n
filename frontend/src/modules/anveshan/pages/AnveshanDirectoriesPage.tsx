@@ -811,7 +811,7 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
                                   (rc.applicant_profile_count ?? 0) === 0 && (
                                     <Button
                                       size="sm"
-                                      variant="danger"
+                                      variant="saffron"
                                       onClick={() =>
                                         setCentreLifecycleTarget({
                                           centre: rc,
@@ -895,7 +895,16 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
           centre={centreLifecycleTarget?.centre || null}
           action={centreLifecycleTarget?.action || null}
           onClose={() => setCentreLifecycleTarget(null)}
-          onSuccess={handleSaved}
+          onSuccess={() => {
+            const actionLabel =
+              centreLifecycleTarget?.action === 'delete'
+                ? 'permanently deleted'
+                : centreLifecycleTarget?.action === 'activate'
+                  ? 'activated'
+                  : 'deactivated';
+            const centreName = centreLifecycleTarget?.centre?.name || 'Research centre';
+            void handleSaved(`${centreName} ${actionLabel} successfully.`);
+          }}
         />
       </div>
     </PageContainer>

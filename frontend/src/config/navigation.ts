@@ -497,14 +497,14 @@ export function getAnveshanNavItems(auth: any): NavItemConfig[] {
       icon: 'file-text',
     },
     ...(Boolean(auth?.isManager) || authorityRole === 'MANAGER'
-      ? [
+      ? ([
           {
             id: 'anveshan-bulk-import',
             label: 'Bulk Entry & Import',
             path: '/modules/anveshan/bulk-import',
             icon: 'upload',
           },
-        ]
+        ] satisfies NavItemConfig[])
       : []),
   ];
 }

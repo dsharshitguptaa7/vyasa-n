@@ -21,6 +21,22 @@ export const CENTRE_TYPE_LABELS: Record<PhdResearchCentreType, string> = {
   OTHER: 'Other',
 };
 
+function getErrorMessage(err: unknown, fallback = 'Action failed. Please try again.'): string {
+  if (typeof err === 'object' && err !== null) {
+    const anyErr = err as {
+      message?: string;
+      response?: { data?: { detail?: unknown; message?: unknown } };
+    };
+    const detail = anyErr.response?.data?.detail;
+    if (typeof detail === 'string' && detail.trim()) return detail;
+    if (typeof anyErr.response?.data?.message === 'string' && anyErr.response.data.message.trim()) {
+      return anyErr.response.data.message;
+    }
+    if (typeof anyErr.message === 'string' && anyErr.message.trim()) return anyErr.message;
+  }
+  return fallback;
+}
+
 function formatDateDisplay(value?: string | null): string {
   if (!value) return '—';
   const parsed = new Date(`${value}T00:00:00`);
@@ -1642,7 +1658,6 @@ export const CentreLifecycleConfirmModal: React.FC<CentreLifecycleConfirmModalPr
       isOpen={Boolean(centre && action)}
       onClose={onClose}
       title={title}
-      size="md"
       footer={
         <>
           <Button variant="outline" size="sm" onClick={onClose} disabled={submitting}>
@@ -1650,7 +1665,7 @@ export const CentreLifecycleConfirmModal: React.FC<CentreLifecycleConfirmModalPr
           </Button>
           {action === 'delete' ? (
             <Button
-              variant="danger"
+              variant="saffron"
               size="sm"
               onClick={handleConfirm}
               disabled={submitting || hasReferences}
@@ -1659,7 +1674,7 @@ export const CentreLifecycleConfirmModal: React.FC<CentreLifecycleConfirmModalPr
             </Button>
           ) : (
             <Button
-              variant={action === 'deactivate' ? 'danger' : 'primary'}
+              variant={action === 'deactivate' ? 'saffron' : 'primary'}
               size="sm"
               onClick={handleConfirm}
               disabled={submitting}
