@@ -40,3 +40,13 @@ class UserRead(UserBase):
 class UserListResponse(BaseModel):
     count: int
     users: List[UserRead]
+
+
+class SAdminPasswordResetRequest(BaseModel):
+    """Controlled password reset request for the authenticated Super Admin account."""
+    target_email: str = Field(..., min_length=3, max_length=255, description="Target SAdmin email identifier")
+    confirm_target_email: str = Field(..., min_length=3, max_length=255, description="Confirmation of target SAdmin email")
+    current_password: str = Field(..., min_length=1, max_length=128, description="Current SAdmin password")
+    new_password: str = Field(..., min_length=8, max_length=128, description="New SAdmin password")
+    confirm_new_password: str = Field(..., min_length=8, max_length=128, description="Confirmation of new SAdmin password")
+    confirm_reset: bool = Field(..., description="Explicit confirmation flag required to execute reset")

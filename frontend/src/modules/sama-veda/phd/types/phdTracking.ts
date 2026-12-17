@@ -87,6 +87,7 @@ export interface PhdResearchCentre {
   supervisor_count?: number;
   active_supervisor_count?: number;
   candidate_count?: number;
+  applicant_profile_count?: number;
   created_by_user_id: string;
   created_at: string;
   updated_at: string;

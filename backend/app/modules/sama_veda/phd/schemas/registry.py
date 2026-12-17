@@ -91,6 +91,17 @@ class PhdResearchCentreUpdate(BaseModel):
         return _strip_optional(v)
 
 
+class PhdResearchCentreStatusUpdate(BaseModel):
+    is_active: bool
+
+
+class PhdResearchCentreDeleteOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    deleted: bool = True
+    message: str
+
+
 class PhdResearchCentreOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -103,6 +114,7 @@ class PhdResearchCentreOut(BaseModel):
     supervisor_count: int = 0
     active_supervisor_count: int = 0
     candidate_count: int = 0
+    applicant_profile_count: int = 0
     created_by_user_id: uuid.UUID
     created_at: datetime
     updated_at: datetime

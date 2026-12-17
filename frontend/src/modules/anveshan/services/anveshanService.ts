@@ -3,6 +3,13 @@ import { apiClient } from '../../../services/apiClient';
 import { authService } from '../../../services/authService';
 import { ApiResponse } from '../../../types/api';
 import type {
+  BulkImportBatchDetail,
+  BulkImportBatchListResponse,
+  BulkImportEntityType,
+  BulkImportExecutionResponse,
+  BulkImportPreviewResponse,
+} from '../types/bulkImport';
+import type {
   EligibleReviewScholar,
   PublicScholarReview,
   ScholarConsentRequestItem,
@@ -142,6 +149,26 @@ export const anveshanService = {
       payload
     );
     return unwrap(res, 'Unable to update research centre.');
+  },
+
+  async setResearchCentreStatus(
+    centreId: string,
+    isActive: boolean
+  ): Promise<PhdResearchCentre> {
+    const res = await apiClient.patch<PhdResearchCentre>(
+      `${ANVESHAN_BASE}/research-centres/${centreId}/status`,
+      { is_active: isActive }
+    );
+    return unwrap(res, 'Unable to update research centre status.');
+  },
+
+  async deleteResearchCentre(
+    centreId: string
+  ): Promise<{ id: string; name: string; deleted: boolean; message: string }> {
+    const res = await apiClient.delete<{ id: string; name: string; deleted: boolean; message: string }>(
+      `${ANVESHAN_BASE}/research-centres/${centreId}`
+    );
+    return unwrap(res, 'Unable to delete research centre.');
   },
 
   async listSupervisors(params?: {
@@ -1509,5 +1536,86 @@ export const anveshanService = {
       { 'X-Anveshan-Edit-Csrf': csrfToken }
     );
     return unwrap(res, 'Unable to unpublish scholar review.');
+  },
+
+  async downloadBulkImportTemplate(
+    entityType: BulkImportEntityType,
+    format: 'xlsx' | 'json'
+  ): Promise<Blob> {
+    const token = authService.getToken();
+    const url = `${config.apiBaseUrl}${ANVESHAN_BASE}/bulk-import/templates/${entityType}?format=${format}`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!resp.ok) {
+      throw new Error(`Failed to download ${format.toUpperCase()} template (HTTP ${resp.status}).`);
+    }
+    return await resp.blob();
+  },
+
+  async previewBulkImport(
+    entityType: BulkImportEntityType,
+    file: File
+  ): Promise<BulkImportPreviewResponse> {
+    const form = new FormData();
+    form.append('entity_type', entityType);
+    form.append('file', file);
+    const res = await apiClient.post<BulkImportPreviewResponse>(
+      `${ANVESHAN_BASE}/bulk-import/preview`,
+      form
+    );
+    return unwrap(res, 'Unable to preview bulk import file.');
+  },
+
+  async confirmBulkImport(
+    batchId: string,
+    approveWarnings: boolean
+  ): Promise<BulkImportExecutionResponse> {
+    const res = await apiClient.post<BulkImportExecutionResponse>(
+      `${ANVESHAN_BASE}/bulk-import/batches/${batchId}/confirm`,
+      { approve_warnings: approveWarnings }
+    );
+    return unwrap(res, 'Unable to execute bulk import.');
+  },
+
+  async listBulkImportBatches(params?: {
+    entity_type?: BulkImportEntityType | '';
+    page?: number;
+    page_size?: number;
+  }): Promise<BulkImportBatchListResponse> {
+    const qs = new URLSearchParams();
+    if (params?.entity_type) qs.set('entity_type', params.entity_type);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.page_size) qs.set('page_size', String(params.page_size));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await apiClient.get<BulkImportBatchListResponse>(
+      `${ANVESHAN_BASE}/bulk-import/batches${query}`
+    );
+    return unwrap(res, 'Unable to load bulk import history.');
+  },
+
+  async getBulkImportBatchDetail(batchId: string): Promise<BulkImportBatchDetail> {
+    const res = await apiClient.get<BulkImportBatchDetail>(
+      `${ANVESHAN_BASE}/bulk-import/batches/${batchId}`
+    );
+    return unwrap(res, 'Unable to load bulk import batch details.');
+  },
+
+  async downloadBulkImportErrorReport(batchId: string): Promise<Blob> {
+    const token = authService.getToken();
+    const url = `${config.apiBaseUrl}${ANVESHAN_BASE}/bulk-import/batches/${batchId}/error-report`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!resp.ok) {
+      throw new Error(`Failed to download error report (HTTP ${resp.status}).`);
+    }
+    return await resp.blob();
   },
 };

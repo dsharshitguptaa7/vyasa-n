@@ -27,4 +27,6 @@ export * from './pages/AnveshanPublicSupervisorProfilePage';
 export * from './pages/AnveshanPublicScholarsPage';
 export * from './pages/AnveshanPublicScholarProfilePage';
 export * from './pages/SupervisorSelfServicePage';
+export * from './types/bulkImport';
+export * from './pages/AnveshanBulkImportPage';
 export * from './pages/AnveshanDocumentReviewQueuePage';

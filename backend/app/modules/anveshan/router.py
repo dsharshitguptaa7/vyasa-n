@@ -36,6 +36,18 @@ from app.modules.anveshan.schemas import (
     SuperannuationOverrideRequest,
     UnifiedResearcherPaginatedOut,
 )
+from app.modules.anveshan.bulk_import_schemas import (
+    BulkImportBatchDetailOut,
+    BulkImportBatchListOut,
+    BulkImportConfirmRequest,
+    BulkImportExecutionOut,
+    BulkImportPreviewOut,
+)
+from app.modules.anveshan.services.bulk_import import (
+    AnveshanBulkImportService,
+    generate_error_report_xlsx,
+    generate_template_bytes,
+)
 from app.modules.anveshan.services.researcher_repository_service import AnveshanResearcherService
 from app.modules.anveshan.scopus_schemas import (
     AnveshanScopusAnalyticsOut,
@@ -177,6 +189,8 @@ from app.modules.sama_veda.phd.schemas.common import PhdPaginatedResponse, PhdRo
 from app.modules.sama_veda.phd.schemas.registry import (
     PhdResearchCentreCreate,
     PhdResearchCentreOut,
+    PhdResearchCentreDeleteOut,
+    PhdResearchCentreStatusUpdate,
     PhdResearchCentreUpdate,
     PhdSupervisorCreate,
     PhdSupervisorOut,
@@ -318,6 +332,44 @@ def update_anveshan_research_centre(
         success=True,
         message="Research centre updated successfully.",
         data=PhdRegistryService.serialize_research_centres(db, [rc])[0],
+    )
+
+
+@router.patch("/research-centres/{centre_id}/status", response_model=ApiResponse[PhdResearchCentreOut])
+def set_anveshan_research_centre_status(
+    centre_id: uuid.UUID,
+    payload: PhdResearchCentreStatusUpdate,
+    request: Request,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Activates or deactivates a Research Centre in the central ANVESHAN directory (Manager only)."""
+    rc = PhdRegistryService.set_research_centre_status(
+        db, centre_id, payload.is_active, actor, get_request_audit_meta(request)
+    )
+    action_label = "activated" if rc.is_active else "deactivated"
+    return ApiResponse(
+        success=True,
+        message=f"Research centre {action_label} successfully.",
+        data=PhdRegistryService.serialize_research_centres(db, [rc])[0],
+    )
+
+
+@router.delete("/research-centres/{centre_id}", response_model=ApiResponse[PhdResearchCentreDeleteOut])
+def delete_anveshan_research_centre(
+    centre_id: uuid.UUID,
+    request: Request,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Permanently deletes an unreferenced Research Centre (Manager only)."""
+    result = PhdRegistryService.delete_research_centre(
+        db, centre_id, actor, get_request_audit_meta(request)
+    )
+    return ApiResponse(
+        success=True,
+        message=result["message"],
+        data=PhdResearchCentreDeleteOut(**result),
     )
 
 
@@ -3184,6 +3236,158 @@ def unpublish_supervisor_scholar_review(
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
+# ===========================================================================
+# SHODHSETU Bulk Entry & Import Pipeline (Manager-only)
+# ===========================================================================
+
+
+@router.get("/bulk-import/templates/{entity_type}")
+def download_bulk_import_template(
+    entity_type: str,
+    format: str = Query("xlsx", description="Template format: xlsx or json"),
+    actor: PhdActorContext = Depends(require_phd_manager),
+):
+    """Download an entity-specific Excel (.xlsx) template or JSON (.json) sample."""
+    _ = actor
+    try:
+        raw, filename, media_type = generate_template_bytes(
+            entity_type.strip().upper(), format
+        )
+        return Response(
+            content=raw,
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/bulk-import/preview",
+    response_model=ApiResponse[BulkImportPreviewOut],
+)
+async def preview_bulk_import(
+    request: Request,
+    entity_type: str = Form(...),
+    file: UploadFile = File(...),
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Upload Excel (.xlsx) or JSON (.json) file, validate rows, and persist preview batch."""
+    try:
+        content = await file.read()
+        data = AnveshanBulkImportService.preview_import(
+            db,
+            entity_type=entity_type,
+            filename=file.filename or "upload",
+            content_bytes=content,
+            content_type=file.content_type,
+            actor=actor,
+            audit_meta=get_request_audit_meta(request),
+        )
+        return ApiResponse(
+            success=True,
+            message="Bulk import preview generated successfully.",
+            data=data,
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/bulk-import/batches/{batch_id}/confirm",
+    response_model=ApiResponse[BulkImportExecutionOut],
+)
+def confirm_bulk_import(
+    batch_id: uuid.UUID,
+    payload: BulkImportConfirmRequest,
+    request: Request,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Confirm and execute a previewed bulk import batch inside safe row transactions."""
+    try:
+        data = AnveshanBulkImportService.confirm_import(
+            db,
+            batch_id=batch_id,
+            approve_warnings=payload.approve_warnings,
+            actor=actor,
+            audit_meta=get_request_audit_meta(request),
+        )
+        return ApiResponse(
+            success=True,
+            message="Bulk import executed.",
+            data=data,
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get(
+    "/bulk-import/batches",
+    response_model=ApiResponse[BulkImportBatchListOut],
+)
+def list_bulk_import_batches(
+    entity_type: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """List SHODHSETU bulk import batch history."""
+    _ = actor
+    data = AnveshanBulkImportService.list_batches(
+        db, entity_type=entity_type, page=page, page_size=page_size
+    )
+    return ApiResponse(
+        success=True,
+        message="Bulk import history retrieved successfully.",
+        data=BulkImportBatchListOut(**data),
+    )
+
+
+@router.get(
+    "/bulk-import/batches/{batch_id}",
+    response_model=ApiResponse[BulkImportBatchDetailOut],
+)
+def get_bulk_import_batch_detail(
+    batch_id: uuid.UUID,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Retrieve row-level details for a bulk import batch."""
+    _ = actor
+    try:
+        data = AnveshanBulkImportService.get_batch_detail(db, batch_id)
+        return ApiResponse(
+            success=True,
+            message="Bulk import batch details retrieved.",
+            data=data,
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get("/bulk-import/batches/{batch_id}/error-report")
+def download_bulk_import_error_report(
+    batch_id: uuid.UUID,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Download Excel (.xlsx) validation and execution report for a batch."""
+    _ = actor
+    try:
+        batch = AnveshanBulkImportService.get_batch_model(db, batch_id)
+        raw, filename = generate_error_report_xlsx(batch)
+        return Response(
+            content=raw,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
 @router.get(
     "/scholar/review-consents",
     response_model=ApiResponse[List[ScholarConsentRequestOut]],
@@ -3563,5 +3767,157 @@ def unpublish_editor_scholar_review(
     try:
         data = ScholarReviewService.unpublish_review(db, sup_actor, review_id)
         return ApiResponse(success=True, message="Scholar review unpublished.", data=data)
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+# ===========================================================================
+# SHODHSETU Bulk Entry & Import Pipeline (Manager-only)
+# ===========================================================================
+
+
+@router.get("/bulk-import/templates/{entity_type}")
+def download_bulk_import_template(
+    entity_type: str,
+    format: str = Query("xlsx", description="Template format: xlsx or json"),
+    actor: PhdActorContext = Depends(require_phd_manager),
+):
+    """Download an entity-specific Excel (.xlsx) template or JSON (.json) sample."""
+    _ = actor
+    try:
+        raw, filename, media_type = generate_template_bytes(
+            entity_type.strip().upper(), format
+        )
+        return Response(
+            content=raw,
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/bulk-import/preview",
+    response_model=ApiResponse[BulkImportPreviewOut],
+)
+async def preview_bulk_import(
+    request: Request,
+    entity_type: str = Form(...),
+    file: UploadFile = File(...),
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Upload Excel (.xlsx) or JSON (.json) file, validate rows, and persist preview batch."""
+    try:
+        content = await file.read()
+        data = AnveshanBulkImportService.preview_import(
+            db,
+            entity_type=entity_type,
+            filename=file.filename or "upload",
+            content_bytes=content,
+            content_type=file.content_type,
+            actor=actor,
+            audit_meta=get_request_audit_meta(request),
+        )
+        return ApiResponse(
+            success=True,
+            message="Bulk import preview generated successfully.",
+            data=data,
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.post(
+    "/bulk-import/batches/{batch_id}/confirm",
+    response_model=ApiResponse[BulkImportExecutionOut],
+)
+def confirm_bulk_import(
+    batch_id: uuid.UUID,
+    payload: BulkImportConfirmRequest,
+    request: Request,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Confirm and execute a previewed bulk import batch inside safe row transactions."""
+    try:
+        data = AnveshanBulkImportService.confirm_import(
+            db,
+            batch_id=batch_id,
+            approve_warnings=payload.approve_warnings,
+            actor=actor,
+            audit_meta=get_request_audit_meta(request),
+        )
+        return ApiResponse(
+            success=True,
+            message="Bulk import executed.",
+            data=data,
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get(
+    "/bulk-import/batches",
+    response_model=ApiResponse[BulkImportBatchListOut],
+)
+def list_bulk_import_batches(
+    entity_type: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """List SHODHSETU bulk import batch history."""
+    _ = actor
+    data = AnveshanBulkImportService.list_batches(
+        db, entity_type=entity_type, page=page, page_size=page_size
+    )
+    return ApiResponse(
+        success=True,
+        message="Bulk import history retrieved successfully.",
+        data=BulkImportBatchListOut(**data),
+    )
+
+
+@router.get(
+    "/bulk-import/batches/{batch_id}",
+    response_model=ApiResponse[BulkImportBatchDetailOut],
+)
+def get_bulk_import_batch_detail(
+    batch_id: uuid.UUID,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Retrieve row-level details for a bulk import batch."""
+    _ = actor
+    try:
+        data = AnveshanBulkImportService.get_batch_detail(db, batch_id)
+        return ApiResponse(
+            success=True,
+            message="Bulk import batch details retrieved.",
+            data=data,
+        )
+    except PhdDomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@router.get("/bulk-import/batches/{batch_id}/error-report")
+def download_bulk_import_error_report(
+    batch_id: uuid.UUID,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    """Download Excel (.xlsx) validation and execution report for a batch."""
+    _ = actor
+    try:
+        batch = AnveshanBulkImportService.get_batch_model(db, batch_id)
+        raw, filename = generate_error_report_xlsx(batch)
+        return Response(
+            content=raw,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     except PhdDomainError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

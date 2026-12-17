@@ -13,6 +13,8 @@ import { AnveshanDirectoryAnalytics } from '../components/AnveshanDirectoryAnaly
 import {
   CENTRE_TYPE_LABELS,
   CentreFormModal,
+  CentreLifecycleAction,
+  CentreLifecycleConfirmModal,
   ResearchCentreProfileModal,
   SupervisorFormModal,
   SupervisorProfileModal,
@@ -106,6 +108,10 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
 
   const [centreModalOpen, setCentreModalOpen] = useState(false);
   const [editingCentre, setEditingCentre] = useState<PhdResearchCentre | null>(null);
+  const [centreLifecycleTarget, setCentreLifecycleTarget] = useState<{
+    centre: PhdResearchCentre;
+    action: CentreLifecycleAction;
+  } | null>(null);
 
   const [profileSupervisor, setProfileSupervisor] = useState<PhdSupervisor | null>(null);
   const [profileCentre, setProfileCentre] = useState<PhdResearchCentre | null>(null);
@@ -689,9 +695,9 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
                     value={centreStatusFilter}
                     onChange={(e) => setCentreStatusFilter(e.target.value as StatusFilter)}
                   >
-                    <option value="active">Active Only</option>
-                    <option value="all">All Records</option>
-                    <option value="inactive">Inactive Only</option>
+                    <option value="all">All Centres</option>
+                    <option value="active">Active Centres</option>
+                    <option value="inactive">Inactive Centres</option>
                   </select>
                 </div>
                 <div>
@@ -774,19 +780,49 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
                               variant="outline"
                               onClick={() => setProfileCentre(rc)}
                             >
-                              View
+                              View Details
                             </Button>
                             {canManageDirectories && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setEditingCentre(rc);
-                                  setCentreModalOpen(true);
-                                }}
-                              >
-                                Edit
-                              </Button>
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setEditingCentre(rc);
+                                    setCentreModalOpen(true);
+                                  }}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant={rc.is_active ? 'outline' : 'primary'}
+                                  onClick={() =>
+                                    setCentreLifecycleTarget({
+                                      centre: rc,
+                                      action: rc.is_active ? 'deactivate' : 'activate',
+                                    })
+                                  }
+                                >
+                                  {rc.is_active ? 'Deactivate' : 'Activate'}
+                                </Button>
+                                {(rc.supervisor_count ?? supCount) === 0 &&
+                                  (rc.candidate_count ?? 0) === 0 &&
+                                  (rc.applicant_profile_count ?? 0) === 0 && (
+                                    <Button
+                                      size="sm"
+                                      variant="danger"
+                                      onClick={() =>
+                                        setCentreLifecycleTarget({
+                                          centre: rc,
+                                          action: 'delete',
+                                        })
+                                      }
+                                    >
+                                      Delete
+                                    </Button>
+                                  )}
+                              </>
                             )}
                           </div>
                         </td>
@@ -853,6 +889,13 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
             setSupModalOpen(true);
           }}
           onOpenScholar={(scholarId) => navigate(`/modules/anveshan/scholars/${scholarId}`)}
+        />
+
+        <CentreLifecycleConfirmModal
+          centre={centreLifecycleTarget?.centre || null}
+          action={centreLifecycleTarget?.action || null}
+          onClose={() => setCentreLifecycleTarget(null)}
+          onSuccess={handleSaved}
         />
       </div>
     </PageContainer>

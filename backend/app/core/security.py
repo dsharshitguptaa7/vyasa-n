@@ -1,9 +1,10 @@
 import hashlib
 import hmac
+import re
 import secrets
 import string
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Tuple
 import jwt
 
 from app.core.config import settings
@@ -83,6 +84,36 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return hmac.compare_digest(derived, expected_digest)
     except Exception:
         return False
+
+
+def validate_password_strength(password: str) -> Tuple[bool, str]:
+    """
+    Validates password complexity against VYASA institutional security baseline:
+    - Minimum length 8 characters, maximum 128 characters
+    - At least one uppercase letter
+    - At least one lowercase letter
+    - At least one digit
+    """
+    if not password or len(password) < 8:
+        return False, "Password must be at least 8 characters long."
+    if len(password) > 128:
+        return False, "Password must not exceed 128 characters."
+    if not re.search(r"[A-Z]", password):
+        return False, "Password must contain at least one uppercase letter."
+    if not re.search(r"[a-z]", password):
+        return False, "Password must contain at least one lowercase letter."
+    if not re.search(r"\d", password):
+        return False, "Password must contain at least one number."
+    return True, "Password complexity verified."
+
+
+def mask_email(email: str) -> str:
+    """Return a masked representation of an email address for safe logging/reporting."""
+    if not email or "@" not in email:
+        return "***"
+    local, domain = email.split("@", 1)
+    prefix = local[:2] if len(local) >= 2 else local[:1]
+    return f"{prefix}***@{domain}"
 
 
 def create_access_token(

@@ -41,32 +41,13 @@ from sqlalchemy.orm import joinedload
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.core.security import hash_password
+from app.core.security import hash_password, validate_password_strength, verify_password
 from app.models.user import User
 from app.models.role import Role
 from app.models.audit import AuditLog
 
 SUPER_ADMIN_EMAIL = "sadmin@csjmu.ac.in"
 SUPER_ADMIN_ROLE = "super_admin"
-
-
-def validate_password_strength(password: str) -> Tuple[bool, str]:
-    """
-    Validates password complexity against VYASA institutional security baseline:
-    - Minimum length 8 characters
-    - At least one uppercase letter
-    - At least one lowercase letter
-    - At least one digit
-    """
-    if len(password) < 8:
-        return False, "Password must be at least 8 characters long."
-    if not re.search(r"[A-Z]", password):
-        return False, "Password must contain at least one uppercase letter."
-    if not re.search(r"[a-z]", password):
-        return False, "Password must contain at least one lowercase letter."
-    if not re.search(r"\d", password):
-        return False, "Password must contain at least one number."
-    return True, "Password complexity verified."
 
 
 def verify_database_target(expected_target: Optional[str]) -> Tuple[bool, str]:
@@ -194,6 +175,10 @@ def run_super_admin_password_reset(
             print("[REFUSED] Run 'scripts.setup_super_admin' first to provision the initial Super Admin account.")
             return 1
 
+        if getattr(existing_user, "is_deleted", False) is True:
+            print(f"[REFUSED] Super Admin account '{SUPER_ADMIN_EMAIL}' is marked deleted. Cannot reset password.")
+            return 1
+
         if not existing_user.is_active:
             print(f"[REFUSED] Super Admin account '{SUPER_ADMIN_EMAIL}' is inactive. Cannot reset password for deactivated accounts.")
             return 1
@@ -226,6 +211,11 @@ def run_super_admin_password_reset(
 
         # 9. Atomic Password Update & Audit Log Mutation
         existing_user.password_hash = hash_password(new_password)
+        if not verify_password(new_password, existing_user.password_hash):
+            raise RuntimeError("Post-update password verification failed.")
+
+        current_tv = getattr(existing_user, "token_version", None)
+        existing_user.token_version = (current_tv if isinstance(current_tv, int) else 1) + 1
 
         # Record immutable audit event without password or hash
         audit = AuditLog(
@@ -237,6 +227,7 @@ def run_super_admin_password_reset(
             details={
                 "email": SUPER_ADMIN_EMAIL,
                 "role": SUPER_ADMIN_ROLE,
+                "token_version": existing_user.token_version,
                 "reset_by": "CLI_RESET_SUPER_ADMIN_PASSWORD",
             },
         )

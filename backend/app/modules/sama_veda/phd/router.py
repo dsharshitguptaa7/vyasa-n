@@ -39,6 +39,8 @@ from app.modules.sama_veda.phd.schemas.registry import (
     PhdResearchCentreCreate,
     PhdResearchCentreDetailOut,
     PhdResearchCentreOut,
+    PhdResearchCentreDeleteOut,
+    PhdResearchCentreStatusUpdate,
     PhdResearchCentreUpdate,
     PhdSupervisorCreate,
     PhdSupervisorOut,
@@ -313,6 +315,42 @@ def update_research_centre(
         success=True,
         message="Research centre updated successfully.",
         data=PhdRegistryService.serialize_research_centres(db, [rc])[0],
+    )
+
+
+@router.patch("/research-centres/{centre_id}/status", response_model=ApiResponse[PhdResearchCentreOut])
+def set_research_centre_status(
+    centre_id: uuid.UUID,
+    payload: PhdResearchCentreStatusUpdate,
+    request: Request,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    rc = PhdRegistryService.set_research_centre_status(
+        db, centre_id, payload.is_active, actor, get_request_audit_meta(request)
+    )
+    action_label = "activated" if rc.is_active else "deactivated"
+    return ApiResponse(
+        success=True,
+        message=f"Research centre {action_label} successfully.",
+        data=PhdRegistryService.serialize_research_centres(db, [rc])[0],
+    )
+
+
+@router.delete("/research-centres/{centre_id}", response_model=ApiResponse[PhdResearchCentreDeleteOut])
+def delete_research_centre(
+    centre_id: uuid.UUID,
+    request: Request,
+    actor: PhdActorContext = Depends(require_phd_manager),
+    db: Session = Depends(get_db),
+):
+    result = PhdRegistryService.delete_research_centre(
+        db, centre_id, actor, get_request_audit_meta(request)
+    )
+    return ApiResponse(
+        success=True,
+        message=result["message"],
+        data=PhdResearchCentreDeleteOut(**result),
     )
 
 

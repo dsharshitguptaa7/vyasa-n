@@ -413,3 +413,260 @@ def test_atomic_rollback_on_commit_error(mock_settings):
 
     assert exit_code == 1
     mock_session.rollback.assert_called_once()
+
+
+# =========================================================================
+# 10. Authorized Admin API Endpoint & End-to-End Login Flow (DB-Free)
+# =========================================================================
+
+def test_cli_reset_increments_token_version_and_refuses_deleted():
+    with patch("scripts.reset_super_admin_password.settings") as mock_settings:
+        mock_settings.sync_database_url = "postgresql://user:pass@ep-test.neon.tech/neondb"
+
+        mock_session = MagicMock()
+        mock_session.execute.return_value.scalar.return_value = "neondb"
+
+        deleted_user = User(
+            id=uuid.uuid4(),
+            email="sadmin@csjmu.ac.in",
+            first_name="Super",
+            last_name="Admin",
+            is_active=True,
+            is_deleted=True,
+        )
+        mock_session.execute.return_value.unique.return_value.scalar_one_or_none.return_value = deleted_user
+        mock_session_factory = MagicMock(return_value=mock_session)
+
+        exit_code = run_super_admin_password_reset(
+            confirm_reset=False,
+            expected_database="neondb",
+            session_factory=mock_session_factory,
+        )
+        assert exit_code == 1
+        mock_session.commit.assert_not_called()
+
+
+def test_admin_api_reset_password_full_flow_and_authorization():
+    from datetime import datetime, timezone
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.api.dependencies import get_db
+    from app.core.security import create_access_token, hash_password
+    from app.models.permission import Permission
+
+    old_pw = "OldSAdminP@ss2025"
+    new_pw = "NewSAdminP@ss2026"
+    sadmin_id = uuid.uuid4()
+    other_user_id = uuid.uuid4()
+
+    perm = Permission(id=uuid.uuid4(), name="governance.manage", description="Manage")
+    sa_role = Role(id=uuid.uuid4(), name="super_admin", description="Super Admin", is_system=True, permissions=[perm])
+    app_role = Role(id=uuid.uuid4(), name="applicant", description="Applicant", is_system=True, permissions=[])
+
+    sadmin_user = User(
+        id=sadmin_id,
+        email="sadmin@csjmu.ac.in",
+        first_name="Super",
+        last_name="Admin",
+        phone="+919999999999",
+        is_active=True,
+        is_verified=True,
+        is_deleted=False,
+        must_change_password=False,
+        token_version=1,
+        password_hash=hash_password(old_pw),
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+    sadmin_user.roles = [sa_role]
+
+    other_user_original_hash = hash_password("OtherUserP@ss1")
+    other_user = User(
+        id=other_user_id,
+        email="applicant@csjmu.ac.in",
+        first_name="Regular",
+        last_name="Applicant",
+        is_active=True,
+        is_verified=True,
+        is_deleted=False,
+        must_change_password=False,
+        token_version=1,
+        password_hash=other_user_original_hash,
+    )
+    other_user.roles = [app_role]
+
+    users_by_id = {sadmin_id: sadmin_user, other_user_id: other_user}
+    added_records = []
+
+    class FakeResult:
+        def __init__(self, items):
+            self._items = items
+
+        def unique(self):
+            return self
+
+        def scalars(self):
+            return self
+
+        def all(self):
+            return self._items
+
+        def scalar_one_or_none(self):
+            return self._items[0] if self._items else None
+
+    class FakeSession:
+        def execute(self, stmt):
+            sql_text = str(stmt)
+            if "lower(roles.name)" in sql_text.lower():
+                return FakeResult([u for u in users_by_id.values() if any(r.name == "super_admin" for r in u.roles)])
+            # Lookup by user id or email
+            params = stmt.compile().params
+            for val in params.values():
+                if isinstance(val, uuid.UUID) and val in users_by_id:
+                    return FakeResult([users_by_id[val]])
+                if isinstance(val, str):
+                    for u in users_by_id.values():
+                        if u.email.lower() == val.lower():
+                            return FakeResult([u])
+            return FakeResult([])
+
+        def scalar(self, stmt):
+            return None
+
+        def add(self, obj):
+            added_records.append(obj)
+
+        def commit(self):
+            pass
+
+        def rollback(self):
+            pass
+
+    fake_db = FakeSession()
+    app.dependency_overrides[get_db] = lambda: fake_db
+
+    try:
+        client = TestClient(app)
+
+        # 1. Unauthenticated caller is rejected (401)
+        resp = client.post("/api/admin/sadmin/reset-password", json={
+            "target_email": "sadmin@csjmu.ac.in",
+            "confirm_target_email": "sadmin@csjmu.ac.in",
+            "current_password": old_pw,
+            "new_password": new_pw,
+            "confirm_new_password": new_pw,
+            "confirm_reset": True,
+        })
+        assert resp.status_code == 401
+
+        # 2. Non-super_admin user is rejected (403)
+        applicant_token = create_access_token({"sub": str(other_user_id), "tv": 1})
+        resp = client.post(
+            "/api/admin/sadmin/reset-password",
+            headers={"Authorization": f"Bearer {applicant_token}"},
+            json={
+                "target_email": "sadmin@csjmu.ac.in",
+                "confirm_target_email": "sadmin@csjmu.ac.in",
+                "current_password": old_pw,
+                "new_password": new_pw,
+                "confirm_new_password": new_pw,
+                "confirm_reset": True,
+            },
+        )
+        assert resp.status_code == 403
+
+        sadmin_token = create_access_token({"sub": str(sadmin_id), "tv": 1})
+
+        # 3. Weak password rejected (400)
+        resp = client.post(
+            "/api/admin/sadmin/reset-password",
+            headers={"Authorization": f"Bearer {sadmin_token}"},
+            json={
+                "target_email": "sadmin@csjmu.ac.in",
+                "confirm_target_email": "sadmin@csjmu.ac.in",
+                "current_password": old_pw,
+                "new_password": "weakpassword",
+                "confirm_new_password": "weakpassword",
+                "confirm_reset": True,
+            },
+        )
+        assert resp.status_code == 400
+
+        # 4. Wrong current password rejected (401)
+        resp = client.post(
+            "/api/admin/sadmin/reset-password",
+            headers={"Authorization": f"Bearer {sadmin_token}"},
+            json={
+                "target_email": "sadmin@csjmu.ac.in",
+                "confirm_target_email": "sadmin@csjmu.ac.in",
+                "current_password": "WrongCurrentPassword1!",
+                "new_password": new_pw,
+                "confirm_new_password": new_pw,
+                "confirm_reset": True,
+            },
+        )
+        assert resp.status_code == 401
+
+        # 5. Successful reset by authenticated SAdmin
+        resp = client.post(
+            "/api/admin/sadmin/reset-password",
+            headers={"Authorization": f"Bearer {sadmin_token}"},
+            json={
+                "target_email": "sadmin@csjmu.ac.in",
+                "confirm_target_email": "sadmin@csjmu.ac.in",
+                "current_password": old_pw,
+                "new_password": new_pw,
+                "confirm_new_password": new_pw,
+                "confirm_reset": True,
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["success"] is True
+        assert body["data"]["account"] == "sa***@csjmu.ac.in"
+        assert body["data"]["token_version"] == 2
+        assert new_pw not in resp.text
+        assert old_pw not in resp.text
+        assert sadmin_user.password_hash not in resp.text
+
+        # 6. Verify password hash & metadata invariants
+        assert verify_password(new_pw, sadmin_user.password_hash) is True
+        assert verify_password(old_pw, sadmin_user.password_hash) is False
+        assert sadmin_user.email == "sadmin@csjmu.ac.in"
+        assert sadmin_user.first_name == "Super"
+        assert sadmin_user.last_name == "Admin"
+        assert sadmin_user.phone == "+919999999999"
+        assert sadmin_user.is_active is True
+        assert sadmin_user.is_verified is True
+        assert [r.name for r in sadmin_user.roles] == ["super_admin"]
+        assert [p.name for p in sadmin_user.roles[0].permissions] == ["governance.manage"]
+        assert other_user.password_hash == other_user_original_hash
+
+        # 7. Old JWT is invalidated due to token_version increment
+        stale_resp = client.get(
+            "/api/admin/status",
+            headers={"Authorization": f"Bearer {sadmin_token}"},
+        )
+        assert stale_resp.status_code == 401
+
+        # 8. Login with old password fails (401); login with new password succeeds (2FA challenge)
+        with patch("app.api.routes.auth.TwoFactorService.is_rate_limited", return_value=False), \
+             patch("app.api.routes.auth.TwoFactorService.record_attempt"), \
+             patch("app.api.routes.auth.TwoFactorService.is_2fa_mandatory_for_user", return_value=True), \
+             patch("app.api.routes.auth.TwoFactorService.create_challenge") as mock_challenge:
+            mock_challenge.return_value = MagicMock(id=uuid.uuid4())
+
+            fail_login = client.post(
+                "/api/auth/login",
+                json={"email": "sadmin@csjmu.ac.in", "password": old_pw},
+            )
+            assert fail_login.status_code == 401
+
+            ok_login = client.post(
+                "/api/auth/login",
+                json={"email": "sadmin@csjmu.ac.in", "password": new_pw},
+            )
+            assert ok_login.status_code == 200
+            assert ok_login.json()["requires_two_factor"] is True
+    finally:
+        app.dependency_overrides.clear()

@@ -67,6 +67,10 @@ from app.modules.anveshan.scholar_review_models import (
     AnveshanSupervisorConnectionRequest,
     AnveshanSupervisorScholarReview,
 )
+from app.modules.anveshan.bulk_import_models import (
+    AnveshanImportBatch,
+    AnveshanImportBatchRow,
+)
 from app.models.audit import AuditLog
 from app.models.settings import SystemSetting
 from app.models.visitor import PublicVisitor, PublicDailyVisit

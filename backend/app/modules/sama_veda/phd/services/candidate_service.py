@@ -6,11 +6,12 @@ optimistic locking (`version`), stage-history append-only logging, and CentralAu
 from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.timezone import now_ist
+from app.models.applicant_profile import ApplicantProfile
 from app.modules.atharva_veda.nivaran.models.authority import NivaranAuthority
 from app.modules.atharva_veda.nivaran.models.taxonomy import Subject, SubjectCluster
 from app.modules.sama_veda.phd.dependencies import (
@@ -184,35 +185,71 @@ class PhdRegistryService:
                 )
 
     @staticmethod
-    def serialize_research_centres(db: Session, items: List[PhdResearchCentre]) -> List[PhdResearchCentreOut]:
+    def _get_research_centre_reference_counts(
+        db: Session, centre_ids: List[uuid.UUID]
+    ) -> Dict[uuid.UUID, Dict[str, int]]:
+        """Aggregate supervisor, candidate, and applicant profile counts per centre via SQL GROUP BY."""
+        counts: Dict[uuid.UUID, Dict[str, int]] = {
+            cid: {
+                "supervisor_count": 0,
+                "active_supervisor_count": 0,
+                "candidate_count": 0,
+                "applicant_profile_count": 0,
+            }
+            for cid in centre_ids
+        }
+        if not centre_ids:
+            return counts
+
+        sup_agg = db.execute(
+            select(
+                PhdSupervisor.research_centre_id,
+                func.count(PhdSupervisor.id),
+                func.coalesce(func.sum(case((PhdSupervisor.is_active.is_(True), 1), else_=0)), 0),
+            )
+            .where(PhdSupervisor.research_centre_id.in_(centre_ids))
+            .group_by(PhdSupervisor.research_centre_id)
+        ).all()
+        for cid, total_sup, active_sup in sup_agg:
+            if cid in counts:
+                counts[cid]["supervisor_count"] = int(total_sup or 0)
+                counts[cid]["active_supervisor_count"] = int(active_sup or 0)
+
+        cand_agg = db.execute(
+            select(PhdCandidate.research_centre_id, func.count(PhdCandidate.id))
+            .where(PhdCandidate.research_centre_id.in_(centre_ids))
+            .group_by(PhdCandidate.research_centre_id)
+        ).all()
+        for cid, total_cand in cand_agg:
+            if cid in counts:
+                counts[cid]["candidate_count"] = int(total_cand or 0)
+
+        app_agg = db.execute(
+            select(ApplicantProfile.research_centre_id, func.count(ApplicantProfile.id))
+            .where(ApplicantProfile.research_centre_id.in_(centre_ids))
+            .group_by(ApplicantProfile.research_centre_id)
+        ).all()
+        for cid, total_app in app_agg:
+            if cid in counts:
+                counts[cid]["applicant_profile_count"] = int(total_app or 0)
+
+        return counts
+
+    @classmethod
+    def serialize_research_centres(cls, db: Session, items: List[PhdResearchCentre]) -> List[PhdResearchCentreOut]:
         if not items:
             return []
         centre_ids = [rc.id for rc in items]
-        sup_rows = list(
-            db.scalars(select(PhdSupervisor).where(PhdSupervisor.research_centre_id.in_(centre_ids))).all()
-        )
-        cand_rows = list(
-            db.scalars(select(PhdCandidate).where(PhdCandidate.research_centre_id.in_(centre_ids))).all()
-        )
-        sup_counts: Dict[uuid.UUID, int] = {}
-        active_sup_counts: Dict[uuid.UUID, int] = {}
-        for s in sup_rows:
-            if s.research_centre_id is not None:
-                sup_counts[s.research_centre_id] = sup_counts.get(s.research_centre_id, 0) + 1
-                if s.is_active:
-                    active_sup_counts[s.research_centre_id] = active_sup_counts.get(s.research_centre_id, 0) + 1
-
-        cand_counts: Dict[uuid.UUID, int] = {}
-        for c in cand_rows:
-            if c.research_centre_id is not None:
-                cand_counts[c.research_centre_id] = cand_counts.get(c.research_centre_id, 0) + 1
+        counts_map = cls._get_research_centre_reference_counts(db, centre_ids)
 
         out: List[PhdResearchCentreOut] = []
         for rc in items:
+            c_counts = counts_map.get(rc.id, {})
             model = PhdResearchCentreOut.model_validate(rc)
-            model.supervisor_count = sup_counts.get(rc.id, 0)
-            model.active_supervisor_count = active_sup_counts.get(rc.id, 0)
-            model.candidate_count = cand_counts.get(rc.id, 0)
+            model.supervisor_count = c_counts.get("supervisor_count", 0)
+            model.active_supervisor_count = c_counts.get("active_supervisor_count", 0)
+            model.candidate_count = c_counts.get("candidate_count", 0)
+            model.applicant_profile_count = c_counts.get("applicant_profile_count", 0)
             out.append(model)
         return out
 
@@ -382,6 +419,122 @@ class PhdRegistryService:
         db.refresh(rc)
         return rc
 
+    @classmethod
+    def set_research_centre_status(
+        cls,
+        db: Session,
+        centre_id: uuid.UUID,
+        is_active: bool,
+        actor: PhdActorContext,
+        audit_meta: RequestAuditMeta,
+    ) -> PhdResearchCentre:
+        if not actor.is_manager:
+            raise PhdPermissionError("Only SAMIKSHA Ph.D. Managers can change Research Centre status.")
+
+        rc = db.scalar(select(PhdResearchCentre).where(PhdResearchCentre.id == centre_id))
+        if rc is None:
+            raise PhdNotFoundError(f"Research Centre '{centre_id}' not found.")
+
+        previous_status = bool(rc.is_active)
+        rc.is_active = bool(is_active)
+
+        ref_counts = cls._get_research_centre_reference_counts(db, [rc.id]).get(rc.id, {})
+        action_name = "RESEARCH_CENTRE_ACTIVATED" if rc.is_active else "RESEARCH_CENTRE_DEACTIVATED"
+        _log_phd_audit(
+            db,
+            module="SAMA_PHD",
+            action=action_name,
+            entity_name="sama_phd_research_centres",
+            entity_id=rc.id,
+            actor_user_id=actor.user_id,
+            details={
+                "name": rc.name,
+                "previous_is_active": previous_status,
+                "is_active": rc.is_active,
+                "supervisor_count": ref_counts.get("supervisor_count", 0),
+                "active_supervisor_count": ref_counts.get("active_supervisor_count", 0),
+                "candidate_count": ref_counts.get("candidate_count", 0),
+                "applicant_profile_count": ref_counts.get("applicant_profile_count", 0),
+            },
+            ip_address=audit_meta.ip_address,
+            user_agent=audit_meta.user_agent,
+        )
+        db.commit()
+        db.refresh(rc)
+        return rc
+
+    @classmethod
+    def delete_research_centre(
+        cls,
+        db: Session,
+        centre_id: uuid.UUID,
+        actor: PhdActorContext,
+        audit_meta: RequestAuditMeta,
+    ) -> Dict[str, Any]:
+        if not actor.is_manager:
+            raise PhdPermissionError("Only SAMIKSHA Ph.D. Managers can delete Research Centres.")
+
+        stmt = select(PhdResearchCentre).where(PhdResearchCentre.id == centre_id).with_for_update()
+        rc = db.scalar(stmt)
+        if rc is None:
+            raise PhdNotFoundError(f"Research Centre '{centre_id}' not found.")
+
+        ref_counts = cls._get_research_centre_reference_counts(db, [rc.id]).get(rc.id, {})
+        sup_count = ref_counts.get("supervisor_count", 0)
+        cand_count = ref_counts.get("candidate_count", 0)
+        app_count = ref_counts.get("applicant_profile_count", 0)
+
+        if sup_count > 0 or cand_count > 0 or app_count > 0:
+            parts: List[str] = []
+            if sup_count > 0:
+                parts.append(f"{sup_count} supervisor(s)")
+            if cand_count > 0:
+                parts.append(f"{cand_count} PhD candidate(s)")
+            if app_count > 0:
+                parts.append(f"{app_count} applicant profile(s)")
+            raise PhdConflictError(
+                f"Cannot permanently delete Research Centre '{rc.name}' because it is referenced by "
+                f"{', '.join(parts)}. Deactivate the research centre instead to preserve historical records.",
+                code="PHD_RESEARCH_CENTRE_IN_USE",
+            )
+
+        centre_name = rc.name
+        centre_code = rc.centre_code
+        centre_type = rc.centre_type
+
+        _log_phd_audit(
+            db,
+            module="SAMA_PHD",
+            action="RESEARCH_CENTRE_DELETED",
+            entity_name="sama_phd_research_centres",
+            entity_id=rc.id,
+            actor_user_id=actor.user_id,
+            details={
+                "name": centre_name,
+                "centre_code": centre_code,
+                "centre_type": centre_type,
+            },
+            ip_address=audit_meta.ip_address,
+            user_agent=audit_meta.user_agent,
+        )
+        db.delete(rc)
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise PhdConflictError(
+                f"Cannot permanently delete Research Centre '{centre_name}' because linked records exist. "
+                "Deactivate the research centre instead.",
+                code="PHD_RESEARCH_CENTRE_IN_USE",
+            ) from exc
+
+        return {
+            "id": centre_id,
+            "name": centre_name,
+            "deleted": True,
+            "message": f"Research centre '{centre_name}' permanently deleted.",
+        }
+
     @staticmethod
     def update_research_centre(
         db: Session,
@@ -466,6 +619,122 @@ class PhdRegistryService:
             ) from exc
         db.refresh(rc)
         return rc
+
+    @classmethod
+    def set_research_centre_status(
+        cls,
+        db: Session,
+        centre_id: uuid.UUID,
+        is_active: bool,
+        actor: PhdActorContext,
+        audit_meta: RequestAuditMeta,
+    ) -> PhdResearchCentre:
+        if not actor.is_manager:
+            raise PhdPermissionError("Only SAMIKSHA Ph.D. Managers can change Research Centre status.")
+
+        rc = db.scalar(select(PhdResearchCentre).where(PhdResearchCentre.id == centre_id))
+        if rc is None:
+            raise PhdNotFoundError(f"Research Centre '{centre_id}' not found.")
+
+        previous_status = bool(rc.is_active)
+        rc.is_active = bool(is_active)
+
+        ref_counts = cls._get_research_centre_reference_counts(db, [rc.id]).get(rc.id, {})
+        action_name = "RESEARCH_CENTRE_ACTIVATED" if rc.is_active else "RESEARCH_CENTRE_DEACTIVATED"
+        _log_phd_audit(
+            db,
+            module="SAMA_PHD",
+            action=action_name,
+            entity_name="sama_phd_research_centres",
+            entity_id=rc.id,
+            actor_user_id=actor.user_id,
+            details={
+                "name": rc.name,
+                "previous_is_active": previous_status,
+                "is_active": rc.is_active,
+                "supervisor_count": ref_counts.get("supervisor_count", 0),
+                "active_supervisor_count": ref_counts.get("active_supervisor_count", 0),
+                "candidate_count": ref_counts.get("candidate_count", 0),
+                "applicant_profile_count": ref_counts.get("applicant_profile_count", 0),
+            },
+            ip_address=audit_meta.ip_address,
+            user_agent=audit_meta.user_agent,
+        )
+        db.commit()
+        db.refresh(rc)
+        return rc
+
+    @classmethod
+    def delete_research_centre(
+        cls,
+        db: Session,
+        centre_id: uuid.UUID,
+        actor: PhdActorContext,
+        audit_meta: RequestAuditMeta,
+    ) -> Dict[str, Any]:
+        if not actor.is_manager:
+            raise PhdPermissionError("Only SAMIKSHA Ph.D. Managers can delete Research Centres.")
+
+        stmt = select(PhdResearchCentre).where(PhdResearchCentre.id == centre_id).with_for_update()
+        rc = db.scalar(stmt)
+        if rc is None:
+            raise PhdNotFoundError(f"Research Centre '{centre_id}' not found.")
+
+        ref_counts = cls._get_research_centre_reference_counts(db, [rc.id]).get(rc.id, {})
+        sup_count = ref_counts.get("supervisor_count", 0)
+        cand_count = ref_counts.get("candidate_count", 0)
+        app_count = ref_counts.get("applicant_profile_count", 0)
+
+        if sup_count > 0 or cand_count > 0 or app_count > 0:
+            parts: List[str] = []
+            if sup_count > 0:
+                parts.append(f"{sup_count} supervisor(s)")
+            if cand_count > 0:
+                parts.append(f"{cand_count} PhD candidate(s)")
+            if app_count > 0:
+                parts.append(f"{app_count} applicant profile(s)")
+            raise PhdConflictError(
+                f"Cannot permanently delete Research Centre '{rc.name}' because it is referenced by "
+                f"{', '.join(parts)}. Deactivate the research centre instead to preserve historical records.",
+                code="PHD_RESEARCH_CENTRE_IN_USE",
+            )
+
+        centre_name = rc.name
+        centre_code = rc.centre_code
+        centre_type = rc.centre_type
+
+        _log_phd_audit(
+            db,
+            module="SAMA_PHD",
+            action="RESEARCH_CENTRE_DELETED",
+            entity_name="sama_phd_research_centres",
+            entity_id=rc.id,
+            actor_user_id=actor.user_id,
+            details={
+                "name": centre_name,
+                "centre_code": centre_code,
+                "centre_type": centre_type,
+            },
+            ip_address=audit_meta.ip_address,
+            user_agent=audit_meta.user_agent,
+        )
+        db.delete(rc)
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise PhdConflictError(
+                f"Cannot permanently delete Research Centre '{centre_name}' because linked records exist. "
+                "Deactivate the research centre instead.",
+                code="PHD_RESEARCH_CENTRE_IN_USE",
+            ) from exc
+
+        return {
+            "id": centre_id,
+            "name": centre_name,
+            "deleted": True,
+            "message": f"Research centre '{centre_name}' permanently deleted.",
+        }
 
     @staticmethod
     def list_supervisors(
@@ -559,9 +828,13 @@ class PhdRegistryService:
                 raise PhdNotFoundError(f"Subject '{payload.subject_id}' not found.")
 
         if payload.research_centre_id is not None:
-            rc = db.scalar(select(PhdResearchCentre.id).where(PhdResearchCentre.id == payload.research_centre_id))
+            rc = db.scalar(select(PhdResearchCentre).where(PhdResearchCentre.id == payload.research_centre_id))
             if rc is None:
                 raise PhdNotFoundError(f"Research Centre '{payload.research_centre_id}' not found.")
+            if not rc.is_active:
+                raise PhdValidationError(
+                    f"Research Centre '{rc.name}' is inactive and cannot be newly assigned."
+                )
 
         cls._assert_no_duplicate_supervisor(
             db,
@@ -686,11 +959,13 @@ class PhdRegistryService:
                 raise PhdNotFoundError(f"Subject '{payload.subject_id}' not found.")
 
         if "research_centre_id" in fields and payload.research_centre_id is not None:
-            if (
-                db.scalar(select(PhdResearchCentre.id).where(PhdResearchCentre.id == payload.research_centre_id))
-                is None
-            ):
+            rc = db.scalar(select(PhdResearchCentre).where(PhdResearchCentre.id == payload.research_centre_id))
+            if rc is None:
                 raise PhdNotFoundError(f"Research Centre '{payload.research_centre_id}' not found.")
+            if payload.research_centre_id != sup.research_centre_id and not rc.is_active:
+                raise PhdValidationError(
+                    f"Research Centre '{rc.name}' is inactive and cannot be newly assigned."
+                )
 
         effective_name = payload.full_name if "full_name" in fields and payload.full_name is not None else sup.full_name
         effective_code = payload.employee_or_faculty_code if "employee_or_faculty_code" in fields else sup.employee_or_faculty_code

@@ -1421,12 +1421,20 @@ export const ResearchCentreProfileModal: React.FC<ResearchCentreProfileModalProp
               <dd>{activeCentre.city_or_campus || 'Not specified'}</dd>
             </div>
             <div>
-              <dt>Associated Supervisors</dt>
-              <dd>{detail ? linkedSupervisors.length : centreMetrics.associated_supervisors}</dd>
+              <dt>Total Supervisors</dt>
+              <dd>{activeCentre.supervisor_count ?? (detail ? linkedSupervisors.length : centreMetrics.associated_supervisors)}</dd>
             </div>
             <div>
-              <dt>Total Associated Scholars</dt>
-              <dd>{centreMetrics.total_scholars}</dd>
+              <dt>Active Supervisors</dt>
+              <dd>{activeCentre.active_supervisor_count ?? linkedSupervisors.filter((s) => s.is_active).length}</dd>
+            </div>
+            <div>
+              <dt>Total PhD Candidates</dt>
+              <dd>{activeCentre.candidate_count ?? centreMetrics.total_scholars}</dd>
+            </div>
+            <div>
+              <dt>Applicant Profiles Linked</dt>
+              <dd>{activeCentre.applicant_profile_count ?? 0}</dd>
             </div>
             <div>
               <dt>Currently Registered Scholars</dt>
@@ -1567,6 +1575,222 @@ export const ResearchCentreProfileModal: React.FC<ResearchCentreProfileModalProp
           </div>
         </div>
       )}
+    </Modal>
+  );
+};
+
+export type CentreLifecycleAction = 'deactivate' | 'activate' | 'delete';
+
+interface CentreLifecycleConfirmModalProps {
+  centre: PhdResearchCentre | null;
+  action: CentreLifecycleAction | null;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export const CentreLifecycleConfirmModal: React.FC<CentreLifecycleConfirmModalProps> = ({
+  centre,
+  action,
+  onClose,
+  onSuccess,
+}) => {
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setError(null);
+    setSubmitting(false);
+  }, [centre, action]);
+
+  if (!centre || !action) return null;
+
+  const supCount = centre.supervisor_count ?? 0;
+  const activeSupCount = centre.active_supervisor_count ?? 0;
+  const candCount = centre.candidate_count ?? 0;
+  const appCount = centre.applicant_profile_count ?? 0;
+  const hasReferences = supCount > 0 || candCount > 0 || appCount > 0;
+
+  const title =
+    action === 'deactivate'
+      ? 'Deactivate Research Centre'
+      : action === 'activate'
+        ? 'Activate Research Centre'
+        : 'Permanently Delete Research Centre';
+
+  const handleConfirm = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (action === 'deactivate') {
+        await anveshanService.setResearchCentreStatus(centre.id, false);
+      } else if (action === 'activate') {
+        await anveshanService.setResearchCentreStatus(centre.id, true);
+      } else {
+        await anveshanService.deleteResearchCentre(centre.id);
+      }
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={Boolean(centre && action)}
+      onClose={onClose}
+      title={title}
+      size="md"
+      footer={
+        <>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          {action === 'delete' ? (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleConfirm}
+              disabled={submitting || hasReferences}
+            >
+              {submitting ? 'Deleting...' : 'Confirm Permanent Delete'}
+            </Button>
+          ) : (
+            <Button
+              variant={action === 'deactivate' ? 'danger' : 'primary'}
+              size="sm"
+              onClick={handleConfirm}
+              disabled={submitting}
+            >
+              {submitting
+                ? action === 'deactivate'
+                  ? 'Deactivating...'
+                  : 'Activating...'
+                : action === 'deactivate'
+                  ? 'Confirm Deactivate'
+                  : 'Confirm Activate'}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="phd-modal-form">
+        {error && (
+          <div
+            role="alert"
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '0.5rem',
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#991b1b',
+              fontSize: '0.88rem',
+            }}
+          >
+            <strong>Action Could Not Be Completed:</strong> {error}
+          </div>
+        )}
+
+        <div className="phd-profile-banner">
+          <div>
+            <h4 style={{ margin: 0, color: '#0f2b48' }}>{centre.name}</h4>
+            <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '0.15rem' }}>
+              {CENTRE_TYPE_LABELS[centre.centre_type] || centre.centre_type}
+              {centre.centre_code ? ` • Code: ${centre.centre_code}` : ''}
+            </div>
+          </div>
+          <Badge variant={centre.is_active ? 'success' : 'neutral'} size="sm">
+            {centre.is_active ? 'Active' : 'Inactive'}
+          </Badge>
+        </div>
+
+        <dl className="phd-meta-dl">
+          <div>
+            <dt>Total Supervisors</dt>
+            <dd>{supCount}</dd>
+          </div>
+          <div>
+            <dt>Active Supervisors</dt>
+            <dd>{activeSupCount}</dd>
+          </div>
+          <div>
+            <dt>Total PhD Candidates</dt>
+            <dd>{candCount}</dd>
+          </div>
+          <div>
+            <dt>Applicant Profiles Linked</dt>
+            <dd>{appCount}</dd>
+          </div>
+        </dl>
+
+        {action === 'deactivate' && (
+          <div
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '0.5rem',
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fde68a',
+              color: '#92400e',
+              fontSize: '0.88rem',
+            }}
+          >
+            <div style={{ fontWeight: 600, marginBottom: '0.2rem' }}>Historical Records Preserved</div>
+            Deactivating this research centre sets its status to Inactive and excludes it from new supervisor or scholar selections. It does{' '}
+            <strong>not</strong> delete historical records, supervisors, scholars, applicants, or PhD candidates, and preserves all existing relationships.
+          </div>
+        )}
+
+        {action === 'activate' && (
+          <div
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '0.5rem',
+              backgroundColor: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              color: '#1e40af',
+              fontSize: '0.88rem',
+            }}
+          >
+            <div style={{ fontWeight: 600, marginBottom: '0.2rem' }}>Restore Active Status</div>
+            Activating this research centre restores its Active status and makes it available for new assignments without modifying any linked records.
+          </div>
+        )}
+
+        {action === 'delete' && hasReferences && (
+          <div
+            role="alert"
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '0.5rem',
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#991b1b',
+              fontSize: '0.88rem',
+            }}
+          >
+            <div style={{ fontWeight: 600, marginBottom: '0.2rem' }}>Deletion Blocked — Linked Records Exist</div>
+            This research centre is still referenced by existing records and cannot be permanently deleted. Please use <strong>Deactivate</strong> instead to preserve historical associations.
+          </div>
+        )}
+
+        {action === 'delete' && !hasReferences && (
+          <div
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '0.5rem',
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fde68a',
+              color: '#92400e',
+              fontSize: '0.88rem',
+            }}
+          >
+            <div style={{ fontWeight: 600, marginBottom: '0.2rem' }}>Permanent Deletion Warning</div>
+            This research centre has zero linked supervisors, PhD candidates, or applicant profiles. Permanent deletion will remove this record from the database and cannot be undone.
+          </div>
+        )}
+      </div>
     </Modal>
   );
 };

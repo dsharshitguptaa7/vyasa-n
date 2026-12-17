@@ -437,11 +437,13 @@ export const AddScholarModal: React.FC<AddScholarModalProps> = ({
               onChange={(e) => setForm({ ...form, research_centre_id: e.target.value })}
             >
               <option value="">Select Research Centre</option>
-              {centres.map((rc) => (
-                <option key={rc.id} value={rc.id}>
-                  {rc.name}
-                </option>
-              ))}
+              {centres
+                .filter((rc) => rc.is_active)
+                .map((rc) => (
+                  <option key={rc.id} value={rc.id}>
+                    {rc.name}
+                  </option>
+                ))}
             </select>
           </label>
           <label className="phd-field">
@@ -960,11 +962,13 @@ export const EditScholarModal: React.FC<EditScholarModalProps> = ({
                 }}
               >
                 <option value="">Unassigned</option>
-                {centres.map((rc) => (
-                  <option key={rc.id} value={rc.id}>
-                    {rc.name} ({rc.centre_code})
-                  </option>
-                ))}
+                {centres
+                  .filter((rc) => rc.is_active || rc.id === form.research_centre_id)
+                  .map((rc) => (
+                    <option key={rc.id} value={rc.id}>
+                      {rc.name} ({rc.centre_code}){!rc.is_active ? ' [Inactive]' : ''}
+                    </option>
+                  ))}
               </select>
             </label>
             <label className="phd-field">

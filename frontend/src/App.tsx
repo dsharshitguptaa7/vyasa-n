@@ -110,6 +110,7 @@ import {
   AnveshanPublicScholarProfilePage,
   SupervisorSelfServicePage,
   AnveshanDocumentReviewQueuePage,
+  AnveshanBulkImportPage,
 } from './modules/anveshan';
 import { PhdAssistantPage } from './features/phd-rag';
 import { NotificationCenterPage } from './features/notifications';
@@ -713,6 +714,18 @@ export const AppRoutes: React.FC = () => {
               roleTitle="ANVESHAN Document Review Queue"
             >
               <AnveshanDocumentReviewQueuePage />
+            </AuthorityScopedRoute>
+          }
+        />
+        <Route
+          path="/modules/anveshan/bulk-import"
+          element={
+            <AuthorityScopedRoute
+              allowedRoles={['MANAGER']}
+              excludeSuperAdmin
+              roleTitle="SHODHSETU Bulk Entry & Import"
+            >
+              <AnveshanBulkImportPage />
             </AuthorityScopedRoute>
           }
         />
