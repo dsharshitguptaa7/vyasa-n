@@ -428,10 +428,10 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Badge variant={form.is_public_visible ? 'success' : 'neutral'} size="sm">
-              {form.is_public_visible ? 'Publicly Visible' : 'Private (Default Hidden)'}
+            <Badge variant="success" size="sm">
+              Publicly Visible (Automatic Policy)
             </Badge>
-            {settings?.is_public_visible && publicUrl && (
+            {publicUrl && (
               <a
                 href={publicUrl}
                 target="_blank"
@@ -444,29 +444,9 @@ export const PublicVisibilitySettingsSection: React.FC<PublicVisibilitySettingsS
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.86rem', fontWeight: 700, color: '#0f2b48' }}>
-            <input
-              type="checkbox"
-              checked={form.is_public_visible}
-              disabled={!canManage || saving}
-              onChange={(e) => setForm({ ...form, is_public_visible: e.target.checked })}
-            />
-            <span>Enable public visibility in SHODHSETU Research Directory</span>
-          </label>
-
-          {canManage && (
-            <Button type="button" variant="primary" size="sm" isLoading={saving} onClick={handleSave}>
-              Save Public Visibility Settings
-            </Button>
-          )}
+        <div style={{ fontSize: '0.78rem', color: '#065f46', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', padding: '0.55rem 0.75rem' }}>
+          Automatic Public Visibility Policy: Every active Supervisor and Faculty Researcher profile and all eligible academic sections are automatically public upon creation. Manager publishing approval is not required. Use Administrative Suspension to deactivate a profile.
         </div>
-
-        {!form.is_public_visible && (
-          <div style={{ fontSize: '0.76rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', padding: '0.45rem 0.7rem' }}>
-            Master profile visibility is currently disabled. All 10 sections remain hidden from public visitors until enabled.
-          </div>
-        )}
       </div>
 
       {errMsg && <div className="phd-banner-error" role="alert">{errMsg}</div>}

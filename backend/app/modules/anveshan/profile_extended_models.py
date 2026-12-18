@@ -71,12 +71,12 @@ class AnveshanSupervisorProfileDetail(Base):
 
     professional_recognitions: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
-    # Manager-controlled section visibility flags (default False — never auto-published)
+    # Automatic public section visibility flags for Supervisors (default True)
     is_identifiers_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    is_projects_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    is_ip_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    is_awards_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    is_historical_scholars_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_projects_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_ip_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_awards_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_historical_scholars_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

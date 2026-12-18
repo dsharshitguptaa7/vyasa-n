@@ -510,8 +510,8 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
 
     expect(await screen.findByTestId('manager-governance-workspace')).toBeInTheDocument();
     expect(screen.getAllByRole('tab')).toHaveLength(10);
+    expect(screen.getByText(/Automatic Public Visibility Policy/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText(/Enable public visibility in SHODHSETU Research Directory/i));
     fireEvent.click(screen.getByRole('tab', { name: /Projects & Grants/i }));
     expect(await screen.findByTestId('governance-panel-projects')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/Show sponsored projects & grants publicly/i));
@@ -523,7 +523,6 @@ describe('ANVESHAN Public Research Directory & Repository', () => {
       expect(patchSpy).toHaveBeenCalledWith(
         'sup-fac-1',
         expect.objectContaining({
-          is_public_visible: true,
           is_projects_public: true,
         })
       );

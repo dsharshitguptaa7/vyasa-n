@@ -24,11 +24,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.audit import AuditLog
+from app.models.user import User
 from app.modules.anveshan.document_models import (
     AnveshanSupervisorDocument,
     AnveshanSupervisorDocumentVersion,
     SupervisorDocumentKind,
     SupervisorDocumentReviewStatus,
+    is_cv_version_publicly_verified,
 )
 from app.modules.anveshan.models import AnveshanPublicProfile
 from app.modules.anveshan.profile_extended_models import (
@@ -84,7 +86,11 @@ from app.modules.sama_veda.models.publication import PublicationAuthor, Research
 from app.modules.sama_veda.models.spotlight import ResearcherSpotlight
 from app.modules.sama_veda.phd.dependencies import PhdActorContext, RequestAuditMeta
 from app.modules.sama_veda.phd.models.registry import PhdResearchCentre, PhdSupervisor
-from app.modules.sama_veda.phd.services.candidate_service import PhdNotFoundError, PhdPermissionError
+from app.modules.sama_veda.phd.services.candidate_service import (
+    PhdNotFoundError,
+    PhdPermissionError,
+    PhdValidationError,
+)
 
 
 def build_public_slug(full_name: str, entity_id: uuid.UUID) -> str:
@@ -161,6 +167,106 @@ class AnveshanPublicRepositoryService:
                 return pp
         return None
 
+    @staticmethod
+    def is_supervisor_publicly_active(
+        db: Session,
+        sup: PhdSupervisor,
+        user_by_id: Optional[Dict[uuid.UUID, User]] = None,
+    ) -> bool:
+        """Return True iff the supervisor is active and any linked user account is not suspended/deleted."""
+        if not bool(sup.is_active):
+            return False
+        if sup.user_id is not None:
+            user = (
+                user_by_id.get(sup.user_id)
+                if user_by_id is not None
+                else db.scalar(select(User).where(User.id == sup.user_id))
+            )
+            if user is not None and (
+                bool(getattr(user, "is_deleted", False))
+                or not bool(getattr(user, "is_active", True))
+                or getattr(user, "suspended_at", None) is not None
+            ):
+                return False
+        return True
+
+    @classmethod
+    def ensure_supervisor_public_profile(
+        cls,
+        db: Session,
+        sup: PhdSupervisor,
+    ) -> AnveshanPublicProfile:
+        """
+        Transactionally ensure an AnveshanPublicProfile and AnveshanSupervisorProfileDetail
+        exist for a Supervisor / Faculty Researcher with automatic public visibility enabled.
+        Does NOT commit the session.
+        """
+        resolved_type = (sup.faculty_category or "SUPERVISOR").upper()
+        if resolved_type not in ("SUPERVISOR", "FACULTY_RESEARCHER"):
+            resolved_type = "SUPERVISOR"
+        existing = cls._find_supervisor_public_row(db, sup.id)
+        if existing is not None:
+            existing.target_type = resolved_type
+            if not existing.public_slug:
+                existing.public_slug = build_public_slug(sup.full_name, sup.id)
+            existing.is_public_visible = True
+            existing.is_photo_public = True
+            existing.is_qualifications_public = True
+            existing.is_interests_public = True
+            existing.is_achievements_public = True
+            if sup.photo_url and not existing.public_photo_url:
+                existing.public_photo_url = sup.photo_url
+            if sup.academic_qualifications is not None and existing.academic_qualifications is None:
+                existing.academic_qualifications = sup.academic_qualifications
+            if sup.research_interests is not None and existing.research_interests is None:
+                existing.research_interests = sup.research_interests
+            if sup.research_expertise is not None and existing.research_expertise is None:
+                existing.research_expertise = sup.research_expertise
+            row = existing
+        else:
+            row = AnveshanPublicProfile(
+                id=uuid.uuid4(),
+                target_type=resolved_type,
+                supervisor_id=sup.id,
+                public_slug=build_public_slug(sup.full_name, sup.id),
+                public_photo_url=sup.photo_url,
+                academic_qualifications=sup.academic_qualifications,
+                research_interests=sup.research_interests,
+                research_expertise=sup.research_expertise,
+                is_public_visible=True,
+                is_photo_public=True,
+                is_qualifications_public=True,
+                is_interests_public=True,
+                is_achievements_public=True,
+            )
+            db.add(row)
+            db.flush()
+
+        detail = db.scalar(
+            select(AnveshanSupervisorProfileDetail).where(
+                AnveshanSupervisorProfileDetail.supervisor_id == sup.id
+            )
+        )
+        if detail is None:
+            detail = AnveshanSupervisorProfileDetail(
+                id=uuid.uuid4(),
+                supervisor_id=sup.id,
+                is_identifiers_public=True,
+                is_projects_public=True,
+                is_ip_public=True,
+                is_awards_public=True,
+                is_historical_scholars_public=True,
+            )
+            db.add(detail)
+            db.flush()
+        else:
+            detail.is_identifiers_public = True
+            detail.is_projects_public = True
+            detail.is_ip_public = True
+            detail.is_awards_public = True
+            detail.is_historical_scholars_public = True
+        return row
+
     @classmethod
     def _get_or_create_public_row(
         cls,
@@ -176,26 +282,7 @@ class AnveshanPublicRepositoryService:
             )
             if sup is None:
                 raise PhdNotFoundError("Faculty Researcher / Supervisor not found.")
-            resolved_type = sup.faculty_category or target_type
-            existing = cls._find_supervisor_public_row(db, sup.id)
-            if existing is not None:
-                existing.target_type = resolved_type
-                if not existing.public_slug:
-                    existing.public_slug = build_public_slug(sup.full_name, sup.id)
-                return existing, sup.full_name
-            row = AnveshanPublicProfile(
-                id=uuid.uuid4(),
-                target_type=resolved_type,
-                supervisor_id=sup.id,
-                public_slug=build_public_slug(sup.full_name, sup.id),
-                public_photo_url=sup.photo_url,
-                academic_qualifications=sup.academic_qualifications,
-                research_interests=sup.research_interests,
-                research_expertise=sup.research_expertise,
-                is_public_visible=False,
-            )
-            db.add(row)
-            db.flush()
+            row = cls.ensure_supervisor_public_profile(db, sup)
             return row, sup.full_name
 
         bundle = AnveshanScholarService._find_bundle(db, target_id)
@@ -256,6 +343,7 @@ class AnveshanPublicRepositoryService:
             default_exp = None
 
         if row is None:
+            is_sup_target = resolved_type in ("SUPERVISOR", "FACULTY_RESEARCHER")
             return ManagerPublicSettingsOut(
                 target_type=resolved_type,  # type: ignore[arg-type]
                 target_id=str(target_id),
@@ -265,7 +353,16 @@ class AnveshanPublicRepositoryService:
                 academic_qualifications=default_qual,
                 research_interests=default_int,
                 research_expertise=default_exp,
-                is_public_visible=False,
+                is_public_visible=is_sup_target,
+                is_photo_public=is_sup_target,
+                is_qualifications_public=is_sup_target,
+                is_interests_public=is_sup_target,
+                is_achievements_public=is_sup_target,
+                is_identifiers_public=True,
+                is_projects_public=is_sup_target,
+                is_ip_public=is_sup_target,
+                is_awards_public=is_sup_target,
+                is_historical_scholars_public=is_sup_target,
             )
 
         detail = (
@@ -320,11 +417,30 @@ class AnveshanPublicRepositoryService:
                 "Only SHODHSETU Research Managers may configure public directory visibility."
             )
 
+        fields = payload.model_fields_set
+        if target_type in ("SUPERVISOR", "FACULTY_RESEARCHER"):
+            sup_auto_public_flags = (
+                "is_public_visible",
+                "is_photo_public",
+                "is_qualifications_public",
+                "is_interests_public",
+                "is_achievements_public",
+                "is_identifiers_public",
+                "is_projects_public",
+                "is_ip_public",
+                "is_awards_public",
+                "is_historical_scholars_public",
+            )
+            if any(f in fields and getattr(payload, f) is False for f in sup_auto_public_flags):
+                raise PhdValidationError(
+                    "Supervisor and Faculty Researcher profiles and eligible sections are automatically "
+                    "public and cannot be set to private. Use administrative suspension to deactivate a profile."
+                )
+
         row, display_name = cls._get_or_create_public_row(
             db, target_type=target_type, target_id=target_id
         )
         prev_visible = bool(row.is_public_visible)
-        fields = payload.model_fields_set
         detail: Optional[AnveshanSupervisorProfileDetail] = None
         if target_type in ("SUPERVISOR", "FACULTY_RESEARCHER"):
             detail = db.scalar(
@@ -446,13 +562,17 @@ class AnveshanPublicRepositoryService:
 
     @staticmethod
     def _is_scopus_publicly_permitted(prof: Optional[AnveshanScopusProfile]) -> bool:
-        return bool(
+        if not (
             settings.SCOPUS_ALLOW_PUBLIC_DISPLAY
             and prof is not None
             and prof.verification_status == ScopusVerificationStatus.VERIFIED.value
             and prof.verified_scopus_id
-            and prof.is_public_enabled
-        )
+        ):
+            return False
+        # Supervisor/Faculty Researcher verified Scopus profiles are automatically public.
+        if getattr(prof, "supervisor_id", None) is not None:
+            return True
+        return bool(prof.is_public_enabled)
 
     @staticmethod
     def _collect_samiksha_published(
@@ -569,10 +689,20 @@ class AnveshanPublicRepositoryService:
         if not any(pp.is_public_visible for pp in public_rows.values()):
             return []
 
+        all_sups = list(db.scalars(select(PhdSupervisor)).all())
+        sup_user_ids = {s.user_id for s in all_sups if s.user_id is not None}
+        user_by_id: Dict[uuid.UUID, User] = (
+            {
+                u.id: u
+                for u in db.scalars(select(User).where(User.id.in_(sup_user_ids))).all()
+            }
+            if sup_user_ids
+            else {}
+        )
         supervisors = [
             s
-            for s in db.scalars(select(PhdSupervisor)).all()
-            if s.is_active
+            for s in all_sups
+            if cls.is_supervisor_publicly_active(db, s, user_by_id=user_by_id)
             and (
                 not faculty_category
                 or faculty_category == "ALL"
@@ -629,8 +759,8 @@ class AnveshanPublicRepositoryService:
                             subj_name,
                             rc_name,
                             campus_name,
-                            pub.research_interests if pub.is_interests_public else None,
-                            pub.research_expertise if pub.is_interests_public else None,
+                            pub.research_interests,
+                            pub.research_expertise,
                             sc_prof.verified_scopus_id if scopus_ok and sc_prof else None,
                             " ".join(sc_prof.scopus_subject_areas or []) if scopus_ok and sc_prof else None,
                         ],
@@ -646,7 +776,7 @@ class AnveshanPublicRepositoryService:
                     slug=slug,
                     faculty_category=(sup.faculty_category or "SUPERVISOR"),  # type: ignore[arg-type]
                     full_name=sup.full_name,
-                    photo_url=(sup.photo_url or pub.public_photo_url) if pub.is_photo_public else None,
+                    photo_url=sup.photo_url or pub.public_photo_url,
                     designation=sup.designation,
                     department_or_subject=subj_name,
                     campus_or_college=campus_name,
@@ -728,7 +858,7 @@ class AnveshanPublicRepositoryService:
             (
                 s
                 for s in db.scalars(select(PhdSupervisor)).all()
-                if s.id == matched_pub.supervisor_id and s.is_active
+                if s.id == matched_pub.supervisor_id and cls.is_supervisor_publicly_active(db, s)
             ),
             None,
         )
@@ -1111,18 +1241,18 @@ class AnveshanPublicRepositoryService:
         cv_target_ver_id = (
             (cv_doc.current_approved_version_id or cv_doc.latest_version_id) if cv_doc else None
         )
-        cv_approved_ver = (
+        cv_candidate_ver = (
             db.scalar(
                 select(AnveshanSupervisorDocumentVersion).where(
                     AnveshanSupervisorDocumentVersion.id == cv_target_ver_id,
                     AnveshanSupervisorDocumentVersion.is_deleted.is_(False),
                     AnveshanSupervisorDocumentVersion.is_archived.is_(False),
-                    AnveshanSupervisorDocumentVersion.review_status != SupervisorDocumentReviewStatus.REJECTED.value,
                 )
             )
             if cv_target_ver_id
             else None
         )
+        cv_approved_ver = cv_candidate_ver if is_cv_version_publicly_verified(cv_candidate_ver) else None
 
         yearly_trends = []
         annual_cites_ok = False
@@ -1147,11 +1277,7 @@ class AnveshanPublicRepositoryService:
             slug=matched_pub.public_slug or build_public_slug(sup.full_name, sup.id),
             faculty_category=(sup.faculty_category or "SUPERVISOR"),  # type: ignore[arg-type]
             full_name=sup.full_name,
-            photo_url=(
-                (sup.photo_url or matched_pub.public_photo_url)
-                if matched_pub.is_photo_public
-                else None
-            ),
+            photo_url=sup.photo_url or matched_pub.public_photo_url,
             designation=sup.designation,
             department_or_subject=subj.name if subj else None,
             campus_or_college=sup.campus_or_college or (rc.city_or_campus if rc else None),
@@ -1247,7 +1373,7 @@ class AnveshanPublicRepositoryService:
             annual_citations_available=annual_cites_ok,
             metric_snapshots=metric_snapshots,
             google_scholar_metrics=cls._get_public_google_scholar_metrics(
-                db, sup.id, is_identifiers_public=bool(detail.is_identifiers_public if detail else True)
+                db, sup.id, is_identifiers_public=True
             ),
         )
 
@@ -1810,7 +1936,6 @@ class AnveshanPublicRepositoryService:
             for sp in db.scalars(
                 select(AnveshanScopusProfile).where(
                     AnveshanScopusProfile.verification_status == "VERIFIED",
-                    AnveshanScopusProfile.is_public_enabled.is_(True),
                 )
             ).all()
             if cls._is_scopus_publicly_permitted(sp)

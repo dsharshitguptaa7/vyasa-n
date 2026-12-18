@@ -97,26 +97,6 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
     }
   };
 
-  const handlePhotoVisibilityToggle = async () => {
-    if (!photoDoc) return;
-    setBusyKey('photo-vis');
-    setError(null);
-    setFeedback(null);
-    try {
-      const updated = await anveshanService.setSupervisorPhotoVisibility(!photoDoc.is_photo_public);
-      setPhotoDoc(updated);
-      setFeedback(
-        updated.is_photo_public
-          ? 'Profile photograph is now enabled for public display (when your public profile is enabled).'
-          : 'Profile photograph is now hidden from public display.',
-      );
-    } catch (err) {
-      setError(extractErr(err, 'Failed to update photograph visibility.'));
-    } finally {
-      setBusyKey(null);
-    }
-  };
-
   const handleCvUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cvFile) {
@@ -258,7 +238,7 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
           </div>
           {photoDoc && (
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-              {photoDoc.is_photo_public ? 'Publicly Enabled' : 'Private Only'}
+              Publicly Visible (Automatic Policy)
             </span>
           )}
         </div>
@@ -274,17 +254,6 @@ export const SupervisorDocumentsWorkspace: React.FC = () => {
               className="sr-only"
             />
           </label>
-
-          {photoDoc && (
-            <button
-              type="button"
-              disabled={busyKey === 'photo-vis'}
-              onClick={handlePhotoVisibilityToggle}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {photoDoc.is_photo_public ? 'Hide Photo from Public Profile' : 'Show Photo on Public Profile'}
-            </button>
-          )}
         </div>
 
         {photoDoc?.latest_version && (

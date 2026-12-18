@@ -517,12 +517,18 @@ class AnveshanBulkImportService:
                     ManagerScopusLinkRequest(
                         scopus_author_id=payload["scopus_author_id"],
                         verify_immediately=False,
-                        is_public_enabled=False,
+                        is_public_enabled=True,
                     ),
                     actor,
                     audit_meta,
                     commit=False,
                 )
+
+            from app.modules.anveshan.services.public_repository_service import (
+                AnveshanPublicRepositoryService,
+            )
+
+            AnveshanPublicRepositoryService.ensure_supervisor_public_profile(db, sup)
 
             db.flush()
             return sup.id, sup.id, False

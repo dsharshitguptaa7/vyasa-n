@@ -254,7 +254,7 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
         label: 'CV & Documents',
         icon: 'cv',
         description: 'Public Academic Curriculum Vitae (PDF).',
-        available: Boolean(profile.has_public_cv),
+        available: true,
       },
     ];
   }, [profile, reviews.length]);
@@ -1253,8 +1253,8 @@ export const AnveshanPublicSupervisorPortfolioView: React.FC<
                     );
                   })() : (
                     <EmptyState
-                      title="No public CV available"
-                      description="This supervisor has not uploaded an Academic CV yet."
+                      title="System-Generated PII-Safe Academic CV Available"
+                      description="Use the Download Generated Academic CV (PDF) button below to download the institutionally formatted, PII-safe Academic CV."
                     />
                   )}
                   <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'flex-end' }}>

@@ -58,6 +58,19 @@ class SupervisorDocumentReviewStatus(str, PyEnum):
 VALID_VAULT_CATEGORIES = {c.value for c in SupervisorVaultCategory}
 VALID_DOCUMENT_KINDS = {k.value for k in SupervisorDocumentKind}
 VALID_REVIEW_STATUSES = {s.value for s in SupervisorDocumentReviewStatus}
+PII_VERIFIED_GENERATED_CV_MARKER = "[PII_VERIFIED_GENERATED_CV]"
+
+
+def is_cv_version_publicly_verified(
+    ver: Optional["AnveshanSupervisorDocumentVersion"],
+) -> bool:
+    """Only system-generated PII-safe Academic CVs (explicitly marked) are publicly downloadable."""
+    if ver is None or ver.is_deleted or ver.is_archived:
+        return False
+    if ver.review_status != SupervisorDocumentReviewStatus.APPROVED.value:
+        return False
+    comment = (ver.review_comment or "").strip()
+    return comment.startswith(PII_VERIFIED_GENERATED_CV_MARKER)
 
 
 class AnveshanSupervisorDocument(Base):

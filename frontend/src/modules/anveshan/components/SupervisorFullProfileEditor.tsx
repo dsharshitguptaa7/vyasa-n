@@ -1262,25 +1262,8 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                     >
                       {ws.has_photo ? 'Replace Photograph' : 'Upload Photograph'}
                     </button>
-                    {ws.has_photo && (
-                      <button
-                        type="button"
-                        className="vyasa-btn vyasa-btn--outline vyasa-btn--sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void runAction(
-                            () => anveshanService.setEditorPhotoVisibility(csrfToken, !ws.is_photo_public),
-                            !ws.is_photo_public
-                              ? 'Profile photograph is now visible on your public profile.'
-                              : 'Profile photograph is now hidden from your public profile.'
-                          )
-                        }
-                      >
-                        {ws.is_photo_public ? 'Hide Photo on Public Profile' : 'Show Photo on Public Profile'}
-                      </button>
-                    )}
-                    <span className="text-[11px] text-slate-500">
-                      Public visibility: {ws.is_photo_public ? 'Public' : 'Private'}
+                    <span className="text-[11px] text-emerald-700 font-medium">
+                      Public visibility: Public (Automatic Policy)
                     </span>
                   </div>
                 </div>

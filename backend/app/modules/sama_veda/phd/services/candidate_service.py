@@ -888,6 +888,12 @@ class PhdRegistryService:
         db.add(sup)
         db.flush()
 
+        from app.modules.anveshan.services.public_repository_service import (
+            AnveshanPublicRepositoryService,
+        )
+
+        AnveshanPublicRepositoryService.ensure_supervisor_public_profile(db, sup)
+
         if effective_sup is not None:
             from app.modules.anveshan.models import AnveshanSuperannuationOverrideHistory
 

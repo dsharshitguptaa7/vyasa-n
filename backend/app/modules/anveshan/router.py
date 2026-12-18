@@ -1728,6 +1728,7 @@ def publish_authenticated_supervisor_generated_cv(
         filename,
         notes,
         get_request_audit_meta(request),
+        is_system_generated_pii_safe=True,
     )
     return ApiResponse(
         success=True,
@@ -2916,6 +2917,7 @@ def publish_public_profile_editor_generated_cv(
             raw_bytes=pdf_bytes,
             filename=filename,
             audit_meta=get_request_audit_meta(request),
+            is_system_generated_pii_safe=True,
         )
     )
     return ApiResponse(

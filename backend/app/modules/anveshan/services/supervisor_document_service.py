@@ -36,9 +36,11 @@ from app.modules.anveshan.dependencies import SupervisorActorContext
 from app.modules.anveshan.document_models import (
     AnveshanSupervisorDocument,
     AnveshanSupervisorDocumentVersion,
+    PII_VERIFIED_GENERATED_CV_MARKER,
     SupervisorDocumentKind,
     SupervisorDocumentReviewStatus,
     VALID_VAULT_CATEGORIES,
+    is_cv_version_publicly_verified,
 )
 from app.modules.anveshan.document_schemas import (
     ManagerDocumentReviewQueueItemOut,
@@ -277,23 +279,11 @@ class SupervisorDocumentService:
     def _get_or_create_public_profile(
         cls, db: Session, sup: PhdSupervisor
     ) -> AnveshanPublicProfile:
-        pub = cls._get_public_profile(db, sup.id)
-        if pub is not None:
-            return pub
-        cat = (sup.faculty_category or "SUPERVISOR").upper()
-        if cat not in ("SUPERVISOR", "FACULTY_RESEARCHER"):
-            cat = "SUPERVISOR"
-        pub = AnveshanPublicProfile(
-            id=uuid.uuid4(),
-            target_type=cat,
-            supervisor_id=sup.id,
-            is_public_visible=False,
-            is_photo_public=False,
-            public_photo_url=sup.photo_url,
+        from app.modules.anveshan.services.public_repository_service import (
+            AnveshanPublicRepositoryService,
         )
-        db.add(pub)
-        db.flush()
-        return pub
+
+        return AnveshanPublicRepositoryService.ensure_supervisor_public_profile(db, sup)
 
     @classmethod
     def _serialize_document(
@@ -429,7 +419,8 @@ class SupervisorDocumentService:
                     document_kind=SupervisorDocumentKind.PROFILE_PHOTO.value,
                     category=SupervisorDocumentKind.PROFILE_PHOTO.value,
                     title="Profile Photograph",
-                    is_public_opted_in=False,
+                    is_public_opted_in=True,
+                    public_opted_in_at=now,
                     is_archived=False,
                 )
                 db.add(doc)
@@ -473,6 +464,8 @@ class SupervisorDocumentService:
 
             doc.latest_version_id = ver.id
             doc.current_approved_version_id = ver.id
+            doc.is_public_opted_in = True
+            doc.public_opted_in_at = now
             db.add(doc)
 
             photo_url = f"/api/modules/anveshan/public/supervisors/{sup.id}/photo?v={ver.version_number}"
@@ -481,6 +474,7 @@ class SupervisorDocumentService:
 
             pub = cls._get_or_create_public_profile(db, sup)
             pub.public_photo_url = photo_url
+            pub.is_photo_public = True
             db.add(pub)
             db.flush()
 
@@ -606,7 +600,7 @@ class SupervisorDocumentService:
         cls, db: Session, id_or_slug: str
     ) -> Tuple[bytes, str, str]:
         sup, pub = cls._resolve_public_supervisor(db, id_or_slug)
-        if not pub.is_public_visible or not pub.is_photo_public:
+        if not pub.is_public_visible:
             raise PhdNotFoundError("Public profile photograph is not enabled.")
 
         doc = db.scalar(
@@ -643,6 +637,8 @@ class SupervisorDocumentService:
         filename: Optional[str],
         notes: Optional[str],
         audit_meta: RequestAuditMeta,
+        *,
+        is_system_generated_pii_safe: bool = False,
     ) -> SupervisorDocumentOut:
         validate_pdf_structure(raw_bytes, filename)
         sup = sup_actor.supervisor
@@ -678,8 +674,8 @@ class SupervisorDocumentService:
                     category=SupervisorDocumentKind.ACADEMIC_CV.value,
                     title="Academic CV",
                     description=notes,
-                    is_public_opted_in=True,
-                    public_opted_in_at=now,
+                    is_public_opted_in=bool(is_system_generated_pii_safe),
+                    public_opted_in_at=now if is_system_generated_pii_safe else None,
                     is_archived=False,
                 )
                 db.add(doc)
@@ -694,11 +690,17 @@ class SupervisorDocumentService:
                     ).all()
                 )
                 next_ver = (existing_vers[0].version_number + 1) if existing_vers else 1
-                for prev in existing_vers:
-                    if not prev.is_deleted and prev.review_status == SupervisorDocumentReviewStatus.APPROVED.value:
-                        prev.review_status = SupervisorDocumentReviewStatus.SUPERSEDED.value
-                        db.add(prev)
+                if is_system_generated_pii_safe:
+                    for prev in existing_vers:
+                        if not prev.is_deleted and prev.review_status == SupervisorDocumentReviewStatus.APPROVED.value:
+                            prev.review_status = SupervisorDocumentReviewStatus.SUPERSEDED.value
+                            db.add(prev)
 
+            ver_comment = (
+                f"{PII_VERIFIED_GENERATED_CV_MARKER} {notes or 'System-generated PII-safe Academic CV.'}"
+                if is_system_generated_pii_safe
+                else (notes or "Uploaded Academic CV (restricted pending PII verification).")
+            )
             ver = AnveshanSupervisorDocumentVersion(
                 id=uuid.uuid4(),
                 document_id=doc.id,
@@ -710,20 +712,25 @@ class SupervisorDocumentService:
                 detected_mime_type="application/pdf",
                 file_size_bytes=saved.file_size_bytes,
                 sha256_checksum=saved.sha256_checksum,
-                review_status=SupervisorDocumentReviewStatus.APPROVED.value,
+                review_status=(
+                    SupervisorDocumentReviewStatus.APPROVED.value
+                    if is_system_generated_pii_safe
+                    else SupervisorDocumentReviewStatus.UPLOADED.value
+                ),
                 uploaded_by_user_id=sup_actor.user_id,
                 submitted_at=now,
-                reviewed_by_user_id=sup_actor.user_id,
-                reviewed_at=now,
-                review_comment=notes or "Direct Supervisor CV upload (Always Public policy).",
+                reviewed_by_user_id=sup_actor.user_id if is_system_generated_pii_safe else None,
+                reviewed_at=now if is_system_generated_pii_safe else None,
+                review_comment=ver_comment,
             )
             db.add(ver)
             db.flush()
 
             doc.latest_version_id = ver.id
-            doc.current_approved_version_id = ver.id
-            doc.is_public_opted_in = True
-            doc.public_opted_in_at = now
+            if is_system_generated_pii_safe:
+                doc.current_approved_version_id = ver.id
+                doc.is_public_opted_in = True
+                doc.public_opted_in_at = now
             db.add(doc)
 
             pub = cls._get_or_create_public_profile(db, sup)
@@ -946,7 +953,7 @@ class SupervisorDocumentService:
                 AnveshanSupervisorDocumentVersion.is_archived.is_(False),
             )
         )
-        if ver is None or ver.review_status == SupervisorDocumentReviewStatus.REJECTED.value:
+        if not is_cv_version_publicly_verified(ver):
             raise PhdNotFoundError("Public Academic CV is not available.")
         return cls._read_storage_bytes(ver)
 
@@ -1567,6 +1574,12 @@ class SupervisorDocumentService:
                 )
 
         if sup is None or pub is None:
+            raise PhdNotFoundError("Public Supervisor profile not found.")
+        from app.modules.anveshan.services.public_repository_service import (
+            AnveshanPublicRepositoryService,
+        )
+
+        if not AnveshanPublicRepositoryService.is_supervisor_publicly_active(db, sup):
             raise PhdNotFoundError("Public Supervisor profile not found.")
         return sup, pub
 

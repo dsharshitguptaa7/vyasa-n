@@ -1157,7 +1157,8 @@ class SupervisorProfileExtendedService:
                     document_kind=SupervisorDocumentKind.PROFILE_PHOTO.value,
                     category=SupervisorDocumentKind.PROFILE_PHOTO.value,
                     title="Profile Photograph",
-                    is_public_opted_in=False,
+                    is_public_opted_in=True,
+                    public_opted_in_at=now,
                     is_archived=False,
                 )
                 db.add(doc)
@@ -1194,15 +1195,16 @@ class SupervisorProfileExtendedService:
             db.flush()
             doc.latest_version_id = ver.id
             doc.current_approved_version_id = ver.id
+            doc.is_public_opted_in = True
+            doc.public_opted_in_at = now
 
             photo_url = f"/api/modules/anveshan/public/supervisors/{sup.id}/photo?v={next_num}"
             sup.photo_url = photo_url
             db.add(sup)
 
-            pub, _ = AnveshanPublicRepositoryService._get_or_create_public_row(
-                db, target_type=(sup.faculty_category or "SUPERVISOR"), target_id=sup.id
-            )
+            pub, _ = cls._ensure_supervisor_self_published(db, sup)
             pub.public_photo_url = photo_url
+            pub.is_photo_public = True
 
             _audit_profile_key_event(
                 db,
@@ -1344,6 +1346,7 @@ class SupervisorProfileExtendedService:
         raw_bytes: bytes,
         filename: Optional[str],
         audit_meta: RequestAuditMeta,
+        is_system_generated_pii_safe: bool = False,
     ) -> SupervisorFullEditorWorkspaceOut:
         sup, _, exp_dt = SupervisorProfileKeyService.authenticate_edit_session(
             db, session_token=session_token, csrf_header=csrf_header
@@ -1366,14 +1369,16 @@ class SupervisorProfileExtendedService:
                     AnveshanSupervisorDocument.is_archived.is_(False),
                 )
             )
+            from app.modules.anveshan.document_models import PII_VERIFIED_GENERATED_CV_MARKER
+
             if not doc:
                 doc = AnveshanSupervisorDocument(
                     supervisor_id=sup.id,
                     document_kind=SupervisorDocumentKind.ACADEMIC_CV.value,
                     category=SupervisorDocumentKind.ACADEMIC_CV.value,
                     title="Academic CV",
-                    is_public_opted_in=True,
-                    public_opted_in_at=now,
+                    is_public_opted_in=bool(is_system_generated_pii_safe),
+                    public_opted_in_at=now if is_system_generated_pii_safe else None,
                     is_archived=False,
                 )
                 db.add(doc)
@@ -1385,10 +1390,11 @@ class SupervisorProfileExtendedService:
                 )
             ).all()
             next_num = max((v.version_number for v in existing_vers), default=0) + 1
-            for ev in existing_vers:
-                if not ev.is_deleted and ev.review_status == SupervisorDocumentReviewStatus.APPROVED.value:
-                    ev.review_status = SupervisorDocumentReviewStatus.SUPERSEDED.value
-                    db.add(ev)
+            if is_system_generated_pii_safe:
+                for ev in existing_vers:
+                    if not ev.is_deleted and ev.review_status == SupervisorDocumentReviewStatus.APPROVED.value:
+                        ev.review_status = SupervisorDocumentReviewStatus.SUPERSEDED.value
+                        db.add(ev)
 
             ver = AnveshanSupervisorDocumentVersion(
                 document_id=doc.id,
@@ -1400,19 +1406,28 @@ class SupervisorProfileExtendedService:
                 detected_mime_type="application/pdf",
                 file_size_bytes=len(raw_bytes),
                 sha256_checksum=hashlib.sha256(raw_bytes).hexdigest(),
-                review_status=SupervisorDocumentReviewStatus.APPROVED.value,
+                review_status=(
+                    SupervisorDocumentReviewStatus.APPROVED.value
+                    if is_system_generated_pii_safe
+                    else SupervisorDocumentReviewStatus.UPLOADED.value
+                ),
                 uploaded_by_user_id=sup.user_id,
                 submitted_at=now,
-                reviewed_by_user_id=sup.user_id,
-                reviewed_at=now,
-                review_comment="Direct Supervisor CV upload (Always Public policy).",
+                reviewed_by_user_id=sup.user_id if is_system_generated_pii_safe else None,
+                reviewed_at=now if is_system_generated_pii_safe else None,
+                review_comment=(
+                    f"{PII_VERIFIED_GENERATED_CV_MARKER} System-generated PII-safe Academic CV."
+                    if is_system_generated_pii_safe
+                    else "Uploaded Academic CV (restricted pending PII verification)."
+                ),
             )
             db.add(ver)
             db.flush()
             doc.latest_version_id = ver.id
-            doc.current_approved_version_id = ver.id
-            doc.is_public_opted_in = True
-            doc.public_opted_in_at = now
+            if is_system_generated_pii_safe:
+                doc.current_approved_version_id = ver.id
+                doc.is_public_opted_in = True
+                doc.public_opted_in_at = now
             cls._ensure_supervisor_self_published(db, sup)
 
             _audit_profile_key_event(

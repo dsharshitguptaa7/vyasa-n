@@ -1744,7 +1744,7 @@ class AnveshanScopusService:
         is_pub = (
             prof.verification_status == ScopusVerificationStatus.VERIFIED.value
             and bool(prof.verified_scopus_id)
-            and bool(prof.is_public_enabled)
+            and (bool(prof.is_public_enabled) or getattr(prof, "supervisor_id", None) is not None)
             and bool(settings.SCOPUS_ALLOW_PUBLIC_DISPLAY)
         )
         return ScholarScopusSummaryOut(
@@ -2130,17 +2130,14 @@ class AnveshanScopusService:
         verified_by_key: Dict[str, AnveshanScopusProfile] = {}
         verified_by_sup: Dict[uuid.UUID, AnveshanScopusProfile] = {}
         for p in profiles:
-            if (
-                p.verification_status == ScopusVerificationStatus.VERIFIED.value
-                and p.verified_scopus_id
-                and p.is_public_enabled
-            ):
-                if p.applicant_profile_id:
-                    verified_by_key[f"ap:{p.applicant_profile_id}"] = p
-                if p.phd_candidate_id:
-                    verified_by_key[f"cand:{p.phd_candidate_id}"] = p
-                if p.user_id:
-                    verified_by_key[f"u:{p.user_id}"] = p
+            if p.verification_status == ScopusVerificationStatus.VERIFIED.value and p.verified_scopus_id:
+                if p.is_public_enabled:
+                    if p.applicant_profile_id:
+                        verified_by_key[f"ap:{p.applicant_profile_id}"] = p
+                    if p.phd_candidate_id:
+                        verified_by_key[f"cand:{p.phd_candidate_id}"] = p
+                    if p.user_id:
+                        verified_by_key[f"u:{p.user_id}"] = p
                 if p.supervisor_id:
                     verified_by_sup[p.supervisor_id] = p
 
@@ -2239,6 +2236,12 @@ class AnveshanScopusService:
             sup = supervisors.get(sup_id)
             if sup is None:
                 continue
+            from app.modules.anveshan.services.public_repository_service import (
+                AnveshanPublicRepositoryService,
+            )
+
+            if not AnveshanPublicRepositoryService.is_supervisor_publicly_active(db, sup):
+                continue
             rc = centres.get(sup.research_centre_id) if sup.research_centre_id else None
             subj = subjects.get(sup.subject_id) if sup.subject_id else None
             subj_label = subj.name if subj else None
@@ -2321,11 +2324,15 @@ class AnveshanScopusService:
                 ),
                 None,
             )
+            from app.modules.anveshan.services.public_repository_service import (
+                AnveshanPublicRepositoryService,
+            )
+
             if (
                 sup_prof is None
                 or sup_prof.verification_status != ScopusVerificationStatus.VERIFIED.value
                 or not sup_prof.verified_scopus_id
-                or not sup_prof.is_public_enabled
+                or not AnveshanPublicRepositoryService.is_supervisor_publicly_active(db, sup)
                 or (sup_pub is not None and not sup_pub.is_public_visible)
             ):
                 raise PhdNotFoundError("Verified public researcher profile not found.")
@@ -2606,6 +2613,12 @@ class AnveshanScopusService:
         for sup_id, scholar_set in sup_scholar_sets.items():
             sup = supervisors.get(sup_id)
             if sup is None:
+                continue
+            from app.modules.anveshan.services.public_repository_service import (
+                AnveshanPublicRepositoryService,
+            )
+
+            if not AnveshanPublicRepositoryService.is_supervisor_publicly_active(db, sup):
                 continue
             rc = centres.get(sup.research_centre_id) if sup.research_centre_id else None
             p_set = sup_pub_sets.get(sup_id, set())

@@ -201,13 +201,13 @@ class AnveshanScholarSupervision(Base):
 
 class AnveshanPublicProfile(Base):
     """
-    Manager-controlled public visibility & approved showcase metadata for canonical
-    Supervisor (`sama_phd_supervisors`) and Research Scholar (`applicant_profiles` /
-    `sama_phd_candidates`) entities.
+    Public visibility & showcase metadata for canonical Supervisor (`sama_phd_supervisors`)
+    and Research Scholar (`applicant_profiles` / `sama_phd_candidates`) entities.
 
-    Public visibility defaults strictly to `False` until reviewed and enabled by
-    an authorized Research Manager. Private contact details, DOB, internal notes,
-    and unverified Scopus IDs are never exposed publicly.
+    Supervisor (`SUPERVISOR`, `FACULTY_RESEARCHER`) profiles are automatically public upon
+    creation. Research Scholar (`SCHOLAR`) profiles remain manager-controlled (`False` by
+    default). Private contact details, DOB, internal notes, and unverified Scopus IDs are
+    never exposed publicly.
     """
 
     __tablename__ = "anveshan_public_profiles"

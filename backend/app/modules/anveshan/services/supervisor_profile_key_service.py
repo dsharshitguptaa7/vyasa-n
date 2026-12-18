@@ -534,6 +534,12 @@ class SupervisorProfileKeyService:
             sup = sup_by_id.get(pub.supervisor_id)
             if not sup:
                 continue
+            from app.modules.anveshan.services.public_repository_service import (
+                AnveshanPublicRepositoryService,
+            )
+
+            if not AnveshanPublicRepositoryService.is_supervisor_publicly_active(db, sup):
+                continue
             slug = pub.public_slug or build_public_slug(sup.full_name, sup.id)
             if (parsed_uuid and sup.id == parsed_uuid) or slug == target:
                 return sup
