@@ -757,3 +757,234 @@
   gap: 0.75rem;
   align-items: end;
 }
+
+/* Supervisor Distribution by Research Centre */
+.phd-dist-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.phd-dist-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.phd-dist-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--vyasa-surface-warm, #fdfbf7);
+  border: 1px solid var(--vyasa-border-subtle, #ede7de);
+  border-radius: 8px;
+}
+
+.phd-dist-stat-label {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.phd-dist-stat-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--vyasa-primary, #0f2b48);
+  line-height: 1.2;
+}
+
+.phd-dist-selected-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: #fdfbf7;
+  border: 1px solid var(--vyasa-gold, #b2811a);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--vyasa-primary, #0f2b48);
+}
+
+.phd-dist-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.phd-dist-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.phd-dist-segmented,
+.phd-dist-filter-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.phd-dist-seg-btn {
+  padding: 0.28rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--vyasa-border, #e3dcd1);
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.phd-dist-seg-btn:hover {
+  background: #fdfbf7;
+  border-color: var(--vyasa-primary, #0f2b48);
+}
+
+.phd-dist-seg-btn.is-active {
+  background: var(--vyasa-primary, #0f2b48);
+  border-color: var(--vyasa-primary, #0f2b48);
+  color: #ffffff;
+}
+
+.phd-dist-seg-btn:focus-visible,
+.phd-dist-collapse-btn:focus-visible,
+.phd-chart-bar-btn:focus-visible {
+  outline: 2px solid var(--vyasa-gold, #b2811a);
+  outline-offset: 2px;
+}
+
+.phd-dist-collapse-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--vyasa-border, #e3dcd1);
+  background: var(--vyasa-surface-warm, #fdfbf7);
+  color: var(--vyasa-primary, #0f2b48);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.phd-dist-collapse-btn:hover {
+  border-color: var(--vyasa-primary, #0f2b48);
+}
+
+.phd-dist-collapse-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.phd-dist-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.phd-dist-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.phd-dist-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.phd-dist-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.phd-dist-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--vyasa-border-subtle, #ede7de);
+}
+
+.phd-dist-page-range {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.phd-dist-page-actions {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+@media (max-width: 640px) {
+  .phd-dist-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phd-dist-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Centre Coverage & Assignment Highlights refinements */
+.phd-coverage-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--vyasa-surface-warm, #fdfbf7);
+  border: 1px solid var(--vyasa-border-subtle, #ede7de);
+  border-radius: 8px;
+}
+
+.phd-highlight-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.phd-highlight-name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.phd-highlight-name:hover {
+  text-decoration: underline;
+}
+
+.phd-highlight-sub {
+  font-size: 0.76rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phd-highlight-row--muted {
+  background: #fffaf5;
+  border-color: #fde6c4;
+}

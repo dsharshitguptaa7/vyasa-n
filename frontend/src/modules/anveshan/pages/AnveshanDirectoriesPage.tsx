@@ -373,6 +373,7 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
           supervisors={enrichedSupervisors}
           activeChartCentreId={chartSelectedCentreId}
           onSelectCentreFromChart={handleSelectCentreFromChart}
+          onClearSelectedCentre={() => setChartSelectedCentreId('')}
           onFilterZeroSupervisorCentres={handleFilterZeroSupervisorCentres}
         />
 
