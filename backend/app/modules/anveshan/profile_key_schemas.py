@@ -80,6 +80,8 @@ class PublicProfileEditStateOut(BaseModel):
     research_achievements: Optional[str] = None
     subject_id: Optional[uuid.UUID] = None
     subject_name: Optional[str] = None
+    subject_ids: List[uuid.UUID] = Field(default_factory=list)
+    subject_names: List[str] = Field(default_factory=list)
     research_centre_id: Optional[uuid.UUID] = None
     research_centre_name: Optional[str] = None
     subjects: List[PublicProfileOptionItemOut] = Field(default_factory=list)
@@ -102,6 +104,7 @@ class PublicProfileDirectUpdateRequest(BaseModel):
     public_bio: Optional[str] = Field(default=None, max_length=4000)
     research_achievements: Optional[str] = Field(default=None, max_length=4000)
     subject_id: Optional[uuid.UUID] = None
+    subject_ids: Optional[List[uuid.UUID]] = None
     research_centre_id: Optional[uuid.UUID] = None
 
     @field_validator(

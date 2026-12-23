@@ -354,6 +354,8 @@ class UnifiedResearcherItemOut(BaseModel):
     record_source: Optional[Literal["APPLICANT_PROFILE", "LINKED", "PHD_TRACKING", "MANUAL"]] = None
     designation_or_status: Optional[str] = None
     department_or_subject: Optional[str] = None
+    subject_ids: List[str] = Field(default_factory=list)
+    subject_names: List[str] = Field(default_factory=list)
     research_centre_id: Optional[str] = None
     research_centre_name: Optional[str] = None
     campus_or_college: Optional[str] = None

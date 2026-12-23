@@ -509,6 +509,9 @@ export const AnveshanBulkImportPage: React.FC = () => {
                         Identifier
                       </th>
                       <th style={{ padding: '0.5rem', borderBottom: '1px solid #e2e8f0' }}>
+                        Subjects
+                      </th>
+                      <th style={{ padding: '0.5rem', borderBottom: '1px solid #e2e8f0' }}>
                         Status
                       </th>
                       <th style={{ padding: '0.5rem', borderBottom: '1px solid #e2e8f0' }}>
@@ -535,6 +538,40 @@ export const AnveshanBulkImportPage: React.FC = () => {
                         </td>
                         <td style={{ padding: '0.5rem', borderBottom: '1px solid #f1f5f9' }}>
                           {row.primary_identifier || '—'}
+                        </td>
+                        <td style={{ padding: '0.5rem', borderBottom: '1px solid #f1f5f9' }}>
+                          {row.subject_names && row.subject_names.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#475569' }}>
+                                <span>
+                                  {row.subject_count ?? row.subject_names.length} subject
+                                  {(row.subject_count ?? row.subject_names.length) === 1 ? '' : 's'}
+                                </span>
+                                {row.subject_mode && row.subject_mode !== 'CREATE' && (
+                                  <Badge variant="neutral" size="sm">
+                                    {row.subject_mode}
+                                  </Badge>
+                                )}
+                              </div>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                                {row.subject_names.map((sn) => {
+                                  const isPrimary = sn === row.primary_subject_name;
+                                  return (
+                                    <Badge
+                                      key={sn}
+                                      variant={isPrimary ? 'primary' : 'neutral'}
+                                      size="sm"
+                                    >
+                                      {sn}
+                                      {isPrimary ? ' (Primary)' : ''}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td style={{ padding: '0.5rem', borderBottom: '1px solid #f1f5f9' }}>
                           <Badge

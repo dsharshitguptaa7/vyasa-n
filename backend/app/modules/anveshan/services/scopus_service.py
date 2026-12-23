@@ -2243,12 +2243,17 @@ class AnveshanScopusService:
             if not AnveshanPublicRepositoryService.is_supervisor_publicly_active(db, sup):
                 continue
             rc = centres.get(sup.research_centre_id) if sup.research_centre_id else None
-            subj = subjects.get(sup.subject_id) if sup.subject_id else None
-            subj_label = subj.name if subj else None
+            from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                batch_load_supervisor_subjects,
+            )
+            sup_subjs = batch_load_supervisor_subjects(db, [sup]).get(sup.id, [])
+            subj_label = ", ".join(s.name for s in sup_subjs) if sup_subjs else None
             rc_name = rc.name if rc else None
             if research_centre_id is not None and sup.research_centre_id != research_centre_id:
                 continue
-            if subject_name and subject_name.strip().lower() not in (subj_label or "").lower():
+            if subject_name and not any(
+                subject_name.strip().lower() in s.name.lower() for s in sup_subjs
+            ):
                 continue
             if search and search.strip():
                 q = search.strip().lower()
@@ -2346,15 +2351,19 @@ class AnveshanScopusService:
             trends, annual_cites_ok = cls._get_annual_citation_trends(db, sup_prof, expose_cites=expose_cites)
             snapshots = cls._get_public_metric_snapshots(db, sup_prof, expose_cites=expose_cites)
             rc = _get_row(db, PhdResearchCentre, sup.research_centre_id) if sup.research_centre_id else None
-            subj = _get_row(db, Subject, sup.subject_id) if sup.subject_id else None
+            from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                batch_load_supervisor_subjects,
+            )
+            sup_subjs = batch_load_supervisor_subjects(db, [sup]).get(sup.id, [])
+            subj_label = ", ".join(s.name for s in sup_subjs) if sup_subjs else None
             return PublicResearcherProfileOut(
                 scholar_id=str(sup.id),
                 full_name=sup.full_name,
                 directory_role="SUPERVISOR",
                 supervisor_id=str(sup.id),
                 designation=sup.designation,
-                department=subj.name if subj else None,
-                subject_name=subj.name if subj else None,
+                department=subj_label,
+                subject_name=subj_label,
                 research_centre_name=rc.name if rc else None,
                 campus_or_college=sup.campus_or_college or (rc.city_or_campus if rc else None),
                 research_area=None,
@@ -2592,14 +2601,18 @@ class AnveshanScopusService:
                 else int(prof.total_citations or 0)
             )
             rc = centres.get(sup.research_centre_id) if sup.research_centre_id else None
-            subj = subjects.get(sup.subject_id) if sup.subject_id else None
+            from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                batch_load_supervisor_subjects,
+            )
+            sup_subjs = batch_load_supervisor_subjects(db, [sup]).get(sup.id, [])
+            subj_label = ", ".join(s.name for s in sup_subjs) if sup_subjs else None
             researcher_rows.append(
                 ScopusResearcherMetricRowOut(
                     scholar_id=str(sup.id),
                     scholar_name=sup.full_name,
                     directory_role="SUPERVISOR",
                     scopus_author_id=prof.verified_scopus_id or "",
-                    subject_name=subj.name if subj else None,
+                    subject_name=subj_label,
                     research_centre_name=rc.name if rc else None,
                     supervisor_name=None,
                     total_publications=pub_count,

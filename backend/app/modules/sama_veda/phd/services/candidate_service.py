@@ -39,7 +39,11 @@ from app.modules.sama_veda.phd.models.enums import (
     PhdStepDomain,
     PhdWorkflowStage,
 )
-from app.modules.sama_veda.phd.models.registry import PhdResearchCentre, PhdSupervisor
+from app.modules.sama_veda.phd.models.registry import (
+    PhdResearchCentre,
+    PhdSupervisor,
+    PhdSupervisorSubject,
+)
 from app.modules.sama_veda.phd.schemas.candidate import (
     PhdCandidateCreate,
     PhdCandidateUpdate,
@@ -52,6 +56,12 @@ from app.modules.sama_veda.phd.schemas.registry import (
     PhdSupervisorCreate,
     PhdSupervisorOut,
     PhdSupervisorUpdate,
+    SupervisorSubjectItemOut,
+)
+from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+    batch_load_supervisor_subjects,
+    get_supervisor_active_subject_ids,
+    sync_supervisor_subjects,
 )
 from app.modules.sama_veda.phd.services.superannuation_policy import (
     calculate_superannuation_date,
@@ -257,14 +267,10 @@ class PhdRegistryService:
     def serialize_supervisors(db: Session, items: List[PhdSupervisor]) -> List[PhdSupervisorOut]:
         if not items:
             return []
-        subject_ids = list({s.subject_id for s in items if s.subject_id is not None})
         centre_ids = list({s.research_centre_id for s in items if s.research_centre_id is not None})
         sup_ids = [s.id for s in items]
 
-        subj_map: Dict[uuid.UUID, Subject] = {}
-        if subject_ids:
-            for subj in db.scalars(select(Subject).where(Subject.id.in_(subject_ids))).all():
-                subj_map[subj.id] = subj
+        subj_by_sup = batch_load_supervisor_subjects(db, items)
 
         centre_map: Dict[uuid.UUID, PhdResearchCentre] = {}
         if centre_ids:
@@ -279,9 +285,22 @@ class PhdRegistryService:
         out: List[PhdSupervisorOut] = []
         for sup in items:
             model = PhdSupervisorOut.model_validate(sup)
-            subj = subj_map.get(sup.subject_id) if sup.subject_id else None
+            sup_subjs = subj_by_sup.get(sup.id, [])
+            primary_subj = next((s for s in sup_subjs if s.id == sup.subject_id), None)
             rc = centre_map.get(sup.research_centre_id) if sup.research_centre_id else None
-            model.subject_name = subj.name if subj else None
+            model.subject_name = primary_subj.name if primary_subj else None
+            model.subject_ids = [s.id for s in sup_subjs]
+            model.subject_names = [s.name for s in sup_subjs]
+            model.subjects = [
+                SupervisorSubjectItemOut(
+                    id=s.id,
+                    name=s.name,
+                    code=s.code,
+                    is_active=s.is_active,
+                    is_primary=s.is_primary,
+                )
+                for s in sup_subjs
+            ]
             model.research_centre_name = rc.name if rc else None
             model.research_centre_campus = rc.city_or_campus if rc else None
             model.candidate_count = cand_counts.get(sup.id, 0)
@@ -766,7 +785,15 @@ class PhdRegistryService:
         if active_only:
             stmt = stmt.where(PhdSupervisor.is_active.is_(True))
         if subject_id is not None:
-            stmt = stmt.where(PhdSupervisor.subject_id == subject_id)
+            sup_ids_for_subj = select(PhdSupervisorSubject.supervisor_id).where(
+                PhdSupervisorSubject.subject_id == subject_id
+            )
+            stmt = stmt.where(
+                or_(
+                    PhdSupervisor.subject_id == subject_id,
+                    PhdSupervisor.id.in_(sup_ids_for_subj),
+                )
+            )
         if research_centre_id is not None:
             stmt = stmt.where(PhdSupervisor.research_centre_id == research_centre_id)
         if search and search.strip():
@@ -779,7 +806,11 @@ class PhdRegistryService:
                 PhdSupervisor.campus_or_college.ilike(pat),
             ]
             if matching_subj_ids:
+                sup_ids_matching_subj = select(PhdSupervisorSubject.supervisor_id).where(
+                    PhdSupervisorSubject.subject_id.in_(matching_subj_ids)
+                )
                 or_clauses.append(PhdSupervisor.subject_id.in_(matching_subj_ids))
+                or_clauses.append(PhdSupervisor.id.in_(sup_ids_matching_subj))
             stmt = stmt.where(or_(*or_clauses))
 
         items_all = list(db.scalars(stmt.order_by(PhdSupervisor.full_name.asc())).all())
@@ -821,11 +852,6 @@ class PhdRegistryService:
     ) -> PhdSupervisor:
         if not actor.is_manager:
             raise PhdPermissionError("Only SAMIKSHA Ph.D. Managers can register Supervisors.")
-
-        if payload.subject_id is not None:
-            subj = db.scalar(select(Subject.id).where(Subject.id == payload.subject_id))
-            if subj is None:
-                raise PhdNotFoundError(f"Subject '{payload.subject_id}' not found.")
 
         if payload.research_centre_id is not None:
             rc = db.scalar(select(PhdResearchCentre).where(PhdResearchCentre.id == payload.research_centre_id))
@@ -888,6 +914,16 @@ class PhdRegistryService:
         db.add(sup)
         db.flush()
 
+        synced_subject_ids = sync_supervisor_subjects(
+            db,
+            sup,
+            subject_id_provided=("subject_id" in payload.model_fields_set),
+            subject_id_val=payload.subject_id,
+            subject_ids_provided=("subject_ids" in payload.model_fields_set),
+            subject_ids_val=payload.subject_ids,
+            actor_user_id=actor.user_id,
+        )
+
         from app.modules.anveshan.services.public_repository_service import (
             AnveshanPublicRepositoryService,
         )
@@ -924,6 +960,7 @@ class PhdRegistryService:
                 "employee_or_faculty_code": sup.employee_or_faculty_code,
                 "research_centre_id": str(sup.research_centre_id) if sup.research_centre_id else None,
                 "subject_id": str(sup.subject_id) if sup.subject_id else None,
+                "subject_ids": [str(sid) for sid in synced_subject_ids],
                 "campus_or_college": sup.campus_or_college,
             },
             ip_address=audit_meta.ip_address,
@@ -959,10 +996,6 @@ class PhdRegistryService:
         fields = payload.model_fields_set
         if not fields:
             raise PhdValidationError("No fields provided for Supervisor update.")
-
-        if "subject_id" in fields and payload.subject_id is not None:
-            if db.scalar(select(Subject.id).where(Subject.id == payload.subject_id)) is None:
-                raise PhdNotFoundError(f"Subject '{payload.subject_id}' not found.")
 
         if "research_centre_id" in fields and payload.research_centre_id is not None:
             rc = db.scalar(select(PhdResearchCentre).where(PhdResearchCentre.id == payload.research_centre_id))
@@ -1013,8 +1046,16 @@ class PhdRegistryService:
             sup.email = str(payload.email) if payload.email else None
         if "phone" in fields:
             sup.phone = payload.phone
-        if "subject_id" in fields:
-            sup.subject_id = payload.subject_id
+        if "subject_id" in fields or "subject_ids" in fields:
+            sync_supervisor_subjects(
+                db,
+                sup,
+                subject_id_provided=("subject_id" in fields),
+                subject_id_val=payload.subject_id,
+                subject_ids_provided=("subject_ids" in fields),
+                subject_ids_val=payload.subject_ids,
+                actor_user_id=actor.user_id,
+            )
         if "campus_or_college" in fields:
             sup.campus_or_college = payload.campus_or_college
         if "research_centre_id" in fields:
@@ -1210,6 +1251,8 @@ class PhdCandidateService:
         fallback_name: Optional[str],
         fallback_email: Optional[str],
         fallback_designation: Optional[str],
+        *,
+        required_subject_id: Optional[uuid.UUID] = None,
     ) -> Tuple[Optional[uuid.UUID], str, Optional[str], Optional[str]]:
         if supervisor_id is not None:
             sup = db.scalar(select(PhdSupervisor).where(PhdSupervisor.id == supervisor_id))
@@ -1219,6 +1262,13 @@ class PhdCandidateService:
                 raise PhdValidationError(
                     f"Supervisor '{sup.full_name}' is inactive and cannot be newly assigned."
                 )
+            if required_subject_id is not None:
+                eligible_subject_ids = get_supervisor_active_subject_ids(db, sup)
+                if required_subject_id not in eligible_subject_ids:
+                    raise PhdValidationError(
+                        f"Supervisor '{sup.full_name}' is not assigned to the scholar's subject. "
+                        "Add the subject to the supervisor's eligible subjects before assigning."
+                    )
             return sup.id, sup.full_name, sup.email or fallback_email, sup.designation or fallback_designation
         if not fallback_name:
             raise PhdValidationError("Supervisor name is required when no registry supervisor ID is selected.")
@@ -1259,6 +1309,7 @@ class PhdCandidateService:
             payload.supervisor_name_snapshot,
             str(payload.supervisor_email_snapshot) if payload.supervisor_email_snapshot else None,
             payload.supervisor_designation_snapshot,
+            required_subject_id=routing.subject_id,
         )
 
         case_code = cls._generate_case_code()
@@ -1624,8 +1675,20 @@ class PhdCandidateService:
                 if "supervisor_designation_snapshot" in mutable_fields
                 else candidate.supervisor_designation_snapshot
             )
+            check_subject_compat = (
+                target_sup_id is not None
+                and (
+                    target_sup_id != candidate.supervisor_id
+                    or "subject_id" in previous_values
+                )
+            )
             s_id, s_name, s_email, s_desig = cls._resolve_supervisor_snapshot(
-                db, target_sup_id, target_sup_name, target_sup_email, target_sup_desig
+                db,
+                target_sup_id,
+                target_sup_name,
+                target_sup_email,
+                target_sup_desig,
+                required_subject_id=candidate.subject_id if check_subject_compat else None,
             )
             previous_supervisor_uuid = candidate.supervisor_id
             previous_values["supervisor_id"] = _serialize_val(candidate.supervisor_id)

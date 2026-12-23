@@ -725,6 +725,11 @@ class AnveshanPublicRepositoryService:
                     public_scholar_counts_by_sup.get(it.supervisor_id, 0) + 1
                 )
 
+        from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+            batch_load_supervisor_subjects,
+        )
+
+        sup_subjects_map = batch_load_supervisor_subjects(db, supervisors)
         expose_cites = bool(settings.SCOPUS_PUBLIC_EXPOSE_CITATIONS)
         out: List[PublicSupervisorCardOut] = []
         for sup in sorted(supervisors, key=lambda s: s.full_name.lower()):
@@ -733,8 +738,10 @@ class AnveshanPublicRepositoryService:
                 continue
 
             rc = centres.get(sup.research_centre_id) if sup.research_centre_id else None
-            subj = subjects.get(sup.subject_id) if sup.subject_id else None
-            subj_name = subj.name if subj else None
+            sup_subjs = sup_subjects_map.get(sup.id, [])
+            subj_names = [s.name for s in sup_subjs]
+            subj_ids = [str(s.id) for s in sup_subjs]
+            subj_name = ", ".join(subj_names) if subj_names else None
             rc_name = rc.name if rc and rc.is_active else (rc.name if rc else None)
             campus_name = sup.campus_or_college or (rc.city_or_campus if rc else None)
 
@@ -744,7 +751,7 @@ class AnveshanPublicRepositoryService:
                 continue
             if research_centre_id is not None and sup.research_centre_id != research_centre_id:
                 continue
-            if subject and subject.strip().lower() not in (subj_name or "").lower():
+            if subject and not any(subject.strip().lower() in sn.lower() for sn in subj_names):
                 continue
             if campus and campus.strip().lower() != (campus_name or "").strip().lower():
                 continue
@@ -779,6 +786,8 @@ class AnveshanPublicRepositoryService:
                     photo_url=sup.photo_url or pub.public_photo_url,
                     designation=sup.designation,
                     department_or_subject=subj_name,
+                    subject_ids=subj_ids,
+                    subject_names=subj_names,
                     campus_or_college=campus_name,
                     research_centre_id=str(rc.id) if rc else None,
                     research_centre_name=rc_name,
@@ -889,14 +898,14 @@ class AnveshanPublicRepositoryService:
             if sup.research_centre_id
             else None
         )
-        subj = (
-            next(
-                (s for s in db.scalars(select(Subject).where(Subject.id == sup.subject_id)).all() if s.id == sup.subject_id),
-                None,
-            )
-            if sup.subject_id
-            else None
+        from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+            batch_load_supervisor_subjects,
         )
+
+        sup_subjs = batch_load_supervisor_subjects(db, [sup]).get(sup.id, [])
+        subj_names = [s.name for s in sup_subjs]
+        subj_ids = [str(s.id) for s in sup_subjs]
+        subj_display = ", ".join(subj_names) if subj_names else None
         sc_prof = next(
             (
                 sp
@@ -1279,7 +1288,9 @@ class AnveshanPublicRepositoryService:
             full_name=sup.full_name,
             photo_url=sup.photo_url or matched_pub.public_photo_url,
             designation=sup.designation,
-            department_or_subject=subj.name if subj else None,
+            department_or_subject=subj_display,
+            subject_ids=subj_ids,
+            subject_names=subj_names,
             campus_or_college=sup.campus_or_college or (rc.city_or_campus if rc else None),
             research_centre_id=str(rc.id) if rc else None,
             research_centre_name=rc.name if rc else None,
@@ -1448,14 +1459,12 @@ class AnveshanPublicRepositoryService:
             if sup.research_centre_id
             else None
         )
-        subj = (
-            next(
-                (s for s in db.scalars(select(Subject).where(Subject.id == sup.subject_id)).all() if s.id == sup.subject_id),
-                None,
-            )
-            if sup.subject_id
-            else None
+        from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+            batch_load_supervisor_subjects,
         )
+
+        gov_subjs = batch_load_supervisor_subjects(db, [sup]).get(sup.id, [])
+        gov_subj_display = ", ".join(s.name for s in gov_subjs) if gov_subjs else None
         sc_prof = next(
             (
                 sp
@@ -1549,7 +1558,7 @@ class AnveshanPublicRepositoryService:
             settings=settings_out,
             faculty_category=(sup.faculty_category or "SUPERVISOR"),  # type: ignore[arg-type]
             designation=sup.designation,
-            department_or_subject=subj.name if subj else None,
+            department_or_subject=gov_subj_display,
             research_centre_name=rc.name if rc else None,
             campus_or_college=sup.campus_or_college or (rc.city_or_campus if rc else None),
             primary_research_area=detail.primary_research_area if detail else None,

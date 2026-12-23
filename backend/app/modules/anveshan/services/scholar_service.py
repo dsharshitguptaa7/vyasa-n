@@ -1303,7 +1303,22 @@ class AnveshanScholarService:
             )
 
         bundle = cls._find_bundle(db, scholar_id)
-        ap = cls._ensure_applicant_profile(db, bundle, preferred_subject_id=sup.subject_id)
+        scholar_subject_id = bundle.item.subject_id
+        if scholar_subject_id is not None:
+            from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                get_supervisor_active_subject_ids,
+            )
+
+            eligible_subject_ids = get_supervisor_active_subject_ids(db, sup)
+            if scholar_subject_id not in eligible_subject_ids:
+                raise PhdValidationError(
+                    f"Supervisor '{sup.full_name}' is not assigned to the scholar's subject. "
+                    "Add the subject to the supervisor's eligible subjects before assigning."
+                )
+
+        ap = cls._ensure_applicant_profile(
+            db, bundle, preferred_subject_id=scholar_subject_id or sup.subject_id
+        )
         cand = bundle.candidate
         effective_date = payload.assigned_from or datetime.now(timezone.utc).date()
 

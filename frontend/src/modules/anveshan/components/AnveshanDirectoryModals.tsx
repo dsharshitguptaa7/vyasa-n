@@ -3,6 +3,7 @@ import { Badge, Button, EmptyState, Modal } from '@vyasa/ui';
 import { anveshanService } from '../services/anveshanService';
 import { PublicVisibilitySettingsSection } from './PublicVisibilitySettingsSection';
 import { ScopusProfileFormSection } from './ScopusProfileFormSection';
+import { MultiSubjectSelector } from './MultiSubjectSelector';
 import { ScholarScopusDetail } from '../types/scopus';
 import {
   AnveshanSupervisorDetail,
@@ -109,6 +110,7 @@ export const SupervisorFormModal: React.FC<SupervisorFormModalProps> = ({
     phone: '',
     email: '',
     subject_id: '',
+    subject_ids: [] as string[],
     research_centre_id: '',
     campus_or_college: '',
     academic_qualifications: '',
@@ -158,6 +160,12 @@ export const SupervisorFormModal: React.FC<SupervisorFormModalProps> = ({
         phone: editingSupervisor.phone || '',
         email: editingSupervisor.email || '',
         subject_id: editingSupervisor.subject_id || '',
+        subject_ids:
+          editingSupervisor.subject_ids && editingSupervisor.subject_ids.length > 0
+            ? editingSupervisor.subject_ids
+            : editingSupervisor.subject_id
+            ? [editingSupervisor.subject_id]
+            : [],
         research_centre_id: editingSupervisor.research_centre_id || '',
         campus_or_college:
           editingSupervisor.campus_or_college || editingSupervisor.research_centre_campus || '',
@@ -210,6 +218,7 @@ export const SupervisorFormModal: React.FC<SupervisorFormModalProps> = ({
         phone: '',
         email: '',
         subject_id: '',
+        subject_ids: [],
         research_centre_id: defaultCentreId || '',
         campus_or_college: preCentre?.city_or_campus || '',
         academic_qualifications: '',
@@ -290,6 +299,7 @@ export const SupervisorFormModal: React.FC<SupervisorFormModalProps> = ({
         phone: form.phone.trim() || null,
         email: form.email.trim() || null,
         subject_id: form.subject_id || null,
+        subject_ids: form.subject_ids,
         research_centre_id: form.research_centre_id || null,
         campus_or_college: form.campus_or_college.trim() || null,
         academic_qualifications: form.academic_qualifications.trim() || null,
@@ -554,21 +564,21 @@ export const SupervisorFormModal: React.FC<SupervisorFormModalProps> = ({
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </div>
-            <div className="phd-field">
-              <label htmlFor="sup-subject">Subject</label>
-              <select
+            <div className="phd-field phd-field--full">
+              <MultiSubjectSelector
                 id="sup-subject"
-                className="phd-select"
-                value={form.subject_id}
-                onChange={(e) => setForm({ ...form, subject_id: e.target.value })}
-              >
-                <option value="">Select Subject (Optional)</option>
-                {subjects.map((s) => (
-                  <option key={s.subject_id} value={s.subject_id}>
-                    {s.subject_name}
-                  </option>
-                ))}
-              </select>
+                label="Academic Subjects"
+                subjects={subjects.map((s) => ({ id: s.subject_id, name: s.subject_name }))}
+                selectedIds={form.subject_ids}
+                primaryId={form.subject_id}
+                onChange={(nextIds, nextPrimary) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    subject_ids: nextIds,
+                    subject_id: nextPrimary,
+                  }))
+                }
+              />
             </div>
             <div className="phd-field">
               <label htmlFor="sup-centre">Research Centre</label>
@@ -1011,8 +1021,25 @@ export const SupervisorProfileModal: React.FC<SupervisorProfileModalProps> = ({
             <h4 className="phd-form-section__title">Academic &amp; Research Centre Affiliation</h4>
             <dl className="phd-meta-dl">
               <div>
-                <dt>Subject</dt>
-                <dd>{activeSup.subject_name || 'Not specified'}</dd>
+                <dt>Subjects</dt>
+                <dd>
+                  {activeSup.subject_names && activeSup.subject_names.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {activeSup.subject_names.map((sn) => (
+                        <Badge
+                          key={sn}
+                          variant={sn === activeSup.subject_name ? 'primary' : 'neutral'}
+                          size="sm"
+                        >
+                          {sn}
+                          {sn === activeSup.subject_name ? ' (Primary)' : ''}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    activeSup.subject_name || 'Not specified'
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Campus / College</dt>

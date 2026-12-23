@@ -600,11 +600,12 @@ class SupervisorAccessService:
         cls, db: Session, sup_actor: SupervisorActorContext
     ) -> SupervisorSelfProfileOut:
         sup = sup_actor.supervisor
-        subj = (
-            db.scalar(select(Subject).where(Subject.id == sup.subject_id))
-            if sup.subject_id
-            else None
+        from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+            batch_load_supervisor_subjects,
         )
+
+        sup_subjs = batch_load_supervisor_subjects(db, [sup]).get(sup.id, [])
+        primary_subj = next((s for s in sup_subjs if s.id == sup.subject_id), None)
         rc = (
             db.scalar(
                 select(PhdResearchCentre).where(PhdResearchCentre.id == sup.research_centre_id)
@@ -637,7 +638,9 @@ class SupervisorAccessService:
             email=sup.email,
             phone=sup.phone,
             subject_id=sup.subject_id,
-            subject_name=subj.name if subj else None,
+            subject_name=primary_subj.name if primary_subj else None,
+            subject_ids=[s.id for s in sup_subjs],
+            subject_names=[s.name for s in sup_subjs],
             research_centre_id=sup.research_centre_id,
             research_centre_name=rc.name if rc else None,
             campus_or_college=sup.campus_or_college or (rc.city_or_campus if rc else None),

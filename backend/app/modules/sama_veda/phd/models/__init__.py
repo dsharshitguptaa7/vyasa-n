@@ -21,7 +21,11 @@ from app.modules.sama_veda.phd.models.enums import (
     PhdVcEofficeStatus,
     PhdWorkflowStage,
 )
-from app.modules.sama_veda.phd.models.registry import PhdResearchCentre, PhdSupervisor
+from app.modules.sama_veda.phd.models.registry import (
+    PhdResearchCentre,
+    PhdSupervisor,
+    PhdSupervisorSubject,
+)
 from app.modules.sama_veda.phd.models.candidate import (
     PhdCandidate,
     PhdCandidateDocument,
@@ -63,6 +67,7 @@ __all__ = [
     "PhdWorkflowStage",
     "PhdResearchCentre",
     "PhdSupervisor",
+    "PhdSupervisorSubject",
     "PhdCandidate",
     "PhdCandidateStageHistory",
     "PhdCandidateDocument",

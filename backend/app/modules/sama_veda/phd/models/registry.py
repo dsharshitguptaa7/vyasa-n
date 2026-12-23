@@ -14,6 +14,7 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -176,4 +177,48 @@ class PhdSupervisor(Base):
         "PhdResearchCentre", back_populates="supervisors"
     )
     subject: Mapped[Optional["Subject"]] = relationship("Subject", foreign_keys=[subject_id])
+    subject_links: Mapped[list["PhdSupervisorSubject"]] = relationship(
+        "PhdSupervisorSubject",
+        back_populates="supervisor",
+        cascade="all, delete-orphan",
+        order_by="PhdSupervisorSubject.created_at.asc()",
+    )
+    subjects: Mapped[list["Subject"]] = relationship(
+        "Subject",
+        secondary="sama_phd_supervisor_subjects",
+        viewonly=True,
+        order_by="Subject.name.asc()",
+    )
     user: Mapped[Optional["User"]] = relationship("User", foreign_keys=[user_id])
+
+
+class PhdSupervisorSubject(Base):
+    """Normalized many-to-many association between Ph.D. Supervisors and NIVARAN Subjects."""
+
+    __tablename__ = "sama_phd_supervisor_subjects"
+    __table_args__ = (
+        UniqueConstraint("supervisor_id", "subject_id", name="uq_sama_phd_sup_subj_pair"),
+        Index("ix_sama_phd_sup_subj_supervisor", "supervisor_id"),
+        Index("ix_sama_phd_sup_subj_subject", "subject_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    supervisor_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("sama_phd_supervisors.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    subject_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("nivaran_subjects.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    created_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    supervisor: Mapped["PhdSupervisor"] = relationship("PhdSupervisor", back_populates="subject_links")
+    subject: Mapped["Subject"] = relationship("Subject", foreign_keys=[subject_id])

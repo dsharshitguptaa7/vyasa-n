@@ -6,7 +6,7 @@ ambiguous name/identifier matches cleanly.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
 
 from sqlalchemy import select
@@ -45,6 +45,7 @@ class ReferenceIndex:
     supervisors_by_code: Dict[str, PhdSupervisor] = field(default_factory=dict)
     supervisors_by_email: Dict[str, List[PhdSupervisor]] = field(default_factory=dict)
     supervisors_by_name: Dict[str, List[PhdSupervisor]] = field(default_factory=dict)
+    supervisor_subjects_by_sup: Dict[uuid.UUID, List[Subject]] = field(default_factory=dict)
 
     applicant_profiles_by_reg: Dict[str, ApplicantProfile] = field(default_factory=dict)
     applicant_profiles_by_email: Dict[str, List[ApplicantProfile]] = field(default_factory=dict)
@@ -73,7 +74,8 @@ class ReferenceIndex:
                 idx.centres_by_name_type[(n_name, (rc.centre_type or "").upper())] = rc
                 idx.centres_by_name.setdefault(n_name, []).append(rc)
 
-        for sup in db.scalars(select(PhdSupervisor)).all():
+        all_sups = list(db.scalars(select(PhdSupervisor)).all())
+        for sup in all_sups:
             idx.supervisors_by_id[sup.id] = sup
             if sup.employee_or_faculty_code:
                 idx.supervisors_by_code[norm_str(sup.employee_or_faculty_code)] = sup
@@ -81,6 +83,20 @@ class ReferenceIndex:
                 idx.supervisors_by_email.setdefault(norm_str(sup.email), []).append(sup)
             if sup.full_name:
                 idx.supervisors_by_name.setdefault(norm_str(sup.full_name), []).append(sup)
+
+        if all_sups:
+            from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                batch_load_supervisor_subjects,
+            )
+
+            loaded_sup_subjs = batch_load_supervisor_subjects(db, all_sups)
+            for sup in all_sups:
+                infos = loaded_sup_subjs.get(sup.id, [])
+                idx.supervisor_subjects_by_sup[sup.id] = [
+                    idx.subjects_by_id[it.id]
+                    for it in infos
+                    if it.id in idx.subjects_by_id
+                ]
 
         users_by_id: Dict[uuid.UUID, User] = {
             u.id: u for u in db.scalars(select(User)).all()
@@ -138,6 +154,110 @@ class ReferenceIndex:
             return None, f"Subject '{subject_ref}' not found in institutional taxonomy.", False
 
         return None, None, False
+
+    def resolve_subjects_multi(
+        self,
+        subject_id_raw: Optional[str],
+        subject_ref: Optional[str],
+        subject_ids_raw: Any = None,
+        subject_names_raw: Any = None,
+        primary_subject_raw: Optional[str] = None,
+    ) -> Tuple[List[Subject], Optional[Subject], Optional[Subject], List[str], List[str], bool]:
+        """
+        Resolve scalar and/or multi-value subject inputs (semicolon/pipe-delimited or JSON arrays)
+        plus optional explicit `primary_subject`.
+        Returns `(resolved_subjects, primary_subject, explicit_primary_subject, errors, warnings, any_ambiguous)`.
+        """
+        import re
+
+        def _split_tokens(val: Any) -> List[str]:
+            if val is None:
+                return []
+            if isinstance(val, list):
+                out: List[str] = []
+                for item in val:
+                    s = str(item or "").strip()
+                    if s:
+                        out.append(s)
+                return out
+            s = str(val).strip()
+            if not s:
+                return []
+            return [p.strip() for p in re.split(r"[;|]", s) if p.strip()]
+
+        resolved: List[Subject] = []
+        seen_ids: Set[uuid.UUID] = set()
+        errors: List[str] = []
+        warnings: List[str] = []
+        any_ambig = False
+        primary_subject: Optional[Subject] = None
+        explicit_primary: Optional[Subject] = None
+
+        # 1. Scalar subject_id / subject_ref (also acts as fallback primary if present)
+        if subject_id_raw or subject_ref:
+            subj, err, ambig = self.resolve_subject(subject_id_raw, subject_ref)
+            if err:
+                errors.append(err)
+                any_ambig = any_ambig or ambig
+            elif subj is not None:
+                seen_ids.add(subj.id)
+                resolved.append(subj)
+                primary_subject = subj
+
+        # 2. Multi subject_ids
+        for tok in _split_tokens(subject_ids_raw):
+            subj, err, ambig = self.resolve_subject(tok, None)
+            if err:
+                errors.append(err)
+                any_ambig = any_ambig or ambig
+            elif subj is not None:
+                if subj.id in seen_ids:
+                    warnings.append(f"Duplicate subject '{subj.name}' ignored.")
+                else:
+                    seen_ids.add(subj.id)
+                    resolved.append(subj)
+                    if primary_subject is None:
+                        primary_subject = subj
+
+        # 3. Multi subject_names (semicolon/pipe-delimited or JSON array)
+        for tok in _split_tokens(subject_names_raw):
+            subj, err, ambig = self.resolve_subject(None, tok)
+            if err:
+                errors.append(err)
+                any_ambig = any_ambig or ambig
+            elif subj is not None:
+                if subj.id in seen_ids:
+                    warnings.append(f"Duplicate subject '{subj.name}' ignored.")
+                else:
+                    seen_ids.add(subj.id)
+                    resolved.append(subj)
+                    if primary_subject is None:
+                        primary_subject = subj
+
+        # 4. Explicit primary_subject (UUID, code, or name)
+        if primary_subject_raw is not None and str(primary_subject_raw).strip():
+            p_raw = str(primary_subject_raw).strip()
+            try:
+                uuid.UUID(p_raw)
+                p_subj, p_err, p_ambig = self.resolve_subject(p_raw, None)
+            except ValueError:
+                p_subj, p_err, p_ambig = self.resolve_subject(None, p_raw)
+            if p_err:
+                errors.append(f"Primary subject: {p_err}")
+                any_ambig = any_ambig or p_ambig
+            elif p_subj is not None:
+                if resolved and p_subj.id not in seen_ids:
+                    errors.append(
+                        f"Primary subject '{p_subj.name}' must be included in the supervisor's assigned subjects."
+                    )
+                else:
+                    explicit_primary = p_subj
+                    primary_subject = p_subj
+                    if p_subj.id not in seen_ids:
+                        seen_ids.add(p_subj.id)
+                        resolved.append(p_subj)
+
+        return resolved, primary_subject, explicit_primary, errors, warnings, any_ambig
 
     def resolve_centre(
         self,

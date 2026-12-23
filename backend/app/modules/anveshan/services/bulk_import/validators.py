@@ -252,11 +252,34 @@ def validate_supervisors(
             d.get("date_of_superannuation"), "date_of_superannuation", errors
         )
 
-        subj, subj_err, subj_ambig = idx.resolve_subject(
-            d.get("subject_id"), d.get("subject_ref")
+        raw_mode = str(d.get("subject_mode") or "").strip().upper()
+        if raw_mode and raw_mode not in {"ADD", "REPLACE", "PRESERVE", "REMOVE"}:
+            errors.append(
+                f"Invalid subject_mode '{d.get('subject_mode')}'. Allowed: ADD, REPLACE, PRESERVE, REMOVE."
+            )
+            raw_mode = ""
+
+        resolved_subjs, primary_subj, explicit_primary_subj, subj_errs, subj_warns, subj_ambig = idx.resolve_subjects_multi(
+            d.get("subject_id"),
+            d.get("subject_ref"),
+            d.get("subject_ids"),
+            d.get("subject_names"),
+            None if raw_mode == "REMOVE" else d.get("primary_subject"),
         )
-        if subj_err:
-            errors.append(subj_err)
+        errors.extend(subj_errs)
+        warnings.extend(subj_warns)
+
+        remove_mode_primary: Optional[Subject] = None
+        if raw_mode == "REMOVE" and d.get("primary_subject"):
+            p_raw = str(d.get("primary_subject")).strip()
+            try:
+                uuid.UUID(p_raw)
+                remove_mode_primary, p_err, p_ambig = idx.resolve_subject(p_raw, None)
+            except ValueError:
+                remove_mode_primary, p_err, p_ambig = idx.resolve_subject(None, p_raw)
+            if p_err:
+                errors.append(f"Primary subject: {p_err}")
+                subj_ambig = subj_ambig or p_ambig
 
         rc, rc_err, rc_ambig = idx.resolve_centre(
             d.get("research_centre_id"), d.get("centre_code_ref"), d.get("centre_ref")
@@ -296,7 +319,8 @@ def validate_supervisors(
                     superannuation_override_reason=d.get("superannuation_override_reason"),
                     email=d.get("email"),
                     phone=d.get("phone"),
-                    subject_id=subj.id if subj else None,
+                    subject_id=primary_subj.id if primary_subj else None,
+                    subject_ids=[s.id for s in resolved_subjs],
                     research_centre_id=rc.id if rc else None,
                     campus_or_college=d.get("campus_or_college") or (rc.city_or_campus if rc else None),
                     affiliation_name=d.get("affiliation_name"),
@@ -430,6 +454,99 @@ def validate_supervisors(
             if dob_key and (n_name, dob_key) not in seen_name_dobs:
                 seen_name_dobs[(n_name, dob_key)] = row.row_number
 
+        final_subjects = list(resolved_subjs)
+        final_primary = primary_subj
+        effective_mode = raw_mode or "CREATE"
+        existing_sup_id_for_update: Optional[str] = None
+
+        if (
+            not errors
+            and proposed_action == "REUSE_EXISTING"
+            and matched_id is not None
+            and matched_id in idx.supervisors_by_id
+        ):
+            ex_sup = idx.supervisors_by_id[matched_id]
+            existing_subjs = list(idx.supervisor_subjects_by_sup.get(ex_sup.id, []))
+            existing_ids_set = {s.id for s in existing_subjs}
+            existing_primary_id = ex_sup.subject_id
+
+            if raw_mode:
+                effective_mode = raw_mode
+            elif resolved_subjs or explicit_primary_subj:
+                effective_mode = "ADD"
+            else:
+                effective_mode = "PRESERVE"
+
+            if effective_mode == "PRESERVE":
+                final_subjects = existing_subjs
+                final_primary = idx.subjects_by_id.get(existing_primary_id) if existing_primary_id else None
+            elif effective_mode == "ADD":
+                final_subjects = list(existing_subjs)
+                seen_ex = set(existing_ids_set)
+                for s in resolved_subjs:
+                    if s.id not in seen_ex:
+                        seen_ex.add(s.id)
+                        final_subjects.append(s)
+                if explicit_primary_subj is not None:
+                    final_primary = explicit_primary_subj
+                elif existing_primary_id is not None and existing_primary_id in idx.subjects_by_id:
+                    final_primary = idx.subjects_by_id[existing_primary_id]
+                else:
+                    final_primary = final_subjects[0] if final_subjects else None
+            elif effective_mode == "REPLACE":
+                final_subjects = list(resolved_subjs)
+                final_ids_set = {s.id for s in final_subjects}
+                if explicit_primary_subj is not None:
+                    final_primary = explicit_primary_subj
+                elif existing_primary_id is not None and existing_primary_id in final_ids_set:
+                    final_primary = idx.subjects_by_id.get(existing_primary_id)
+                elif existing_primary_id is not None and final_subjects:
+                    errors.append(
+                        "Replacing subjects would remove the existing primary subject; specify primary_subject from the new subject list."
+                    )
+                else:
+                    final_primary = None
+            elif effective_mode == "REMOVE":
+                remove_ids_set = {s.id for s in resolved_subjs}
+                final_subjects = [s for s in existing_subjs if s.id not in remove_ids_set]
+                final_ids_set = {s.id for s in final_subjects}
+                if remove_mode_primary is not None:
+                    if remove_mode_primary.id not in final_ids_set:
+                        errors.append(
+                            f"Primary subject '{remove_mode_primary.name}' must remain in the supervisor's assigned subjects after removal."
+                        )
+                    else:
+                        final_primary = remove_mode_primary
+                elif existing_primary_id is not None:
+                    if existing_primary_id in remove_ids_set:
+                        if final_subjects:
+                            errors.append(
+                                "Cannot remove the current primary subject without specifying a new primary_subject from the remaining subjects."
+                            )
+                        else:
+                            final_primary = None
+                    else:
+                        final_primary = idx.subjects_by_id.get(existing_primary_id)
+                else:
+                    final_primary = None
+
+            if not errors:
+                new_ids_set = {s.id for s in final_subjects}
+                new_prim_id = final_primary.id if final_primary else None
+                if new_ids_set != existing_ids_set or new_prim_id != existing_primary_id:
+                    status_val = "WARNING" if warnings else "VALID"
+                    proposed_action = "UPDATE_SUBJECTS"
+                    existing_sup_id_for_update = str(ex_sup.id)
+                    if duplicate_match:
+                        duplicate_match["reason"] = (
+                            f"{duplicate_match.get('reason', '')} Updating subjects (mode: {effective_mode})."
+                        ).strip()
+                else:
+                    if duplicate_match:
+                        duplicate_match["reason"] = (
+                            f"{duplicate_match.get('reason', '')} Subjects already match existing record (no changes)."
+                        ).strip()
+
         if errors:
             if (subj_ambig or rc_ambig) and len(errors) == 1:
                 status_val = "REVIEW_REQUIRED"
@@ -451,7 +568,12 @@ def validate_supervisors(
             "superannuation_override_reason": schema_obj.superannuation_override_reason if schema_obj else None,
             "email": str(schema_obj.email) if (schema_obj and schema_obj.email) else None,
             "phone": schema_obj.phone if schema_obj else None,
-            "subject_id": str(subj.id) if subj else None,
+            "subject_id": str(final_primary.id) if final_primary else None,
+            "primary_subject_name": final_primary.name if final_primary else None,
+            "subject_ids": [str(s.id) for s in final_subjects],
+            "subject_names": [s.name for s in final_subjects],
+            "subject_mode": effective_mode,
+            "existing_supervisor_id": existing_sup_id_for_update,
             "research_centre_id": str(rc.id) if rc else None,
             "campus_or_college": schema_obj.campus_or_college if schema_obj else d.get("campus_or_college"),
             "affiliation_name": schema_obj.affiliation_name if schema_obj else d.get("affiliation_name"),

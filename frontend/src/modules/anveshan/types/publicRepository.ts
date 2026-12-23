@@ -187,6 +187,8 @@ export interface PublicSupervisorCard {
   photo_url?: string | null;
   designation?: string | null;
   department_or_subject?: string | null;
+  subject_ids?: string[];
+  subject_names?: string[];
   campus_or_college?: string | null;
   research_centre_id?: string | null;
   research_centre_name?: string | null;
@@ -461,6 +463,8 @@ export interface PublicProfileEditState {
   research_achievements?: string | null;
   subject_id?: string | null;
   subject_name?: string | null;
+  subject_ids?: string[];
+  subject_names?: string[];
   research_centre_id?: string | null;
   research_centre_name?: string | null;
   subjects: PublicProfileOptionItem[];
@@ -647,6 +651,8 @@ export interface SupervisorFullEditorWorkspace {
   phone?: string | null;
   subject_id?: string | null;
   subject_name?: string | null;
+  subject_ids?: string[];
+  subject_names?: string[];
   research_centre_id?: string | null;
   research_centre_name?: string | null;
   has_photo: boolean;

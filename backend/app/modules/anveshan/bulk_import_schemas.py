@@ -24,6 +24,10 @@ class BulkImportRowPreviewOut(BaseModel):
     errors: List[str] = Field(default_factory=list)
     warnings: List[str] = Field(default_factory=list)
     duplicate_match: Optional[Dict[str, Any]] = None
+    subject_names: List[str] = Field(default_factory=list)
+    primary_subject_name: Optional[str] = None
+    subject_count: int = 0
+    subject_mode: Optional[str] = None
     created_entity_id: Optional[uuid.UUID] = None
     canonical_researcher_id: Optional[uuid.UUID] = None
 

@@ -5,6 +5,7 @@ import { anveshanService } from '../services/anveshanService';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GoogleScholarMetricsEditorPanel } from './GoogleScholarMetricsEditorPanel';
 import { ScholarReviewsManager } from './ScholarReviewsManager';
+import { MultiSubjectSelector } from './MultiSubjectSelector';
 import type {
   AdministrativeRoleItem,
   EditorCanonicalScholarSearchItem,
@@ -100,6 +101,13 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
 
   // Section 1 state
   const [subjectId, setSubjectId] = useState(ws.subject_id || '');
+  const [subjectIds, setSubjectIds] = useState<string[]>(
+    ws.subject_ids && ws.subject_ids.length > 0
+      ? ws.subject_ids
+      : ws.subject_id
+      ? [ws.subject_id]
+      : []
+  );
   const [centreId, setCentreId] = useState(ws.research_centre_id || '');
   const [eduQuals, setEduQuals] = useState<EducationalQualificationItem[]>(
     ws.educational_qualifications || []
@@ -321,6 +329,13 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
   const syncFromWorkspace = (next: SupervisorFullEditorWorkspace) => {
     setWs(next);
     setSubjectId(next.subject_id || '');
+    setSubjectIds(
+      next.subject_ids && next.subject_ids.length > 0
+        ? next.subject_ids
+        : next.subject_id
+        ? [next.subject_id]
+        : []
+    );
     setCentreId(next.research_centre_id || '');
     setPrimaryArea(next.primary_research_area || '');
     setAreasText((next.research_areas || []).join(', '));
@@ -412,6 +427,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
         () =>
           anveshanService.patchEditorSection(csrfToken, 'basic', {
             subject_id: subjectId || null,
+            subject_ids: subjectIds,
             research_centre_id: centreId || null,
             educational_qualifications: eduQuals,
             teaching_experience: teachingExps,
@@ -480,7 +496,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
   const isSectionComplete = (id: EditorSectionId): boolean => {
     switch (id) {
       case 'basic':
-        return Boolean(ws.subject_id && ws.research_centre_id);
+        return Boolean((ws.subject_id || (ws.subject_ids && ws.subject_ids.length > 0)) && ws.research_centre_id);
       case 'research':
         return Boolean(ws.primary_research_area || ws.research_interests || ws.public_bio);
       case 'identifiers':
@@ -559,24 +575,19 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                 <label htmlFor="ed-ro-phone">Contact Number (Read-Only)</label>
                 <input id="ed-ro-phone" className="phd-input w-full min-w-0" value={ws.phone || '—'} disabled />
               </div>
-              <div className="phd-field min-w-0">
-                <label htmlFor="ed-subject-id">Department / School</label>
-                <select
+              <div className="phd-field min-w-0 sm:col-span-2">
+                <MultiSubjectSelector
                   id="ed-subject-id"
-                  className="phd-select w-full min-w-0"
-                  value={subjectId}
-                  onChange={(e) => {
-                    setSubjectId(e.target.value);
+                  label="Academic Subjects / Departments"
+                  subjects={ws.subjects.map((s) => ({ id: s.id, name: s.name }))}
+                  selectedIds={subjectIds}
+                  primaryId={subjectId}
+                  onChange={(nextIds, nextPrimary) => {
+                    setSubjectIds(nextIds);
+                    setSubjectId(nextPrimary);
                     setDirty(true);
                   }}
-                >
-                  <option value="">-- Select Department / Subject --</option>
-                  {ws.subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}{s.code ? ` (${s.code})` : ''}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
               <div className="phd-field min-w-0 sm:col-span-2">
                 <label htmlFor="ed-centre-id">Research Centre</label>
@@ -1205,6 +1216,7 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
                     () =>
                       anveshanService.patchEditorSection(csrfToken, 'basic', {
                         subject_id: subjectId || null,
+                        subject_ids: subjectIds,
                         research_centre_id: centreId || null,
                         educational_qualifications: eduQuals,
                         teaching_experience: teachingExps,
@@ -3122,7 +3134,11 @@ export const SupervisorFullProfileEditor: React.FC<SupervisorFullProfileEditorPr
             <div className="rounded border border-slate-200 bg-slate-50 p-3">
               <div className="font-semibold text-slate-900">{ws.full_name}</div>
               <div className="text-slate-600">
-                {ws.designation || 'Supervisor'} • {ws.subject_name || '—'} • {ws.research_centre_name || '—'}
+                {ws.designation || 'Supervisor'} •{' '}
+                {ws.subject_names && ws.subject_names.length > 0
+                  ? ws.subject_names.join(', ')
+                  : ws.subject_name || '—'}{' '}
+                • {ws.research_centre_name || '—'}
               </div>
               {ws.public_bio && <p className="mt-2 text-slate-700">{ws.public_bio}</p>}
             </div>

@@ -53,7 +53,17 @@ export const AnveshanPublicSupervisorsPage: React.FC = () => {
       if (!search && !subject && !centreId && !campus && !scopusOnly) {
         setFacetSubjects(
           Array.from(
-            new Set(list.map((s) => s.department_or_subject).filter(Boolean) as string[])
+            new Set(
+              list
+                .flatMap((s) =>
+                  s.subject_names && s.subject_names.length > 0
+                    ? s.subject_names
+                    : s.department_or_subject
+                    ? [s.department_or_subject]
+                    : []
+                )
+                .filter(Boolean)
+            )
           ).sort()
         );
         setFacetCampuses(
@@ -84,7 +94,17 @@ export const AnveshanPublicSupervisorsPage: React.FC = () => {
       facetSubjects.length > 0
         ? facetSubjects
         : Array.from(
-            new Set(supervisors.map((s) => s.department_or_subject).filter(Boolean) as string[])
+            new Set(
+              supervisors
+                .flatMap((s) =>
+                  s.subject_names && s.subject_names.length > 0
+                    ? s.subject_names
+                    : s.department_or_subject
+                    ? [s.department_or_subject]
+                    : []
+                )
+                .filter(Boolean)
+            )
           ).sort(),
     [facetSubjects, supervisors]
   );

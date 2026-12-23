@@ -61,6 +61,13 @@ def _normalize_cell_value(val: Any) -> Any:
         if isinstance(val, float) and val.is_integer():
             return str(int(val))
         return str(val)
+    if isinstance(val, list):
+        items = []
+        for item in val:
+            norm_item = _normalize_cell_value(item)
+            if norm_item is not None:
+                items.append(str(norm_item))
+        return items if items else None
     cleaned = str(val).strip()
     return cleaned if cleaned else None
 

@@ -201,6 +201,8 @@ class PublicSupervisorCardOut(BaseModel):
     photo_url: Optional[str] = None
     designation: Optional[str] = None
     department_or_subject: Optional[str] = None
+    subject_ids: List[str] = Field(default_factory=list)
+    subject_names: List[str] = Field(default_factory=list)
     campus_or_college: Optional[str] = None
     research_centre_id: Optional[str] = None
     research_centre_name: Optional[str] = None

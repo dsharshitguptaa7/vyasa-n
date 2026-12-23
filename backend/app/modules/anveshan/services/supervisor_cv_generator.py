@@ -660,7 +660,12 @@ class SupervisorCvGeneratorService:
         # 1. Professional Header & Photograph
         affiliation = getattr(supervisor, "affiliation_name", None) or pub_prof.campus_or_college
         header_lines: List[Any] = [Paragraph(_esc(ws.full_name), s_name)]
-        role_parts = [p for p in (ws.designation, ws.subject_name) if p]
+        subj_display = (
+            ", ".join(ws.subject_names)
+            if getattr(ws, "subject_names", None)
+            else ws.subject_name
+        )
+        role_parts = [p for p in (ws.designation, subj_display) if p]
         if role_parts:
             header_lines.append(Paragraph(_esc(" • ".join(role_parts)), s_role))
         inst_parts = [p for p in (ws.research_centre_name, affiliation) if p]

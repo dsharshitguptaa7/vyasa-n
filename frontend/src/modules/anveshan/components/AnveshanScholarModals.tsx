@@ -159,7 +159,11 @@ export const AssignSupervisorModal: React.FC<AssignSupervisorModalProps> = ({
               {activeSupervisors.map((sup) => (
                 <option key={sup.id} value={sup.id}>
                   {sup.full_name}
-                  {sup.subject_name ? ` (${sup.subject_name})` : ''}
+                  {sup.subject_names && sup.subject_names.length > 0
+                    ? ` (${sup.subject_names.join(', ')})`
+                    : sup.subject_name
+                    ? ` (${sup.subject_name})`
+                    : ''}
                   {sup.research_centre_name ? ` — ${sup.research_centre_name}` : ''}
                 </option>
               ))}

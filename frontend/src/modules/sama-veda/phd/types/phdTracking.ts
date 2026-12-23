@@ -93,6 +93,14 @@ export interface PhdResearchCentre {
   updated_at: string;
 }
 
+export interface SupervisorSubjectItem {
+  id: string;
+  name: string;
+  code?: string | null;
+  is_active: boolean;
+  is_primary: boolean;
+}
+
 export interface PhdSupervisor {
   id: string;
   faculty_category?: 'SUPERVISOR' | 'FACULTY_RESEARCHER' | string;
@@ -111,6 +119,9 @@ export interface PhdSupervisor {
   phone?: string | null;
   subject_id?: string | null;
   subject_name?: string | null;
+  subject_ids?: string[];
+  subject_names?: string[];
+  subjects?: SupervisorSubjectItem[];
   campus_or_college?: string | null;
   research_centre_id?: string | null;
   research_centre_name?: string | null;

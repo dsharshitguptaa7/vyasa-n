@@ -27,6 +27,10 @@ export interface BulkImportRowPreview {
   errors: string[];
   warnings: string[];
   duplicate_match: Record<string, unknown> | null;
+  subject_names?: string[];
+  primary_subject_name?: string | null;
+  subject_count?: number;
+  subject_mode?: string | null;
   created_entity_id: string | null;
   canonical_researcher_id: string | null;
 }

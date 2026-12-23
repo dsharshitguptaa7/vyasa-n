@@ -94,6 +94,8 @@ class SupervisorSelfProfileOut(BaseModel):
     phone: Optional[str] = None
     subject_id: Optional[uuid.UUID] = None
     subject_name: Optional[str] = None
+    subject_ids: List[uuid.UUID] = Field(default_factory=list)
+    subject_names: List[str] = Field(default_factory=list)
     research_centre_id: Optional[uuid.UUID] = None
     research_centre_name: Optional[str] = None
     campus_or_college: Optional[str] = None

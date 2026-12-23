@@ -196,6 +196,7 @@ export const phdTrackingService = {
     email?: string | null;
     phone?: string | null;
     subject_id?: string | null;
+    subject_ids?: string[] | null;
     campus_or_college?: string | null;
     research_centre_id?: string | null;
     affiliation_name?: string | null;
@@ -215,6 +216,7 @@ export const phdTrackingService = {
       email?: string | null;
       phone?: string | null;
       subject_id?: string | null;
+      subject_ids?: string[] | null;
       campus_or_college?: string | null;
       research_centre_id?: string | null;
       affiliation_name?: string | null;

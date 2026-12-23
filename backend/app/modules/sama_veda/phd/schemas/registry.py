@@ -129,6 +129,7 @@ class _SupervisorBaseFields(BaseModel):
     email: Optional[EmailStr] = None
     phone: Optional[str] = Field(default=None, max_length=30)
     subject_id: Optional[uuid.UUID] = None
+    subject_ids: Optional[List[uuid.UUID]] = None
     campus_or_college: Optional[str] = Field(default=None, max_length=200)
     research_centre_id: Optional[uuid.UUID] = None
     affiliation_name: Optional[str] = Field(default=None, max_length=255)
@@ -217,6 +218,16 @@ class PhdSupervisorUpdate(_SupervisorBaseFields):
         return cleaned
 
 
+class SupervisorSubjectItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    code: Optional[str] = None
+    is_active: bool = True
+    is_primary: bool = False
+
+
 class PhdSupervisorOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -237,6 +248,9 @@ class PhdSupervisorOut(BaseModel):
     phone: Optional[str] = None
     subject_id: Optional[uuid.UUID] = None
     subject_name: Optional[str] = None
+    subject_ids: List[uuid.UUID] = Field(default_factory=list)
+    subject_names: List[str] = Field(default_factory=list)
+    subjects: List[SupervisorSubjectItemOut] = Field(default_factory=list)
     campus_or_college: Optional[str] = None
     research_centre_id: Optional[uuid.UUID] = None
     research_centre_name: Optional[str] = None

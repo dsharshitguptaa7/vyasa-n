@@ -150,6 +150,7 @@ class EditorBasicProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     subject_id: Optional[uuid.UUID] = None
+    subject_ids: Optional[List[uuid.UUID]] = None
     research_centre_id: Optional[uuid.UUID] = None
     educational_qualifications: Optional[List[EducationalQualificationItem]] = Field(
         default=None, max_length=40
@@ -813,6 +814,8 @@ class SupervisorFullEditorWorkspaceOut(BaseModel):
     phone: Optional[str] = None
     subject_id: Optional[uuid.UUID] = None
     subject_name: Optional[str] = None
+    subject_ids: List[uuid.UUID] = Field(default_factory=list)
+    subject_names: List[str] = Field(default_factory=list)
     research_centre_id: Optional[uuid.UUID] = None
     research_centre_name: Optional[str] = None
     has_photo: bool = False

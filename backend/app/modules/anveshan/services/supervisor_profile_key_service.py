@@ -756,11 +756,12 @@ class SupervisorProfileKeyService:
                 AnveshanPublicProfile.supervisor_id == sup.id
             )
         )
-        subj = (
-            db.scalar(select(Subject).where(Subject.id == sup.subject_id))
-            if sup.subject_id
-            else None
+        from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+            batch_load_supervisor_subjects,
         )
+
+        sup_subjs = batch_load_supervisor_subjects(db, [sup]).get(sup.id, [])
+        primary_subj = next((s for s in sup_subjs if s.id == sup.subject_id), None)
         rc = (
             db.scalar(select(PhdResearchCentre).where(PhdResearchCentre.id == sup.research_centre_id))
             if sup.research_centre_id
@@ -798,7 +799,9 @@ class SupervisorProfileKeyService:
             public_bio=pub.public_bio if pub else None,
             research_achievements=pub.research_achievements if pub else None,
             subject_id=sup.subject_id,
-            subject_name=subj.name if subj else None,
+            subject_name=primary_subj.name if primary_subj else None,
+            subject_ids=[s.id for s in sup_subjs],
+            subject_names=[s.name for s in sup_subjs],
             research_centre_id=sup.research_centre_id,
             research_centre_name=rc.name if rc else None,
             subjects=[
@@ -858,13 +861,6 @@ class SupervisorProfileKeyService:
         changed_fields: List[str] = []
 
         # Validate all foreign keys BEFORE mutating any model attributes
-        if "subject_id" in fields and payload.subject_id is not None:
-            subj = db.scalar(select(Subject).where(Subject.id == payload.subject_id))
-            if not subj or not subj.is_active:
-                raise PhdValidationError(
-                    "Selected Department / Subject does not exist or is inactive."
-                )
-
         if "research_centre_id" in fields and payload.research_centre_id is not None:
             rc = db.scalar(
                 select(PhdResearchCentre).where(
@@ -909,9 +905,24 @@ class SupervisorProfileKeyService:
             pub.research_achievements = payload.research_achievements
             changed_fields.append("research_achievements")
 
-        if "subject_id" in fields:
-            locked_sup.subject_id = payload.subject_id
-            changed_fields.append("subject_id")
+        if "subject_id" in fields or "subject_ids" in fields:
+            from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                sync_supervisor_subjects,
+            )
+
+            sync_supervisor_subjects(
+                db,
+                locked_sup,
+                subject_id_provided=("subject_id" in fields),
+                subject_id_val=payload.subject_id,
+                subject_ids_provided=("subject_ids" in fields),
+                subject_ids_val=payload.subject_ids,
+                actor_user_id=None,
+            )
+            if "subject_id" in fields:
+                changed_fields.append("subject_id")
+            if "subject_ids" in fields:
+                changed_fields.append("subject_ids")
 
         if "research_centre_id" in fields:
             locked_sup.research_centre_id = payload.research_centre_id

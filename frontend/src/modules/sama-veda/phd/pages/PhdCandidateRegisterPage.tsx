@@ -501,11 +501,22 @@ export const PhdCandidateRegisterPage: React.FC = () => {
                     onChange={(e) => setForm({ ...form, supervisor_id: e.target.value })}
                   >
                     <option value="">-- Enter Manually --</option>
-                    {supervisors.map((sup) => (
-                      <option key={sup.id} value={sup.id}>
-                        {sup.full_name} {sup.designation ? `(${sup.designation})` : ''}
-                      </option>
-                    ))}
+                    {supervisors
+                      .filter((sup) => {
+                        if (!form.subject_id) return true;
+                        const supIds =
+                          sup.subject_ids && sup.subject_ids.length > 0
+                            ? sup.subject_ids
+                            : sup.subject_id
+                            ? [sup.subject_id]
+                            : [];
+                        return supIds.includes(form.subject_id);
+                      })
+                      .map((sup) => (
+                        <option key={sup.id} value={sup.id}>
+                          {sup.full_name} {sup.designation ? `(${sup.designation})` : ''}
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div className="phd-field">

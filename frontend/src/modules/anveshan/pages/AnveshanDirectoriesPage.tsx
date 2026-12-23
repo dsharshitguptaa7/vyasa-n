@@ -176,11 +176,25 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
     return supervisors.map((sup) => {
       const linkedCentre = sup.research_centre_id ? centreMap.get(sup.research_centre_id) : undefined;
       const linkedSubject = sup.subject_id ? subjectMap.get(sup.subject_id) : undefined;
+      const derivedIds =
+        sup.subject_ids && sup.subject_ids.length > 0
+          ? sup.subject_ids
+          : sup.subject_id
+          ? [sup.subject_id]
+          : [];
+      const derivedNames =
+        sup.subject_names && sup.subject_names.length > 0
+          ? sup.subject_names
+          : derivedIds
+              .map((sid) => subjectMap.get(sid)?.subject_name)
+              .filter(Boolean) as string[];
       return {
         ...sup,
         research_centre_name: sup.research_centre_name || linkedCentre?.name || null,
         research_centre_campus: sup.research_centre_campus || linkedCentre?.city_or_campus || null,
         subject_name: sup.subject_name || linkedSubject?.subject_name || null,
+        subject_ids: derivedIds,
+        subject_names: derivedNames,
       };
     });
   }, [supervisors, centreMap, subjectMap]);
@@ -191,7 +205,13 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
       if (supStatusFilter === 'active' && !sup.is_active) return false;
       if (supStatusFilter === 'inactive' && sup.is_active) return false;
       if (supCentreFilter && sup.research_centre_id !== supCentreFilter) return false;
-      if (supSubjectFilter && sup.subject_id !== supSubjectFilter) return false;
+      if (
+        supSubjectFilter &&
+        sup.subject_id !== supSubjectFilter &&
+        !(sup.subject_ids || []).includes(supSubjectFilter)
+      ) {
+        return false;
+      }
       if (supCampusFilter) {
         const supCampus = (sup.campus_or_college || sup.research_centre_campus || '').trim().toLowerCase();
         if (supCampus !== supCampusFilter.toLowerCase()) return false;
@@ -202,6 +222,7 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
           sup.designation,
           sup.employee_or_faculty_code,
           sup.subject_name,
+          ...(sup.subject_names || []),
           sup.campus_or_college,
           sup.research_centre_name,
           sup.email,
@@ -522,7 +543,23 @@ export const AnveshanDirectoriesPage: React.FC<AnveshanDirectoriesPageProps> = (
                           {sup.verified_scopus_id ? ` • Scopus: ${sup.verified_scopus_id}` : ''}
                         </div>
                       </td>
-                      <td>{sup.subject_name || '—'}</td>
+                      <td>
+                        {sup.subject_names && sup.subject_names.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {sup.subject_names.map((sn) => (
+                              <Badge
+                                key={sn}
+                                variant={sn === sup.subject_name ? 'primary' : 'neutral'}
+                                size="sm"
+                              >
+                                {sn}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          sup.subject_name || '—'
+                        )}
+                      </td>
                       <td>
                         {sup.research_centre_id && sup.research_centre_name ? (
                           <button

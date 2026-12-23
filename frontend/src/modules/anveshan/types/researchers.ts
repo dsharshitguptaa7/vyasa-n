@@ -39,6 +39,8 @@ export interface UnifiedResearcherItem {
   record_source?: 'APPLICANT_PROFILE' | 'LINKED' | 'PHD_TRACKING' | 'MANUAL' | null;
   designation_or_status?: string | null;
   department_or_subject?: string | null;
+  subject_ids?: string[];
+  subject_names?: string[];
   research_centre_id?: string | null;
   research_centre_name?: string | null;
   campus_or_college?: string | null;
@@ -234,6 +236,8 @@ export interface SupervisorSelfProfile {
   phone?: string | null;
   subject_id?: string | null;
   subject_name?: string | null;
+  subject_ids?: string[];
+  subject_names?: string[];
   research_centre_id?: string | null;
   research_centre_name?: string | null;
   campus_or_college?: string | null;

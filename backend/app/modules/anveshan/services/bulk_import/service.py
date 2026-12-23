@@ -70,6 +70,9 @@ from app.modules.sama_veda.phd.services.superannuation_policy import (
 
 
 def _row_to_out(row: AnveshanImportBatchRow) -> BulkImportRowPreviewOut:
+    payload = row.normalized_payload_json or {}
+    raw_names = payload.get("subject_names") or []
+    subj_names = [str(x) for x in raw_names if x]
     return BulkImportRowPreviewOut(
         row_number=row.row_number,
         entity_name=row.entity_name,
@@ -80,6 +83,10 @@ def _row_to_out(row: AnveshanImportBatchRow) -> BulkImportRowPreviewOut:
         errors=list(row.errors_json or []),
         warnings=list(row.warnings_json or []),
         duplicate_match=row.duplicate_match_json,
+        subject_names=subj_names,
+        primary_subject_name=payload.get("primary_subject_name"),
+        subject_count=len(subj_names),
+        subject_mode=payload.get("subject_mode"),
         created_entity_id=row.created_entity_id,
         canonical_researcher_id=row.canonical_researcher_id,
     )
@@ -422,6 +429,32 @@ class AnveshanBulkImportService:
             return rc.id, None, False
 
         if entity_type == ENTITY_SUPERVISOR:
+            existing_sup_id = payload.get("existing_supervisor_id")
+            if existing_sup_id:
+                sup_ex = db.scalar(
+                    select(PhdSupervisor).where(PhdSupervisor.id == uuid.UUID(existing_sup_id))
+                )
+                if sup_ex is None:
+                    raise PhdNotFoundError(f"Supervisor '{existing_sup_id}' not found.")
+                from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                    sync_supervisor_subjects,
+                )
+
+                raw_subj_ids = [uuid.UUID(x) for x in (payload.get("subject_ids") or []) if x]
+                primary_subj_id = (
+                    uuid.UUID(payload["subject_id"]) if payload.get("subject_id") else None
+                )
+                sync_supervisor_subjects(
+                    db,
+                    sup_ex,
+                    subject_id_provided=True,
+                    subject_id_val=primary_subj_id,
+                    subject_ids_provided=True,
+                    subject_ids_val=raw_subj_ids,
+                    actor_user_id=actor.user_id,
+                )
+                return sup_ex.id, sup_ex.id, True
+
             full_name = (payload.get("full_name") or "").strip()
             emp_code = payload.get("employee_or_faculty_code")
             email = payload.get("email")
@@ -478,6 +511,23 @@ class AnveshanBulkImportService:
             )
             db.add(sup)
             db.flush()
+
+            raw_subj_ids = [uuid.UUID(x) for x in (payload.get("subject_ids") or []) if x]
+            primary_subj_id = uuid.UUID(payload["subject_id"]) if payload.get("subject_id") else None
+            if raw_subj_ids or primary_subj_id is not None:
+                from app.modules.sama_veda.phd.services.supervisor_subject_helper import (
+                    sync_supervisor_subjects,
+                )
+
+                sync_supervisor_subjects(
+                    db,
+                    sup,
+                    subject_id_provided=(primary_subj_id is not None),
+                    subject_id_val=primary_subj_id,
+                    subject_ids_provided=bool(raw_subj_ids),
+                    subject_ids_val=raw_subj_ids if raw_subj_ids else None,
+                    actor_user_id=actor.user_id,
+                )
 
             if effective_sup is not None:
                 db.add(
